@@ -1,0 +1,1926 @@
+{
+  "repo": "kasirpro",
+  "generatedForCommit": null,
+  "files": [
+    {
+      "path": ".claude/skills/ngodingpakeai/SKILL.md",
+      "reason": "needs_summary",
+      "language": "markdown",
+      "size": 19096
+    },
+    {
+      "path": ".codex/skills/ngodingpakeai/SKILL.md",
+      "reason": "needs_summary",
+      "language": "markdown",
+      "size": 19096
+    },
+    {
+      "path": ".cursor/skills/ngodingpakeai/SKILL.md",
+      "reason": "needs_summary",
+      "language": "markdown",
+      "size": 19096
+    },
+    {
+      "path": ".gitignore",
+      "reason": "needs_summary",
+      "language": null,
+      "size": 81
+    },
+    {
+      "path": ".ngodingpakeaiignore",
+      "reason": "needs_summary",
+      "language": null,
+      "size": 412
+    },
+    {
+      "path": "AGENTS.md",
+      "reason": "needs_summary",
+      "language": "markdown",
+      "size": 18850
+    },
+    {
+      "path": "backend/.editorconfig",
+      "reason": "needs_summary",
+      "language": null,
+      "size": 252
+    },
+    {
+      "path": "backend/.gitattributes",
+      "reason": "needs_summary",
+      "language": null,
+      "size": 186
+    },
+    {
+      "path": "backend/.gitignore",
+      "reason": "needs_summary",
+      "language": null,
+      "size": 330
+    },
+    {
+      "path": "backend/.phpunit.result.cache",
+      "reason": "changed",
+      "language": null,
+      "size": 18721
+    },
+    {
+      "path": "backend/app/Http/Controllers/Api/CatalogSettingsController.php",
+      "reason": "new",
+      "language": "php",
+      "size": 989
+    },
+    {
+      "path": "backend/app/Http/Controllers/Api/CheckoutController.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 625
+    },
+    {
+      "path": "backend/app/Http/Controllers/Api/OpenBillController.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 2908
+    },
+    {
+      "path": "backend/app/Http/Controllers/Api/OrderDetailController.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 629
+    },
+    {
+      "path": "backend/app/Http/Controllers/Api/OrderListController.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 2312
+    },
+    {
+      "path": "backend/app/Http/Controllers/Api/ProductController.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 6776
+    },
+    {
+      "path": "backend/app/Http/Controllers/Api/ProductSearchController.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1632
+    },
+    {
+      "path": "backend/app/Http/Controllers/Api/PublicCatalogController.php",
+      "reason": "changed",
+      "language": "php",
+      "size": 1800
+    },
+    {
+      "path": "backend/app/Http/Controllers/Api/PublicOrderController.php",
+      "reason": "changed",
+      "language": "php",
+      "size": 4630
+    },
+    {
+      "path": "backend/app/Http/Controllers/Api/ReportExportController.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1448
+    },
+    {
+      "path": "backend/app/Http/Controllers/Api/ReportSummaryController.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1152
+    },
+    {
+      "path": "backend/app/Http/Controllers/Api/ReportTopProductsController.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1100
+    },
+    {
+      "path": "backend/app/Http/Controllers/Api/StockMovementController.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 2593
+    },
+    {
+      "path": "backend/app/Http/Controllers/Api/SupplierController.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 3507
+    },
+    {
+      "path": "backend/app/Http/Controllers/Api/SyncController.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1537
+    },
+    {
+      "path": "backend/app/Http/Controllers/Api/TransactionDetailController.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 648
+    },
+    {
+      "path": "backend/app/Http/Controllers/Api/TransactionListController.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 2216
+    },
+    {
+      "path": "backend/app/Http/Controllers/Api/TransactionReceiptController.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 701
+    },
+    {
+      "path": "backend/app/Http/Controllers/Api/UnitController.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1877
+    },
+    {
+      "path": "backend/app/Http/Controllers/Api/UpdateOrderStatusController.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1723
+    },
+    {
+      "path": "backend/app/Http/Controllers/Controller.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 77
+    },
+    {
+      "path": "backend/app/Http/Requests/Api/CheckoutRequest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 3118
+    },
+    {
+      "path": "backend/app/Http/Requests/Api/CompleteOpenBillRequest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1616
+    },
+    {
+      "path": "backend/app/Http/Requests/Api/ListOpenBillsRequest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 592
+    },
+    {
+      "path": "backend/app/Http/Requests/Api/ListOrdersRequest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1535
+    },
+    {
+      "path": "backend/app/Http/Requests/Api/ListProductsRequest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 731
+    },
+    {
+      "path": "backend/app/Http/Requests/Api/ListStockMovementsRequest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 529
+    },
+    {
+      "path": "backend/app/Http/Requests/Api/ListSuppliersRequest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 578
+    },
+    {
+      "path": "backend/app/Http/Requests/Api/ListTransactionsRequest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1675
+    },
+    {
+      "path": "backend/app/Http/Requests/Api/ProductSearchRequest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1128
+    },
+    {
+      "path": "backend/app/Http/Requests/Api/ReportPeriodRequest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1906
+    },
+    {
+      "path": "backend/app/Http/Requests/Api/ShowOpenBillRequest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 396
+    },
+    {
+      "path": "backend/app/Http/Requests/Api/ShowOrderRequest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 638
+    },
+    {
+      "path": "backend/app/Http/Requests/Api/ShowProductRequest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 395
+    },
+    {
+      "path": "backend/app/Http/Requests/Api/ShowSupplierRequest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 396
+    },
+    {
+      "path": "backend/app/Http/Requests/Api/ShowTransactionRequest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 644
+    },
+    {
+      "path": "backend/app/Http/Requests/Api/StoreOpenBillRequest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1941
+    },
+    {
+      "path": "backend/app/Http/Requests/Api/StoreProductRequest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 2835
+    },
+    {
+      "path": "backend/app/Http/Requests/Api/StorePublicOrderRequest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1642
+    },
+    {
+      "path": "backend/app/Http/Requests/Api/StoreStockMovementRequest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1132
+    },
+    {
+      "path": "backend/app/Http/Requests/Api/StoreSupplierRequest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1578
+    },
+    {
+      "path": "backend/app/Http/Requests/Api/StoreUnitRequest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1493
+    },
+    {
+      "path": "backend/app/Http/Requests/Api/SyncPullRequest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 921
+    },
+    {
+      "path": "backend/app/Http/Requests/Api/SyncPushRequest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 6936
+    },
+    {
+      "path": "backend/app/Http/Requests/Api/UpdateCatalogSettingsRequest.php",
+      "reason": "new",
+      "language": "php",
+      "size": 913
+    },
+    {
+      "path": "backend/app/Http/Requests/Api/UpdateOrderStatusRequest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 845
+    },
+    {
+      "path": "backend/app/Http/Requests/Api/UpdateProductRequest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 2981
+    },
+    {
+      "path": "backend/app/Http/Requests/Api/UpdateSupplierRequest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1790
+    },
+    {
+      "path": "backend/app/Http/Requests/Api/UpdateUnitRequest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1709
+    },
+    {
+      "path": "backend/app/Http/Resources/CatalogProductResource.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 962
+    },
+    {
+      "path": "backend/app/Http/Resources/OpenBillItemResource.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 983
+    },
+    {
+      "path": "backend/app/Http/Resources/OpenBillResource.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1690
+    },
+    {
+      "path": "backend/app/Http/Resources/OrderItemResource.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 711
+    },
+    {
+      "path": "backend/app/Http/Resources/OrderResource.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1162
+    },
+    {
+      "path": "backend/app/Http/Resources/PaymentResource.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 788
+    },
+    {
+      "path": "backend/app/Http/Resources/ProductResource.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1409
+    },
+    {
+      "path": "backend/app/Http/Resources/StockMovementResource.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 978
+    },
+    {
+      "path": "backend/app/Http/Resources/SupplierResource.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 848
+    },
+    {
+      "path": "backend/app/Http/Resources/TransactionItemResource.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 989
+    },
+    {
+      "path": "backend/app/Http/Resources/TransactionListResource.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1156
+    },
+    {
+      "path": "backend/app/Http/Resources/TransactionResource.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1890
+    },
+    {
+      "path": "backend/app/Http/Resources/UnitResource.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 703
+    },
+    {
+      "path": "backend/app/Models/CatalogProduct.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 876
+    },
+    {
+      "path": "backend/app/Models/OpenBill.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1356
+    },
+    {
+      "path": "backend/app/Models/OpenBillItem.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1141
+    },
+    {
+      "path": "backend/app/Models/Order.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1257
+    },
+    {
+      "path": "backend/app/Models/OrderItem.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 914
+    },
+    {
+      "path": "backend/app/Models/Payment.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 870
+    },
+    {
+      "path": "backend/app/Models/Product.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1625
+    },
+    {
+      "path": "backend/app/Models/ReportDailySummary.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1144
+    },
+    {
+      "path": "backend/app/Models/ReportProductSummary.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1003
+    },
+    {
+      "path": "backend/app/Models/StockMovement.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 933
+    },
+    {
+      "path": "backend/app/Models/Store.php",
+      "reason": "changed",
+      "language": "php",
+      "size": 990
+    },
+    {
+      "path": "backend/app/Models/Supplier.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 883
+    },
+    {
+      "path": "backend/app/Models/Transaction.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1710
+    },
+    {
+      "path": "backend/app/Models/TransactionItem.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1152
+    },
+    {
+      "path": "backend/app/Models/Unit.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 627
+    },
+    {
+      "path": "backend/app/Models/User.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1025
+    },
+    {
+      "path": "backend/app/Providers/AppServiceProvider.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 361
+    },
+    {
+      "path": "backend/app/Services/Catalog/CatalogProductQuery.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1161
+    },
+    {
+      "path": "backend/app/Services/Catalog/OrderConversionService.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 6568
+    },
+    {
+      "path": "backend/app/Services/Catalog/OrderNumberGenerator.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 819
+    },
+    {
+      "path": "backend/app/Services/Catalog/OrderWhatsAppMessageService.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1448
+    },
+    {
+      "path": "backend/app/Services/Catalog/ProductPhotoService.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 628
+    },
+    {
+      "path": "backend/app/Services/Catalog/StockService.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 3323
+    },
+    {
+      "path": "backend/app/Services/Checkout/CheckoutLineBuilder.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1908
+    },
+    {
+      "path": "backend/app/Services/Checkout/CheckoutService.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 4439
+    },
+    {
+      "path": "backend/app/Services/Checkout/PaymentBuilder.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 2369
+    },
+    {
+      "path": "backend/app/Services/Checkout/TransactionNumberGenerator.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1475
+    },
+    {
+      "path": "backend/app/Services/OpenBill/OpenBillService.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 7881
+    },
+    {
+      "path": "backend/app/Services/Pricing/OrderTotalCalculator.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 6859
+    },
+    {
+      "path": "backend/app/Services/Receipt/ReceiptService.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 6467
+    },
+    {
+      "path": "backend/app/Services/Reports/ReportAggregationService.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 12075
+    },
+    {
+      "path": "backend/app/Services/Reports/ReportCsvExporter.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 3870
+    },
+    {
+      "path": "backend/app/Services/Sync/SyncService.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 21450
+    },
+    {
+      "path": "backend/artisan",
+      "reason": "needs_summary",
+      "language": null,
+      "size": 425
+    },
+    {
+      "path": "backend/bootstrap/app.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 568
+    },
+    {
+      "path": "backend/bootstrap/providers.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 89
+    },
+    {
+      "path": "backend/composer.json",
+      "reason": "needs_summary",
+      "language": "json",
+      "size": 2896
+    },
+    {
+      "path": "backend/composer.lock",
+      "reason": "needs_summary",
+      "language": null,
+      "size": 323207
+    },
+    {
+      "path": "backend/config/app.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 4272
+    },
+    {
+      "path": "backend/config/auth.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 4040
+    },
+    {
+      "path": "backend/config/cache.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 3683
+    },
+    {
+      "path": "backend/config/cors.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 336
+    },
+    {
+      "path": "backend/config/database.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 6982
+    },
+    {
+      "path": "backend/config/filesystems.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 3008
+    },
+    {
+      "path": "backend/config/logging.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 4340
+    },
+    {
+      "path": "backend/config/mail.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 3631
+    },
+    {
+      "path": "backend/config/queue.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 4199
+    },
+    {
+      "path": "backend/config/services.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1039
+    },
+    {
+      "path": "backend/config/session.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 7848
+    },
+    {
+      "path": "backend/database/.gitignore",
+      "reason": "needs_summary",
+      "language": null,
+      "size": 10
+    },
+    {
+      "path": "backend/database/factories/OpenBillFactory.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 870
+    },
+    {
+      "path": "backend/database/factories/OpenBillItemFactory.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1023
+    },
+    {
+      "path": "backend/database/factories/PaymentFactory.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 748
+    },
+    {
+      "path": "backend/database/factories/ProductFactory.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1029
+    },
+    {
+      "path": "backend/database/factories/ReportDailySummaryFactory.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1175
+    },
+    {
+      "path": "backend/database/factories/ReportProductSummaryFactory.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1001
+    },
+    {
+      "path": "backend/database/factories/StockMovementFactory.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 905
+    },
+    {
+      "path": "backend/database/factories/StoreFactory.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 708
+    },
+    {
+      "path": "backend/database/factories/SupplierFactory.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 570
+    },
+    {
+      "path": "backend/database/factories/TransactionFactory.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1181
+    },
+    {
+      "path": "backend/database/factories/TransactionItemFactory.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1043
+    },
+    {
+      "path": "backend/database/factories/UnitFactory.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 450
+    },
+    {
+      "path": "backend/database/factories/UserFactory.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1044
+    },
+    {
+      "path": "backend/database/migrations/0001_01_01_000000_create_users_table.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1473
+    },
+    {
+      "path": "backend/database/migrations/0001_01_01_000001_create_cache_table.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 867
+    },
+    {
+      "path": "backend/database/migrations/0001_01_01_000002_create_jobs_table.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1812
+    },
+    {
+      "path": "backend/database/migrations/2026_10_18_000100_create_products_table.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1722
+    },
+    {
+      "path": "backend/database/migrations/2026_10_18_000200_create_transactions_and_items_tables.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 3110
+    },
+    {
+      "path": "backend/database/migrations/2026_10_18_000300_create_open_bills_and_items_tables.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 2873
+    },
+    {
+      "path": "backend/database/migrations/2026_10_18_000400_create_payments_table.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1276
+    },
+    {
+      "path": "backend/database/migrations/2026_10_18_000500_create_report_summary_tables.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 2374
+    },
+    {
+      "path": "backend/database/migrations/2026_10_18_000600_add_history_fields_to_transactions_table.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 853
+    },
+    {
+      "path": "backend/database/migrations/2026_10_18_000700_create_stores_table.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 904
+    },
+    {
+      "path": "backend/database/migrations/2026_10_18_000800_create_units_and_suppliers_tables.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 3011
+    },
+    {
+      "path": "backend/database/migrations/2026_10_18_000900_create_stock_movements_table.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 1259
+    },
+    {
+      "path": "backend/database/migrations/2026_10_18_001000_create_catalog_products_orders_and_order_items_tables.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 3387
+    },
+    {
+      "path": "backend/database/migrations/2026_10_18_001100_add_catalog_settings_to_stores_table.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 855
+    },
+    {
+      "path": "backend/database/migrations/2026_10_18_001200_add_catalog_active_to_stores_table.php",
+      "reason": "new",
+      "language": "php",
+      "size": 524
+    },
+    {
+      "path": "backend/database/seeders/DatabaseSeeder.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 482
+    },
+    {
+      "path": "backend/package.json",
+      "reason": "needs_summary",
+      "language": "json",
+      "size": 414
+    },
+    {
+      "path": "backend/phpunit.xml",
+      "reason": "needs_summary",
+      "language": null,
+      "size": 1322
+    },
+    {
+      "path": "backend/public/.htaccess",
+      "reason": "needs_summary",
+      "language": null,
+      "size": 740
+    },
+    {
+      "path": "backend/public/index.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 543
+    },
+    {
+      "path": "backend/public/robots.txt",
+      "reason": "needs_summary",
+      "language": null,
+      "size": 24
+    },
+    {
+      "path": "backend/README.md",
+      "reason": "needs_summary",
+      "language": "markdown",
+      "size": 3911
+    },
+    {
+      "path": "backend/resources/css/app.css",
+      "reason": "needs_summary",
+      "language": "css",
+      "size": 390
+    },
+    {
+      "path": "backend/resources/js/app.js",
+      "reason": "needs_summary",
+      "language": "javascript",
+      "size": 22
+    },
+    {
+      "path": "backend/resources/js/bootstrap.js",
+      "reason": "needs_summary",
+      "language": "javascript",
+      "size": 127
+    },
+    {
+      "path": "backend/resources/views/welcome.blade.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 82568
+    },
+    {
+      "path": "backend/routes/api.php",
+      "reason": "changed",
+      "language": "php",
+      "size": 5118
+    },
+    {
+      "path": "backend/routes/console.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 210
+    },
+    {
+      "path": "backend/routes/web.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 108
+    },
+    {
+      "path": "backend/tests/Feature/CatalogOrderSchemaTest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 4951
+    },
+    {
+      "path": "backend/tests/Feature/CatalogSchemaTest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 3034
+    },
+    {
+      "path": "backend/tests/Feature/CatalogToggleEndpointTest.php",
+      "reason": "new",
+      "language": "php",
+      "size": 4339
+    },
+    {
+      "path": "backend/tests/Feature/CheckoutEndpointTest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 11913
+    },
+    {
+      "path": "backend/tests/Feature/ExampleTest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 359
+    },
+    {
+      "path": "backend/tests/Feature/OpenBillEndpointTest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 12431
+    },
+    {
+      "path": "backend/tests/Feature/OpenBillSchemaTest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 3379
+    },
+    {
+      "path": "backend/tests/Feature/OrderConversionServiceTest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 7251
+    },
+    {
+      "path": "backend/tests/Feature/OrderListEndpointTest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 7527
+    },
+    {
+      "path": "backend/tests/Feature/OrderStatusEndpointTest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 4788
+    },
+    {
+      "path": "backend/tests/Feature/OrderWhatsAppMessageServiceTest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 4058
+    },
+    {
+      "path": "backend/tests/Feature/PaymentSchemaTest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 2249
+    },
+    {
+      "path": "backend/tests/Feature/ProductCrudEndpointTest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 10114
+    },
+    {
+      "path": "backend/tests/Feature/ProductSchemaTest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 2145
+    },
+    {
+      "path": "backend/tests/Feature/ProductSearchEndpointTest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 5791
+    },
+    {
+      "path": "backend/tests/Feature/PublicCatalogEndpointTest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 7182
+    },
+    {
+      "path": "backend/tests/Feature/PublicOrderEndpointTest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 8089
+    },
+    {
+      "path": "backend/tests/Feature/ReportAggregationServiceTest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 10522
+    },
+    {
+      "path": "backend/tests/Feature/ReportExportEndpointTest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 6312
+    },
+    {
+      "path": "backend/tests/Feature/ReportSummaryEndpointTest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 7204
+    },
+    {
+      "path": "backend/tests/Feature/ReportSummarySchemaTest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 3364
+    },
+    {
+      "path": "backend/tests/Feature/ReportTopProductsEndpointTest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 6638
+    },
+    {
+      "path": "backend/tests/Feature/StockMovementEndpointTest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 4820
+    },
+    {
+      "path": "backend/tests/Feature/StoreCatalogSettingsTest.php",
+      "reason": "changed",
+      "language": "php",
+      "size": 1993
+    },
+    {
+      "path": "backend/tests/Feature/SupplierCrudEndpointTest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 6311
+    },
+    {
+      "path": "backend/tests/Feature/SyncEndpointTest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 14096
+    },
+    {
+      "path": "backend/tests/Feature/TransactionDetailEndpointTest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 4644
+    },
+    {
+      "path": "backend/tests/Feature/TransactionListEndpointTest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 11081
+    },
+    {
+      "path": "backend/tests/Feature/TransactionReceiptEndpointTest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 5950
+    },
+    {
+      "path": "backend/tests/Feature/TransactionSchemaTest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 3812
+    },
+    {
+      "path": "backend/tests/Feature/UnitCrudEndpointTest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 4349
+    },
+    {
+      "path": "backend/tests/TestCase.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 142
+    },
+    {
+      "path": "backend/tests/Unit/ExampleTest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 243
+    },
+    {
+      "path": "backend/tests/Unit/OrderTotalCalculatorTest.php",
+      "reason": "needs_summary",
+      "language": "php",
+      "size": 5914
+    },
+    {
+      "path": "backend/vite.config.js",
+      "reason": "needs_summary",
+      "language": "javascript",
+      "size": 436
+    },
+    {
+      "path": "features/01-kasir-pos-cepat.md",
+      "reason": "needs_summary",
+      "language": "markdown",
+      "size": 6555
+    },
+    {
+      "path": "features/02-laporan-grafik.md",
+      "reason": "needs_summary",
+      "language": "markdown",
+      "size": 5213
+    },
+    {
+      "path": "features/03-riwayat-transaksi.md",
+      "reason": "needs_summary",
+      "language": "markdown",
+      "size": 6069
+    },
+    {
+      "path": "features/04-produk-stok.md",
+      "reason": "needs_summary",
+      "language": "markdown",
+      "size": 4525
+    },
+    {
+      "path": "features/05-wa-order.md",
+      "reason": "needs_summary",
+      "language": "markdown",
+      "size": 10797
+    },
+    {
+      "path": "features/06-multi-user-hak-akses.md",
+      "reason": "needs_summary",
+      "language": "markdown",
+      "size": 3877
+    },
+    {
+      "path": "features/07-masuk-sinkron-cloud.md",
+      "reason": "needs_summary",
+      "language": "markdown",
+      "size": 4047
+    },
+    {
+      "path": "features/08-tampilan-pengaturan.md",
+      "reason": "needs_summary",
+      "language": "markdown",
+      "size": 6871
+    },
+    {
+      "path": "features/09-setup-toko-data-contoh.md",
+      "reason": "needs_summary",
+      "language": "markdown",
+      "size": 9296
+    },
+    {
+      "path": "index.html",
+      "reason": "needs_summary",
+      "language": "html",
+      "size": 538
+    },
+    {
+      "path": "package-lock.json",
+      "reason": "needs_summary",
+      "language": "json",
+      "size": 83942
+    },
+    {
+      "path": "package.json",
+      "reason": "needs_summary",
+      "language": "json",
+      "size": 659
+    },
+    {
+      "path": "PRD.md",
+      "reason": "needs_summary",
+      "language": "markdown",
+      "size": 15983
+    },
+    {
+      "path": "src/App.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 2991
+    },
+    {
+      "path": "src/components/catalog/CatalogProductCard.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 2451
+    },
+    {
+      "path": "src/components/catalog/WhatsAppMessagePreview.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 4086
+    },
+    {
+      "path": "src/components/catalog/WhatsAppOrderActions.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 2763
+    },
+    {
+      "path": "src/components/devices/DeviceFormModal.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 7435
+    },
+    {
+      "path": "src/components/layout/AppShell.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 676
+    },
+    {
+      "path": "src/components/layout/MobileNav.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 1922
+    },
+    {
+      "path": "src/components/layout/RoleGuard.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 2842
+    },
+    {
+      "path": "src/components/layout/Sidebar.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 7693
+    },
+    {
+      "path": "src/components/layout/TopBar.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 7680
+    },
+    {
+      "path": "src/components/layout/TopBarStore.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 861
+    },
+    {
+      "path": "src/components/pos/BarcodeScanner.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 17313
+    },
+    {
+      "path": "src/components/pos/CartPanel.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 11378
+    },
+    {
+      "path": "src/components/pos/DiscountDialog.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 10636
+    },
+    {
+      "path": "src/components/pos/DiscountModal.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 907
+    },
+    {
+      "path": "src/components/pos/HighlightedText.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 740
+    },
+    {
+      "path": "src/components/pos/OrderDiscountModal.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 991
+    },
+    {
+      "path": "src/components/pos/OrderSummary.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 2491
+    },
+    {
+      "path": "src/components/pos/PaymentModal.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 19288
+    },
+    {
+      "path": "src/components/pos/ProductCard.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 2556
+    },
+    {
+      "path": "src/components/pos/ProductGrid.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 4275
+    },
+    {
+      "path": "src/components/pos/ProductSearch.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 9331
+    },
+    {
+      "path": "src/components/pos/SaveOpenBillModal.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 5342
+    },
+    {
+      "path": "src/components/products/ProductFormModal.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 20810
+    },
+    {
+      "path": "src/components/products/SupplierFormModal.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 7041
+    },
+    {
+      "path": "src/components/products/UnitFormModal.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 7477
+    },
+    {
+      "path": "src/components/receipt/ReceiptWatermark.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 622
+    },
+    {
+      "path": "src/components/reports/PeriodPicker.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 6858
+    },
+    {
+      "path": "src/components/reports/TodaySummary.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 3928
+    },
+    {
+      "path": "src/components/reports/TopProducts.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 5268
+    },
+    {
+      "path": "src/components/reports/TrendChart.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 14457
+    },
+    {
+      "path": "src/components/transactions/PaymentMethodLabel.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 949
+    },
+    {
+      "path": "src/components/transactions/StatusBadge.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 954
+    },
+    {
+      "path": "src/components/transactions/TransactionFilters.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 11172
+    },
+    {
+      "path": "src/components/ui/ConfirmDialog.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 2906
+    },
+    {
+      "path": "src/components/ui/Toast.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 821
+    },
+    {
+      "path": "src/components/users/LoginGuideModal.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 5947
+    },
+    {
+      "path": "src/components/users/UserFormModal.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 10117
+    },
+    {
+      "path": "src/components/wa-order/CatalogSettingsModal.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 10213
+    },
+    {
+      "path": "src/components/wa-order/OrderStatusBadge.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 964
+    },
+    {
+      "path": "src/context/CurrentUserContext.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 1693
+    },
+    {
+      "path": "src/data/catalog-orders.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 2439
+    },
+    {
+      "path": "src/data/catalog-settings.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 1123
+    },
+    {
+      "path": "src/data/devices.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 1738
+    },
+    {
+      "path": "src/data/inventory.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 1986
+    },
+    {
+      "path": "src/data/mock.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 4711
+    },
+    {
+      "path": "src/data/reports.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 3134
+    },
+    {
+      "path": "src/data/suppliers.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 837
+    },
+    {
+      "path": "src/data/transactions.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 7124
+    },
+    {
+      "path": "src/data/units.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 743
+    },
+    {
+      "path": "src/data/users.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 2647
+    },
+    {
+      "path": "src/hooks/useCart.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 3853
+    },
+    {
+      "path": "src/hooks/useCatalogCart.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 2096
+    },
+    {
+      "path": "src/hooks/useCatalogOrders.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 407
+    },
+    {
+      "path": "src/hooks/useCatalogSettings.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 589
+    },
+    {
+      "path": "src/hooks/useDevices.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 374
+    },
+    {
+      "path": "src/hooks/useInventory.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 2245
+    },
+    {
+      "path": "src/hooks/useSuppliers.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 1306
+    },
+    {
+      "path": "src/hooks/useSyncQueue.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 405
+    },
+    {
+      "path": "src/hooks/useTodaySummary.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 1226
+    },
+    {
+      "path": "src/hooks/useUnits.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 1132
+    },
+    {
+      "path": "src/hooks/useUsers.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 344
+    },
+    {
+      "path": "src/hooks/useWhatsAppOrder.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 1617
+    },
+    {
+      "path": "src/index.css",
+      "reason": "needs_summary",
+      "language": "css",
+      "size": 3878
+    },
+    {
+      "path": "src/lib/cart.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 4321
+    },
+    {
+      "path": "src/lib/catalog-cart.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 1411
+    },
+    {
+      "path": "src/lib/catalog-orders.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 2131
+    },
+    {
+      "path": "src/lib/catalog-settings.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 1379
+    },
+    {
+      "path": "src/lib/clipboard.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 573
+    },
+    {
+      "path": "src/lib/date-range.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 3330
+    },
+    {
+      "path": "src/lib/device-storage.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 861
+    },
+    {
+      "path": "src/lib/export-report.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 2637
+    },
+    {
+      "path": "src/lib/format.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 1062
+    },
+    {
+      "path": "src/lib/hooks.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 1414
+    },
+    {
+      "path": "src/lib/inventory-storage.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 1874
+    },
+    {
+      "path": "src/lib/open-bills.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 2135
+    },
+    {
+      "path": "src/lib/role-access.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 692
+    },
+    {
+      "path": "src/lib/search.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 1284
+    },
+    {
+      "path": "src/lib/storage.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 773
+    },
+    {
+      "path": "src/lib/supplier-storage.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 1155
+    },
+    {
+      "path": "src/lib/sync-queue.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 2382
+    },
+    {
+      "path": "src/lib/transaction-period.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 1818
+    },
+    {
+      "path": "src/lib/transaction-utils.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 527
+    },
+    {
+      "path": "src/lib/unit-storage.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 1099
+    },
+    {
+      "path": "src/lib/user-storage.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 875
+    },
+    {
+      "path": "src/lib/whatsapp-message.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 5288
+    },
+    {
+      "path": "src/main.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 468
+    },
+    {
+      "path": "src/pages/CatalogCartPage.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 9464
+    },
+    {
+      "path": "src/pages/CatalogCheckoutPage.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 16841
+    },
+    {
+      "path": "src/pages/CatalogPage.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 13308
+    },
+    {
+      "path": "src/pages/DevicesPage.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 9868
+    },
+    {
+      "path": "src/pages/KasirPage.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 9339
+    },
+    {
+      "path": "src/pages/LaporanPage.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 4799
+    },
+    {
+      "path": "src/pages/OpenBillPage.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 7871
+    },
+    {
+      "path": "src/pages/PlaceholderPage.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 1862
+    },
+    {
+      "path": "src/pages/ProdukPage.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 24106
+    },
+    {
+      "path": "src/pages/RiwayatPage.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 14700
+    },
+    {
+      "path": "src/pages/SatuanPage.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 14268
+    },
+    {
+      "path": "src/pages/SupplierPage.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 14692
+    },
+    {
+      "path": "src/pages/TransactionDetailPage.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 14247
+    },
+    {
+      "path": "src/pages/TransactionReceiptPage.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 13925
+    },
+    {
+      "path": "src/pages/UsersPage.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 14933
+    },
+    {
+      "path": "src/pages/WaOrderDetailPage.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 11363
+    },
+    {
+      "path": "src/pages/WaOrderPage.tsx",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 13298
+    },
+    {
+      "path": "tsconfig.app.json",
+      "reason": "needs_summary",
+      "language": "json",
+      "size": 509
+    },
+    {
+      "path": "tsconfig.json",
+      "reason": "needs_summary",
+      "language": "json",
+      "size": 119
+    },
+    {
+      "path": "tsconfig.node.json",
+      "reason": "needs_summary",
+      "language": "json",
+      "size": 336
+    },
+    {
+      "path": "vite.config.ts",
+      "reason": "needs_summary",
+      "language": "typescript",
+      "size": 196
+    }
+  ]
+}

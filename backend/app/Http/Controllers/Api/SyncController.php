@@ -1,0 +1,44 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\SyncPullRequest;
+use App\Http\Requests\Api\SyncPushRequest;
+use App\Http\Resources\OpenBillResource;
+use App\Http\Resources\ProductResource;
+use App\Http\Resources\StockMovementResource;
+use App\Http\Resources\SupplierResource;
+use App\Http\Resources\TransactionResource;
+use App\Http\Resources\UnitResource;
+use App\Services\Sync\SyncService;
+use Illuminate\Http\JsonResponse;
+
+class SyncController extends Controller
+{
+    public function __construct(private readonly SyncService $sync)
+    {
+    }
+
+    public function push(SyncPushRequest $request): JsonResponse
+    {
+        return response()->json($this->sync->push($request->validated()));
+    }
+
+    public function pull(SyncPullRequest $request): JsonResponse
+    {
+        $result = $this->sync->pull($request->validated());
+
+        return response()->json([
+            'data' => [
+                'units' => UnitResource::collection($result['units']),
+                'suppliers' => SupplierResource::collection($result['suppliers']),
+                'products' => ProductResource::collection($result['products']),
+                'stock_movements' => StockMovementResource::collection($result['stock_movements']),
+                'open_bills' => OpenBillResource::collection($result['open_bills']),
+                'transactions' => TransactionResource::collection($result['transactions']),
+            ],
+            'meta' => $result['meta'],
+        ]);
+    }
+}

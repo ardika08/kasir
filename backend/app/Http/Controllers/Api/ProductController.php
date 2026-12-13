@@ -1,0 +1,223 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\ListProductsRequest;
+use App\Http\Requests\Api\ShowProductRequest;
+use App\Http\Requests\Api\StoreProductRequest;
+use App\Http\Requests\Api\UpdateProductRequest;
+use App\Http\Resources\ProductResource;
+use App\Models\Product;
+use App\Services\Catalog\ProductPhotoService;
+use App\Services\Catalog\StockService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Response;
+use Illuminate\Support\Str;
+
+class ProductController extends Controller
+{
+    public function __construct(private readonly StockService $stock)
+    {
+    }
+
+    public function index(ListProductsRequest $request): JsonResponse
+    {
+        $data = $request->validated();
+        $keyword = trim((string) ($data['q'] ?? ''));
+
+        $query = Product::query()
+            ->where('store_id', $data['store_id'])
+            ->with(['unit:id,name,abbreviation', 'supplier:id,name']);
+
+        if ($keyword !== '') {
+            $query->where(function ($query) use ($keyword) {
+                $query->whereLike('name', "%{$keyword}%")
+                    ->orWhereLike('sku', "%{$keyword}%")
+                    ->orWhereLike('barcode', "%{$keyword}%");
+            });
+        }
+
+        if (! empty($data['category_id'])) {
+            $query->where('category_id', $data['category_id']);
+        }
+
+        if (! empty($data['supplier_id'])) {
+            $query->where('supplier_id', $data['supplier_id']);
+        }
+
+        if (array_key_exists('is_active', $data) && $data['is_active'] !== null) {
+            $query->where('is_active', (bool) $data['is_active']);
+        }
+
+        $paginator = $query
+            ->orderBy('name')
+            ->paginate((int) ($data['per_page'] ?? 20));
+
+        return response()->json([
+            'data' => ProductResource::collection($paginator->items()),
+            'meta' => [
+                'current_page' => $paginator->currentPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+                'last_page' => $paginator->lastPage(),
+                'from' => $paginator->firstItem(),
+                'to' => $paginator->lastItem(),
+            ],
+        ]);
+    }
+
+    public function store(
+        StoreProductRequest $request,
+        ProductPhotoService $photos,
+    ): JsonResponse {
+        $data = $request->validated();
+        $photo = $request->file('photo');
+
+        $product = new Product;
+        $product->fill([
+            'store_id' => $data['store_id'],
+            'unit_id' => $data['unit_id'] ?? null,
+            'category_id' => $data['category_id'] ?? null,
+            'supplier_id' => $data['supplier_id'] ?? null,
+            'name' => $data['name'],
+            'sku' => $data['sku'] ?? null,
+            'barcode' => $data['barcode'] ?? null,
+            'price' => $data['price'],
+            'cost_price' => $data['cost_price'] ?? 0,
+            'stock' => $data['stock'] ?? 0,
+            'min_stock' => $data['min_stock'] ?? 0,
+            'is_active' => $data['is_active'] ?? true,
+            'is_sample' => $data['is_sample'] ?? false,
+        ]);
+
+        if (empty($product->sku)) {
+            $product->sku = $this->generateSku($data['store_id']);
+        }
+
+        $product->save();
+
+        if ($photo !== null) {
+            $product->image_url = $photos->store($photo, $data['store_id'], $product->id);
+            $product->save();
+        }
+
+        $this->stock->recordInitial($product);
+
+        $product->load(['unit:id,name,abbreviation', 'supplier:id,name']);
+
+        return (new ProductResource($product))
+            ->response()
+            ->setStatusCode(201);
+    }
+
+    public function show(ShowProductRequest $request, Product $product): ProductResource
+    {
+        $this->ensureStore($product, $request->validated()['store_id']);
+
+        $product->load(['unit:id,name,abbreviation', 'supplier:id,name']);
+
+        return new ProductResource($product);
+    }
+
+    public function update(
+        UpdateProductRequest $request,
+        Product $product,
+        ProductPhotoService $photos,
+    ): ProductResource {
+        $data = $request->validated();
+        $storeId = $data['store_id'];
+
+        $this->ensureStore($product, $storeId);
+
+        $optional = [
+            'unit_id',
+            'category_id',
+            'supplier_id',
+            'name',
+            'barcode',
+            'price',
+            'cost_price',
+            'min_stock',
+            'is_active',
+        ];
+
+        $requestedStock = array_key_exists('stock', $data) && $data['stock'] !== null
+            ? (int) $data['stock']
+            : null;
+
+        foreach ($optional as $field) {
+            if (array_key_exists($field, $data)) {
+                $product->{$field} = $data[$field];
+            }
+        }
+
+        if (array_key_exists('sku', $data) && ! empty($data['sku'])) {
+            $product->sku = $data['sku'];
+        }
+
+        if (empty($product->sku)) {
+            $product->sku = $this->generateSku($storeId);
+        }
+
+        $photo = $request->file('photo');
+
+        if ($photo !== null) {
+            $product->image_url = $photos->store($photo, $storeId, $product->id);
+        }
+
+        $product->save();
+
+        if ($requestedStock !== null && $requestedStock !== (int) $product->stock) {
+            $this->stock->applyMovement(
+                $storeId,
+                $product->id,
+                $requestedStock - (int) $product->stock,
+                StockService::TYPE_ADJUSTMENT,
+                'product',
+                $product->id,
+                'Perubahan stok via edit produk',
+            );
+
+            $product->refresh();
+        }
+
+        $product->load(['unit:id,name,abbreviation', 'supplier:id,name']);
+
+        return new ProductResource($product);
+    }
+
+    public function destroy(ShowProductRequest $request, Product $product): Response
+    {
+        $this->ensureStore($product, $request->validated()['store_id']);
+
+        $product->delete();
+
+        return response()->noContent();
+    }
+
+    private function ensureStore(Product $product, string $storeId): void
+    {
+        if ($product->store_id !== $storeId) {
+            abort(404, 'Produk tidak ditemukan.');
+        }
+    }
+
+    private function generateSku(string $storeId): string
+    {
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $sku = 'SKU-'.strtoupper(Str::random(6));
+
+            $exists = Product::withTrashed()
+                ->where('store_id', $storeId)
+                ->where('sku', $sku)
+                ->exists();
+
+            if (! $exists) {
+                return $sku;
+            }
+        }
+
+        return 'SKU-'.strtoupper(Str::random(10));
+    }
+}

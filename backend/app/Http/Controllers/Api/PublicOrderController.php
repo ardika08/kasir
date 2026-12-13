@@ -1,0 +1,147 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\StorePublicOrderRequest;
+use App\Http\Resources\OrderResource;
+use App\Models\Order;
+use App\Models\Store;
+use App\Services\Catalog\CatalogProductQuery;
+use App\Services\Catalog\OrderNumberGenerator;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+class PublicOrderController extends Controller
+{
+    public function __construct(
+        private readonly CatalogProductQuery $catalog,
+        private readonly OrderNumberGenerator $numbers,
+    ) {
+    }
+
+    public function __invoke(StorePublicOrderRequest $request, string $slug): JsonResponse
+    {
+        $store = Store::query()
+            ->where('catalog_slug', $slug)
+            ->first();
+
+        if ($store === null) {
+            return response()->json([
+                'message' => 'Katalog tidak ditemukan.',
+            ], 404);
+        }
+
+        if (! $store->catalog_active) {
+            return response()->json([
+                'message' => 'Katalog sedang tidak aktif.',
+            ], 404);
+        }
+
+        $data = $request->validated();
+
+        if (! empty($data['id'])) {
+            $existing = Order::with('items')->find($data['id']);
+
+            if ($existing !== null) {
+                if ($existing->store_id !== $store->id) {
+                    throw ValidationException::withMessages([
+                        'id' => 'ID pesanan sudah digunakan.',
+                    ]);
+                }
+
+                return response()->json([
+                    'data' => new OrderResource($existing),
+                    'message' => 'Pesanan sudah diterima.',
+                ]);
+            }
+        }
+
+        $requested = collect($data['items'])->keyBy('product_id');
+        $products = $this->catalog->forStore($store)
+            ->whereIn('products.id', $requested->keys())
+            ->get()
+            ->keyBy('id');
+
+        if ($products->count() !== $requested->count()) {
+            throw ValidationException::withMessages([
+                'items' => 'Beberapa produk tidak tersedia di katalog.',
+            ]);
+        }
+
+        $orderItems = [];
+        $total = 0;
+        $itemCount = 0;
+
+        foreach ($requested as $productId => $line) {
+            $product = $products->get($productId);
+            $qty = (int) $line['qty'];
+
+            if ($qty > $product->stock) {
+                throw ValidationException::withMessages([
+                    'items' => "Stok {$product->name} tidak mencukupi.",
+                ]);
+            }
+
+            $subtotal = round((float) $product->price * $qty, 2);
+
+            $orderItems[] = [
+                'id' => (string) Str::uuid(),
+                'product_id' => $product->id,
+                'name' => $product->name,
+                'sku' => $product->sku,
+                'unit' => $product->unit?->abbreviation ?? $product->unit?->name,
+                'image_url' => $product->image_url,
+                'price' => (float) $product->price,
+                'quantity' => $qty,
+                'subtotal' => $subtotal,
+            ];
+
+            $total += $subtotal;
+            $itemCount += $qty;
+        }
+
+        $placedAt = now();
+        $orderId = $data['id'] ?? (string) Str::uuid();
+
+        $order = DB::transaction(function () use (
+            $store,
+            $data,
+            $orderItems,
+            $total,
+            $itemCount,
+            $placedAt,
+            $orderId,
+        ) {
+            $order = Order::create([
+                'id' => $orderId,
+                'store_id' => $store->id,
+                'order_number' => $this->numbers->generate($store->id, $placedAt),
+                'status' => 'new',
+                'source' => $data['source'] ?? 'catalog',
+                'buyer_name' => trim($data['buyer_name']),
+                'buyer_phone' => trim($data['buyer_phone']),
+                'notes' => isset($data['notes']) && trim($data['notes']) !== ''
+                    ? trim($data['notes'])
+                    : null,
+                'subtotal' => round($total, 2),
+                'total' => round($total, 2),
+                'item_count' => $itemCount,
+                'placed_at' => $placedAt,
+            ]);
+
+            $order->items()->createMany($orderItems);
+
+            return $order;
+        });
+
+        $order->load('items');
+
+        return response()->json([
+            'data' => new OrderResource($order),
+            'message' => 'Pesanan berhasil diterima.',
+        ], 201);
+    }
+}
