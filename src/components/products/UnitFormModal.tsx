@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
-import { Check, Ruler, X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import type { UnitOption } from "../../data/units";
 import type { UnitFormValues } from "../../hooks/useUnits";
 
@@ -90,17 +90,17 @@ export default function UnitFormModal({
 
   const inputClass = (error?: string) =>
     [
-      "h-10 w-full rounded-lg border bg-surface-muted px-3 text-[12.5px] outline-none transition-colors focus:bg-surface focus:ring-2",
-      error
-        ? "border-danger focus:border-danger focus:ring-danger/10"
-        : "border-line focus:border-brand focus:ring-brand/10",
+      "h-11 w-full rounded-[6px] border bg-surface px-3 text-[15px] outline-none transition-colors placeholder:text-muted focus:border-brand focus-visible:outline-none",
+      error ? "border-danger" : "border-line",
     ].join(" ");
+
+  const labelClass = "block text-[13px] font-semibold";
 
   const dialogRef = useFocusTrap<HTMLFormElement>();
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-4"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
@@ -112,32 +112,29 @@ export default function UnitFormModal({
         aria-modal="true"
         aria-labelledby="unit-form-title"
         onSubmit={handleSubmit}
-        className="w-full max-w-sm overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl"
+        className="w-full max-w-sm overflow-hidden rounded-[8px] border border-line bg-surface"
       >
         <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <span className="grid size-10 place-items-center rounded-lg bg-brand-soft text-brand">
-              <Ruler className="size-5" />
-            </span>
-            <div>
-              <h2 id="unit-form-title" className="text-[14px] font-semibold leading-tight">
-                {unit ? "Ubah Satuan" : "Tambah Satuan"}
-              </h2>
-              <p className="text-[11px] text-muted">Satuan dipakai berulang di banyak produk.</p>
-            </div>
+          <div>
+            <h2 id="unit-form-title" className="text-[18px] font-bold leading-tight">
+              {unit ? "Ubah Satuan" : "Tambah Satuan"}
+            </h2>
+            <p className="mt-0.5 text-[13px] text-muted">
+              Satuan dipakai berulang di banyak produk.
+            </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="grid size-8 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
+            className="grid size-11 shrink-0 place-items-center rounded-[6px] text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
             aria-label="Tutup form satuan"
           >
-            <X className="size-4" />
+            <X className="size-5" />
           </button>
         </div>
 
-        <div className="p-4">
-          <label htmlFor="unit-name" className="text-[11px] font-semibold text-muted">
+        <div className="p-5">
+          <label htmlFor="unit-name" className={labelClass}>
             Nama satuan
           </label>
           <input
@@ -146,13 +143,13 @@ export default function UnitFormModal({
             onChange={(event) => setName(event.target.value)}
             maxLength={40}
             placeholder="Contoh: Kilogram"
-            className={`mt-1 ${inputClass(errors.name)}`}
+            className={`mt-1.5 ${inputClass(errors.name)}`}
           />
           {errors.name && (
-            <p className="mt-1 text-[10.5px] font-medium text-danger">{errors.name}</p>
+            <p className="mt-1.5 text-[13px] font-medium text-danger">{errors.name}</p>
           )}
 
-          <label htmlFor="unit-abbreviation" className="mt-3 block text-[11px] font-semibold text-muted">
+          <label htmlFor="unit-abbreviation" className={`mt-4 ${labelClass}`}>
             Singkatan
           </label>
           <input
@@ -162,24 +159,21 @@ export default function UnitFormModal({
             maxLength={10}
             disabled={abbreviationLocked}
             placeholder="Contoh: kg"
-            className={`mt-1 ${inputClass(errors.abbreviation)} disabled:cursor-not-allowed disabled:opacity-60`}
+            className={`mt-1.5 ${inputClass(errors.abbreviation)} disabled:cursor-not-allowed disabled:opacity-60`}
           />
           {errors.abbreviation && (
-            <p className="mt-1 text-[10.5px] font-medium text-danger">{errors.abbreviation}</p>
+            <p className="mt-1.5 text-[13px] font-medium text-danger">{errors.abbreviation}</p>
           )}
-          <p className="mt-1 text-[10.5px] text-muted">
+          <p className="mt-1.5 text-[13px] text-muted">
             {abbreviationLocked
               ? `Singkatan tidak dapat diubah karena dipakai oleh ${usageCount} produk.`
               : "Gunakan huruf/angka tanpa spasi, misalnya pcs, kg, atau liter."}
           </p>
 
-          <div className="mt-4 rounded-xl border border-dashed border-line bg-surface-muted/60 p-3">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
-              Pratinjau
-            </p>
-            <p className="mt-1 text-[13px] font-medium">
+          <div className="mt-5 rounded-[6px] border border-line bg-surface-muted/60 px-3 py-2.5">
+            <p className="text-[16px] font-semibold">
               1 {name.trim() || "satuan"}{" "}
-              <span className="text-muted">({abbreviation.trim() || "…"})</span>
+              <span className="font-normal text-muted">({abbreviation.trim() || "…"})</span>
             </p>
           </div>
         </div>
@@ -188,15 +182,15 @@ export default function UnitFormModal({
           <button
             type="button"
             onClick={onClose}
-            className="h-9 rounded-lg border border-line px-3.5 text-[11px] font-medium text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
+            className="h-11 rounded-[6px] border border-line px-4 text-[15px] font-semibold text-foreground transition-colors hover:bg-surface-muted"
           >
             Batal
           </button>
           <button
             type="submit"
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand px-4 text-[11px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
+            className="inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-4 text-[15px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
           >
-            <Check className="size-3.5" strokeWidth={2.5} />
+            <Check className="size-4" strokeWidth={2.5} />
             {unit ? "Simpan Perubahan" : "Tambah Satuan"}
           </button>
         </div>

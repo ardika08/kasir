@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
-import { Check, ImagePlus, Package, Trash2, X } from "lucide-react";
+import { Check, ImagePlus, Trash2, X } from "lucide-react";
 import Switch from "../ui/Switch";
 import type { InventoryProduct } from "../../data/inventory";
 import { categories } from "../../data/mock";
@@ -151,19 +151,20 @@ export default function ProductFormModal({
 
   const inputClass = (error?: string) =>
     [
-      "h-10 w-full rounded-lg border bg-surface-muted px-3 text-[12.5px] outline-none transition-colors focus:bg-surface focus:ring-2",
-      error
-        ? "border-danger focus:border-danger focus:ring-danger/10"
-        : "border-line focus:border-brand focus:ring-brand/10",
+      "h-11 w-full rounded-[6px] border bg-surface px-3 text-[15px] outline-none transition-colors placeholder:text-muted focus:border-brand focus-visible:outline-none",
+      error ? "border-danger" : "border-line",
     ].join(" ");
 
-  const labelClass = "text-[11px] font-semibold text-muted";
+  const labelClass = "block text-[13px] font-semibold";
 
   const dialogRef = useFocusTrap<HTMLFormElement>();
 
+  const fieldError = (message?: string) =>
+    message ? <p className="mt-1.5 text-[13px] font-medium text-danger">{message}</p> : null;
+
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-4"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
@@ -175,41 +176,36 @@ export default function ProductFormModal({
         aria-modal="true"
         aria-labelledby="product-form-title"
         onSubmit={handleSubmit}
-        className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl"
+        className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-[8px] border border-line bg-surface"
       >
         <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <span className="grid size-10 place-items-center rounded-lg bg-brand-soft text-brand">
-              <Package className="size-5" />
-            </span>
-            <div>
-              <h2 id="product-form-title" className="text-[14.5px] font-semibold leading-tight">
-                {product ? "Ubah Produk" : "Tambah Produk"}
-              </h2>
-              <p className="text-[11px] text-muted">
-                {product
-                  ? "Perbarui informasi produk dan stoknya."
-                  : "Lengkapi data produk dagangan baru."}
-              </p>
-            </div>
+          <div>
+            <h2 id="product-form-title" className="text-[18px] font-bold leading-tight">
+              {product ? "Ubah Produk" : "Tambah Produk"}
+            </h2>
+            <p className="mt-0.5 text-[13px] text-muted">
+              {product
+                ? "Perbarui informasi produk dan stoknya."
+                : "Lengkapi data produk dagangan baru."}
+            </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="grid size-8 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
+            className="grid size-11 shrink-0 place-items-center rounded-[6px] text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
             aria-label="Tutup form produk"
           >
-            <X className="size-4" />
+            <X className="size-5" />
           </button>
         </div>
 
-        <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto p-4">
+        <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto p-5">
           <div className="flex items-start gap-3">
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
               aria-label="Tambah foto"
-              className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl border border-line bg-surface-muted"
+              className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-[6px] border border-line bg-surface-muted"
             >
               {imageUrl ? (
                 <img
@@ -218,9 +214,9 @@ export default function ProductFormModal({
                   className="size-full object-contain"
                 />
               ) : (
-                <span className="flex flex-col items-center gap-0.5 text-muted">
-                  <ImagePlus className="size-4" aria-hidden />
-                  <span className="text-[8px] font-medium">Tambah foto</span>
+                <span className="flex flex-col items-center gap-1 text-muted">
+                  <ImagePlus className="size-5" aria-hidden />
+                  <span className="text-[13px] font-medium">Foto</span>
                 </span>
               )}
             </button>
@@ -235,31 +231,29 @@ export default function ProductFormModal({
                 onChange={(event) => setName(event.target.value)}
                 maxLength={160}
                 placeholder="Contoh: Kopi Susu Gula Aren"
-                className={`mt-1 ${inputClass(errors.name)}`}
+                className={`mt-1.5 ${inputClass(errors.name)}`}
               />
-              {errors.name && (
-                <p className="mt-1 text-[10.5px] font-medium text-danger">{errors.name}</p>
-              )}
+              {fieldError(errors.name)}
 
-              <div className="mt-2 flex flex-wrap items-center gap-2">
+              <div className="mt-2.5 flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => fileRef.current?.click()}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-[11px] font-medium text-muted transition-colors hover:border-brand/30 hover:text-brand"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-[6px] border border-line bg-surface px-2.5 text-[14px] font-semibold text-muted transition-colors hover:border-brand/30 hover:text-brand"
                 >
-                  <ImagePlus className="size-3.5" />
+                  <ImagePlus className="size-4" />
                   Unggah foto
                 </button>
                 {imageUrl && (
                   <button
                     type="button"
                     onClick={() => setImageUrl(undefined)}
-                    className="text-[10.5px] font-medium text-danger hover:underline"
+                    className="h-10 text-[14px] font-semibold text-danger hover:underline"
                   >
                     Hapus foto
                   </button>
                 )}
-                <span className="text-[10px] text-muted">PNG/JPG/WEBP · maks 1 MB</span>
+                <span className="text-[13px] text-muted">PNG/JPG/WEBP · maks 1 MB</span>
               </div>
               <input
                 ref={fileRef}
@@ -269,18 +263,18 @@ export default function ProductFormModal({
                 className="hidden"
               />
               {imageError && (
-                <p className="mt-1 text-[10.5px] font-medium text-danger">{imageError}</p>
+                <p className="mt-1.5 text-[13px] font-medium text-danger">{imageError}</p>
               )}
             </div>
           </div>
 
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
             <label className="block">
               <span className={labelClass}>Kategori</span>
               <select
                 value={categoryId}
                 onChange={(event) => setCategoryId(event.target.value)}
-                className={`mt-1 ${inputClass()}`}
+                className={`mt-1.5 ${inputClass()}`}
               >
                 {categoryOptions.map((category) => (
                   <option key={category.id} value={category.id}>
@@ -295,7 +289,7 @@ export default function ProductFormModal({
               <select
                 value={unit}
                 onChange={(event) => setUnit(event.target.value)}
-                className={`mt-1 ${inputClass()}`}
+                className={`mt-1.5 ${inputClass()}`}
               >
                 {units.map((item) => (
                   <option key={item.id} value={item.abbreviation}>
@@ -306,12 +300,12 @@ export default function ProductFormModal({
             </label>
           </div>
 
-          <label className="mt-3 block">
+          <label className="mt-4 block">
             <span className={labelClass}>Supplier (opsional)</span>
             <select
               value={supplierId}
               onChange={(event) => setSupplierId(event.target.value)}
-              className={`mt-1 ${inputClass()}`}
+              className={`mt-1.5 ${inputClass()}`}
             >
               <option value="">Tanpa supplier</option>
               {suppliers.map((supplier) => (
@@ -320,16 +314,16 @@ export default function ProductFormModal({
                 </option>
               ))}
             </select>
-            <p className="mt-1 text-[10px] text-muted">
+            <p className="mt-1.5 text-[13px] text-muted">
               Tautkan produk ke pemasok agar mudah tahu harus kulakan ke mana.
             </p>
           </label>
 
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <label className="block">
               <span className={labelClass}>Harga jual</span>
-              <div className="relative mt-1">
-                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[12px] font-medium text-muted">
+              <div className="relative mt-1.5">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[15px] font-semibold text-muted">
                   Rp
                 </span>
                 <input
@@ -341,15 +335,13 @@ export default function ProductFormModal({
                   className={`${inputClass(errors.price)} pl-9`}
                 />
               </div>
-              {errors.price && (
-                <p className="mt-1 text-[10.5px] font-medium text-danger">{errors.price}</p>
-              )}
+              {fieldError(errors.price)}
             </label>
 
             <label className="block">
               <span className={labelClass}>Harga beli (modal)</span>
-              <div className="relative mt-1">
-                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[12px] font-medium text-muted">
+              <div className="relative mt-1.5">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[15px] font-semibold text-muted">
                   Rp
                 </span>
                 <input
@@ -361,13 +353,11 @@ export default function ProductFormModal({
                   className={`${inputClass(errors.costPrice)} pl-9`}
                 />
               </div>
-              {errors.costPrice && (
-                <p className="mt-1 text-[10.5px] font-medium text-danger">{errors.costPrice}</p>
-              )}
+              {fieldError(errors.costPrice)}
             </label>
           </div>
 
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <label className="block">
               <span className={labelClass}>{product ? "Stok saat ini" : "Stok awal"}</span>
               <input
@@ -375,11 +365,9 @@ export default function ProductFormModal({
                 min={0}
                 value={stock}
                 onChange={(event) => setStock(event.target.value)}
-                className={`mt-1 ${inputClass(errors.stock)}`}
+                className={`mt-1.5 ${inputClass(errors.stock)}`}
               />
-              {errors.stock && (
-                <p className="mt-1 text-[10.5px] font-medium text-danger">{errors.stock}</p>
-              )}
+              {fieldError(errors.stock)}
             </label>
 
             <label className="block">
@@ -389,18 +377,16 @@ export default function ProductFormModal({
                 min={0}
                 value={minStock}
                 onChange={(event) => setMinStock(event.target.value)}
-                className={`mt-1 ${inputClass(errors.minStock)}`}
+                className={`mt-1.5 ${inputClass(errors.minStock)}`}
               />
-              {errors.minStock && (
-                <p className="mt-1 text-[10.5px] font-medium text-danger">{errors.minStock}</p>
-              )}
-              <p className="mt-1 text-[10px] text-muted">
+              {fieldError(errors.minStock)}
+              <p className="mt-1.5 text-[13px] text-muted">
                 Muncul peringatan saat stok menyentuh batas ini.
               </p>
             </label>
           </div>
 
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <label className="block">
               <span className={labelClass}>SKU</span>
               <input
@@ -408,11 +394,9 @@ export default function ProductFormModal({
                 onChange={(event) => setSku(event.target.value)}
                 maxLength={64}
                 placeholder="Otomatis jika kosong"
-                className={`mt-1 ${inputClass(errors.sku)}`}
+                className={`mt-1.5 ${inputClass(errors.sku)}`}
               />
-              {errors.sku && (
-                <p className="mt-1 text-[10.5px] font-medium text-danger">{errors.sku}</p>
-              )}
+              {fieldError(errors.sku)}
             </label>
 
             <label className="block">
@@ -422,23 +406,21 @@ export default function ProductFormModal({
                 onChange={(event) => setBarcode(event.target.value)}
                 maxLength={64}
                 placeholder="Opsional"
-                className={`mt-1 ${inputClass(errors.barcode)}`}
+                className={`mt-1.5 ${inputClass(errors.barcode)}`}
               />
-              {errors.barcode && (
-                <p className="mt-1 text-[10.5px] font-medium text-danger">{errors.barcode}</p>
-              )}
+              {fieldError(errors.barcode)}
             </label>
           </div>
 
           <div
-            className="mt-4 flex items-center gap-3 rounded-md border border-line bg-surface-muted/60 px-3 py-2"
+            className="mt-5 flex items-center gap-3 rounded-[6px] border border-line bg-surface-muted/60 px-3 py-2.5"
             onClick={() => setIsActive((current) => !current)}
           >
             <div>
-              <p id="product-active-label" className="text-sm font-semibold">
+              <p id="product-active-label" className="text-[15px] font-semibold">
                 Produk aktif
               </p>
-              <p id="product-active-helper" className="text-[13px] text-muted">
+              <p id="product-active-helper" className="mt-0.5 text-[13px] text-muted">
                 Produk nonaktif tidak muncul sebagai pilihan di kasir.
               </p>
             </div>
@@ -455,23 +437,23 @@ export default function ProductFormModal({
         <div className="border-t border-line px-4 py-3">
           {confirmDelete ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[11.5px] font-medium text-danger">
+              <p className="text-[14px] font-semibold text-danger">
                 Hapus produk ini secara permanen?
               </p>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setConfirmDelete(false)}
-                  className="h-9 rounded-lg border border-line px-3.5 text-[11px] font-medium text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
+                  className="h-11 rounded-[6px] border border-line px-4 text-[15px] font-semibold text-foreground transition-colors hover:bg-surface-muted"
                 >
                   Batal
                 </button>
                 <button
                   type="button"
                   onClick={onDelete}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-danger px-3.5 text-[11px] font-semibold text-white shadow-sm shadow-danger/20 transition-colors hover:bg-danger/90"
+                  className="inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-danger px-4 text-[15px] font-semibold text-white transition-colors hover:bg-danger/90"
                 >
-                  <Trash2 className="size-3.5" />
+                  <Trash2 className="size-4" />
                   Ya, hapus
                 </button>
               </div>
@@ -482,9 +464,9 @@ export default function ProductFormModal({
                 <button
                   type="button"
                   onClick={() => setConfirmDelete(true)}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-[11px] font-medium text-danger transition-colors hover:bg-danger-soft"
+                  className="inline-flex h-11 items-center gap-1.5 rounded-[6px] px-2 text-[15px] font-semibold text-danger transition-colors hover:bg-danger-soft"
                 >
-                  <Trash2 className="size-3.5" />
+                  <Trash2 className="size-4" />
                   Hapus
                 </button>
               ) : (
@@ -495,21 +477,22 @@ export default function ProductFormModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="h-9 rounded-lg border border-line px-3.5 text-[11px] font-medium text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
+                  className="h-11 rounded-[6px] border border-line px-4 text-[15px] font-semibold text-foreground transition-colors hover:bg-surface-muted"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand px-4 text-[11px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
+                  className="inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-4 text-[15px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
                 >
-                  <Check className="size-3.5" strokeWidth={2.5} />
+                  <Check className="size-4" strokeWidth={2.5} />
                   {product ? "Simpan Perubahan" : "Tambah Produk"}
                 </button>
               </div>
             </div>
           )}
         </div>
+
       </form>
     </div>
   );

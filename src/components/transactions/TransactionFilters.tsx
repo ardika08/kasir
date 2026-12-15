@@ -96,8 +96,8 @@ export default function TransactionFilters({
   });
 
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-2 card-shadow xl:flex-row xl:items-center xl:justify-between">
-      <div className="scrollbar-thin flex items-center gap-0.5 overflow-x-auto">
+    <div className="flex flex-col gap-2 border-b border-line pb-4 xl:flex-row xl:items-center xl:justify-between xl:pb-0">
+      <div className="scrollbar-thin flex items-center gap-1 overflow-x-auto border-b-[3px] border-transparent">
         {statusOptions.map((option) => {
           const active = status === option.id;
 
@@ -108,17 +108,17 @@ export default function TransactionFilters({
               onClick={() => onStatusChange(option.id)}
               aria-pressed={active}
               className={[
-                "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[12px] transition-colors sm:px-3",
+                "inline-flex h-11 shrink-0 items-center gap-2 rounded-[6px] px-3 text-[15px] transition-colors",
                 active
-                  ? "bg-brand-soft font-semibold text-brand"
+                  ? "font-bold text-brand"
                   : "font-medium text-muted hover:bg-surface-muted hover:text-foreground",
               ].join(" ")}
             >
               {option.label}
               <span
                 className={[
-                  "rounded px-1 py-px text-[10.5px] font-medium tabular",
-                  active ? "bg-brand/10 text-brand" : "bg-surface-muted text-muted",
+                  "rounded-md px-1.5 py-px text-[12px] font-semibold tabular",
+                  active ? "bg-brand-soft text-brand" : "bg-surface-muted text-muted",
                 ].join(" ")}
               >
                 {formatNumber(counts[option.id])}
@@ -130,22 +130,22 @@ export default function TransactionFilters({
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-0 flex-1 sm:min-w-[15rem]">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-muted" />
           <input
             type="search"
             value={query}
             onChange={(event) => onQueryChange(event.target.value)}
             placeholder="Cari nomor atau nama pelanggan…"
-            className="h-9 w-full rounded-lg border border-line bg-surface-muted pl-9 pr-8 text-[12px] outline-none transition-colors placeholder:text-muted focus:border-brand/40 focus:bg-surface focus:ring-2 focus:ring-brand/10"
+            className="h-11 w-full rounded-[6px] border-[1.5px] border-foreground/80 bg-surface pl-11 pr-9 text-[16px] outline-none transition-colors placeholder:text-muted focus:border-brand focus-visible:outline-none"
           />
           {query !== "" && (
             <button
               type="button"
               onClick={() => onQueryChange("")}
-              className="absolute right-1.5 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-md text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
+              className="absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-[6px] text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
               aria-label="Hapus pencarian"
             >
-              <X className="size-3.5" />
+              <X className="size-[18px]" />
             </button>
           )}
         </div>
@@ -156,15 +156,16 @@ export default function TransactionFilters({
             onClick={openPeriod}
             aria-expanded={open}
             aria-haspopup="dialog"
-            className="inline-flex h-9 max-w-[calc(100vw-2rem)] items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-[12px] font-medium text-foreground transition-colors hover:border-brand/30 hover:text-brand"
+            className="inline-flex h-11 max-w-[calc(100vw-2rem)] items-center gap-2 rounded-[6px] border border-line bg-surface px-3 text-[15px] font-medium text-foreground transition-colors hover:bg-surface-muted"
           >
-            <CalendarDays className="size-3.5 shrink-0 text-brand" />
+            <CalendarDays className="size-[18px] shrink-0 text-brand" aria-hidden />
             <span className="truncate">{formatTransactionPeriod(period)}</span>
             <ChevronDown
               className={[
-                "size-3 shrink-0 text-muted transition-transform",
+                "size-4 shrink-0 text-muted transition-transform",
                 open ? "rotate-180" : "",
               ].join(" ")}
+              aria-hidden
             />
           </button>
 
@@ -172,12 +173,10 @@ export default function TransactionFilters({
             <div
               role="dialog"
               aria-label="Pilih periode transaksi"
-              className="absolute right-0 top-full z-40 mt-1.5 w-[min(20rem,calc(100vw-2rem))] rounded-xl border border-line bg-surface p-3 shadow-xl shadow-black/10 dark:shadow-black/40"
+              className="absolute right-0 top-full z-40 mt-1.5 w-[min(20rem,calc(100vw-2rem))] rounded-[8px] border border-line bg-surface p-4 shadow-[0_16px_40px_-16px_rgb(0_0_0/0.3)]"
             >
-              <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
-                Pilihan cepat
-              </p>
-              <div className="mt-1.5 grid grid-cols-2 gap-1">
+              <p className="text-[12px] font-bold text-muted">Pilihan cepat</p>
+              <div className="mt-2 grid grid-cols-2 gap-2">
                 {periodOptions.map((option) => {
                   const active = period.preset === option.id;
                   return (
@@ -189,10 +188,10 @@ export default function TransactionFilters({
                         setOpen(false);
                       }}
                       className={[
-                        "rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors",
+                        "h-11 rounded-[6px] border px-2 text-[13px] font-semibold transition-colors",
                         active
                           ? "border-brand bg-brand-soft text-brand"
-                          : "border-line bg-surface text-muted hover:border-brand/40 hover:text-brand",
+                          : "border-line bg-surface text-muted hover:bg-surface-muted hover:text-foreground",
                       ].join(" ")}
                     >
                       {option.label}
@@ -201,52 +200,50 @@ export default function TransactionFilters({
                 })}
               </div>
 
-              <div className="mt-3 border-t border-dashed border-line pt-2.5">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
-                  Rentang khusus
-                </p>
-                <div className="mt-1.5 grid grid-cols-2 gap-2">
+              <div className="mt-4 border-t border-line pt-3">
+                <p className="text-[12px] font-bold text-muted">Rentang khusus</p>
+                <div className="mt-2 grid grid-cols-2 gap-2">
                   <label className="block">
-                    <span className="text-[10.5px] font-medium text-muted">Dari</span>
+                    <span className="text-[13px] font-medium text-muted">Dari</span>
                     <input
                       type="date"
                       value={draftStart}
                       max={draftEnd || undefined}
                       onChange={(event) => setDraftStart(event.target.value)}
-                      className="mt-1 h-9 w-full rounded-lg border border-line bg-surface-muted px-2 text-[11px] outline-none focus:border-brand focus:bg-surface focus:ring-2 focus:ring-brand/10"
+                      className="mt-1 h-11 w-full rounded-[6px] border-[1.5px] border-foreground/80 bg-surface px-2.5 text-[15px] outline-none focus:border-brand focus-visible:outline-none"
                     />
                   </label>
                   <label className="block">
-                    <span className="text-[10.5px] font-medium text-muted">Sampai</span>
+                    <span className="text-[13px] font-medium text-muted">Sampai</span>
                     <input
                       type="date"
                       value={draftEnd}
                       min={draftStart || undefined}
                       onChange={(event) => setDraftEnd(event.target.value)}
-                      className="mt-1 h-9 w-full rounded-lg border border-line bg-surface-muted px-2 text-[11px] outline-none focus:border-brand focus:bg-surface focus:ring-2 focus:ring-brand/10"
+                      className="mt-1 h-11 w-full rounded-[6px] border-[1.5px] border-foreground/80 bg-surface px-2.5 text-[15px] outline-none focus:border-brand focus-visible:outline-none"
                     />
                   </label>
                 </div>
 
                 {!draftValid && (
-                  <p className="mt-1.5 flex items-start gap-1 text-[10.5px] font-medium text-danger">
-                    <TriangleAlert className="mt-0.5 size-3 shrink-0" />
+                  <p className="mt-2 flex items-start gap-1.5 text-[13px] font-semibold text-danger">
+                    <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
                     Tanggal akhir tidak boleh lebih awal dari tanggal mulai.
                   </p>
                 )}
 
-                <p className="mt-1.5 text-[10.5px] text-muted">
+                <p className="mt-2 text-[13px] text-muted">
                   {draftValid
                     ? `${rangeDayCount({ preset: "custom", start: draftStart, end: draftEnd })} hari dipilih`
                     : "Perbaiki rentang tanggal untuk melanjutkan."}
                 </p>
               </div>
 
-              <div className="mt-2.5 flex items-center justify-end gap-1.5">
+              <div className="mt-3 flex items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  className="h-8 rounded-lg border border-line px-3 text-[10.5px] font-medium text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
+                  className="h-11 rounded-[6px] border border-line px-3 text-[14px] font-semibold text-foreground transition-colors hover:bg-surface-muted"
                 >
                   Batal
                 </button>
@@ -257,9 +254,9 @@ export default function TransactionFilters({
                     onPeriodChange({ preset: "custom", start: draftStart, end: draftEnd });
                     setOpen(false);
                   }}
-                  className="inline-flex h-8 items-center gap-1 rounded-lg bg-brand px-3 text-[10.5px] font-semibold text-on-brand transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
+                  className="inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-3.5 text-[14px] font-bold text-on-brand transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <Check className="size-3" strokeWidth={2.5} />
+                  <Check className="size-4" strokeWidth={2.5} aria-hidden />
                   Terapkan
                 </button>
               </div>
@@ -271,9 +268,9 @@ export default function TransactionFilters({
           <button
             type="button"
             onClick={onReset}
-            className="inline-flex h-9 items-center gap-1 rounded-lg px-2 text-[11px] font-medium text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
+            className="inline-flex h-11 items-center gap-1.5 rounded-[6px] px-2.5 text-[14px] font-semibold text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
           >
-            <RotateCcw className="size-3.5" />
+            <RotateCcw className="size-4" aria-hidden />
             Reset
           </button>
         )}

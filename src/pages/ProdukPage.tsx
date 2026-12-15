@@ -36,51 +36,22 @@ const filterOptions: { id: ActiveFilter; label: string }[] = [
   { id: "low", label: "Stok menipis" },
 ];
 
-const stockBarMax = 50;
-
-function StockCell({ product }: { product: InventoryProduct }) {
+function StockLabel({ product }: { product: InventoryProduct }) {
   const status = productStockStatus(product);
-  const width = Math.min(100, Math.round((Math.max(0, product.stock) / stockBarMax) * 100));
-
   return (
-    <div className="min-w-24">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[12px] font-semibold tabular">{formatNumber(product.stock)}</span>
-        {status === "out" && (
-          <span className="rounded-full bg-danger-soft px-1.5 py-0.5 text-[10px] font-medium text-danger">
-            Habis
-          </span>
-        )}
-        {status === "low" && (
-          <span className="rounded-full bg-warning-soft px-1.5 py-0.5 text-[10px] font-medium text-warning">
-            Menipis
-          </span>
-        )}
-      </div>
-      <div className="mt-1 h-1 overflow-hidden rounded-full bg-surface-muted">
-        <div
-          className={[
-            "h-full rounded-full",
-            status === "out" ? "bg-danger" : status === "low" ? "bg-warning" : "bg-success",
-          ].join(" ")}
-          style={{ width: `${status === "out" ? 0 : Math.max(4, width)}%` }}
-        />
-      </div>
-    </div>
+    <span className="inline-flex items-baseline gap-1.5">
+      <span className="text-[15px] font-bold tabular">{formatNumber(product.stock)}</span>
+      {status === "out" && <span className="text-[13px] font-semibold text-danger">Habis</span>}
+      {status === "low" && <span className="text-[13px] font-semibold text-warning">Menipis</span>}
+    </span>
   );
 }
 
-function StatusPill({ active }: { active: boolean }) {
-  return (
-    <span
-      className={[
-        "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium",
-        active ? "bg-success-soft text-success" : "bg-surface-muted text-muted",
-      ].join(" ")}
-    >
-      <span className={["size-1.5 rounded-full", active ? "bg-success" : "bg-muted"].join(" ")} />
-      {active ? "Aktif" : "Nonaktif"}
-    </span>
+function StatusText({ active }: { active: boolean }) {
+  return active ? (
+    <span className="text-[13px] font-semibold text-success">Aktif</span>
+  ) : (
+    <span className="text-[13px] font-medium text-muted">Nonaktif</span>
   );
 }
 
@@ -200,7 +171,6 @@ export default function ProdukPage() {
       value: formatNumber(products.length),
       helper: "di katalog toko",
       icon: Package,
-      iconClass: "bg-brand-soft text-brand",
     },
     {
       key: "value",
@@ -208,7 +178,6 @@ export default function ProdukPage() {
       value: formatRupiah(inventoryValue),
       helper: "harga beli × stok",
       icon: Coins,
-      iconClass: "bg-success-soft text-success",
     },
     {
       key: "low",
@@ -216,7 +185,6 @@ export default function ProdukPage() {
       value: formatNumber(lowStock),
       helper: "perlu segera kulakan",
       icon: TriangleAlert,
-      iconClass: "bg-warning-soft text-warning",
     },
     {
       key: "out",
@@ -224,18 +192,17 @@ export default function ProdukPage() {
       value: formatNumber(outOfStock),
       helper: "tidak bisa dijual",
       icon: PackageX,
-      iconClass: "bg-danger-soft text-danger",
     },
   ];
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-[22px] font-semibold tracking-tight md:text-[26px]">
+          <h1 className="text-[22px] font-bold leading-tight tracking-tight">
             Produk &amp; Stok
           </h1>
-          <p className="mt-0.5 text-[12px] text-muted md:text-[13px]">
+          <p className="mt-1 max-w-md text-[14px] text-muted">
             Kelola barang dagangan, harga jual, satuan, dan sisa stok dalam satu tempat.
           </p>
         </div>
@@ -243,14 +210,14 @@ export default function ProdukPage() {
         <div className="flex flex-wrap items-center gap-2">
           <Link
             to="/produk/satuan"
-            className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-line bg-surface px-3.5 text-[12px] font-medium text-foreground card-shadow transition-colors hover:border-brand/30 hover:text-brand"
+            className="inline-flex h-11 items-center gap-1.5 rounded-[6px] border border-line bg-surface px-3.5 text-[15px] font-semibold text-foreground transition-colors hover:bg-surface-muted"
           >
             <Ruler className="size-4" />
             Master Satuan
           </Link>
           <Link
             to="/produk/supplier"
-            className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-line bg-surface px-3.5 text-[12px] font-medium text-foreground card-shadow transition-colors hover:border-brand/30 hover:text-brand"
+            className="inline-flex h-11 items-center gap-1.5 rounded-[6px] border border-line bg-surface px-3.5 text-[15px] font-semibold text-foreground transition-colors hover:bg-surface-muted"
           >
             <Truck className="size-4" />
             Supplier
@@ -258,7 +225,7 @@ export default function ProdukPage() {
           <button
             type="button"
             onClick={openAdd}
-            className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand px-4 text-[12px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
+            className="inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-4 text-[15px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
           >
             <Plus className="size-4" strokeWidth={2.2} />
             Tambah Produk
@@ -267,11 +234,11 @@ export default function ProdukPage() {
       </div>
 
       {!online && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-warning/30 bg-warning-soft px-3.5 py-2.5">
+        <div className="flex items-start gap-2.5 rounded-[6px] border border-warning/55 bg-warning-soft px-3.5 py-3">
           <WifiOff className="mt-0.5 size-4 shrink-0 text-warning" />
           <div>
-            <p className="text-[11.5px] font-semibold text-warning">Mode offline</p>
-            <p className="mt-0.5 text-[10.5px] leading-relaxed text-warning/90">
+            <p className="text-[14px] font-semibold text-warning">Mode offline</p>
+            <p className="mt-0.5 text-[13px] leading-relaxed text-warning/90">
               Produk dan stok tetap bisa dikelola, perubahan disimpan di perangkat
               {pendingCount > 0 ? ` · ${pendingCount} transaksi menunggu sinkronisasi.` : "."}
             </p>
@@ -279,7 +246,7 @@ export default function ProdukPage() {
         </div>
       )}
 
-      <div className="flex w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-line bg-surface p-1 card-shadow">
+      <div className="flex w-full items-center gap-1 overflow-x-auto border-b border-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {filterOptions.map((option) => {
           const active = filter === option.id;
 
@@ -290,19 +257,14 @@ export default function ProdukPage() {
               onClick={() => setFilter(option.id)}
               aria-pressed={active}
               className={[
-                "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[12px] transition-colors sm:px-3",
+                "-mb-px inline-flex h-11 shrink-0 items-center gap-1.5 border-b-[3px] px-3 text-[15px] transition-colors",
                 active
-                  ? "bg-brand-soft font-semibold text-brand"
-                  : "font-medium text-muted hover:bg-surface-muted hover:text-foreground",
+                  ? "border-brand font-bold text-brand"
+                  : "border-transparent font-medium text-muted hover:text-foreground",
               ].join(" ")}
             >
               {option.label}
-              <span
-                className={[
-                  "rounded px-1 py-px text-[10.5px] font-medium tabular",
-                  active ? "bg-brand/10 text-brand" : "bg-surface-muted text-muted",
-                ].join(" ")}
-              >
+              <span className="text-[13px] font-medium text-muted tabular">
                 {formatNumber(counts[option.id])}
               </span>
             </button>
@@ -311,48 +273,34 @@ export default function ProdukPage() {
       </div>
 
       <section
-        aria-label="Ringkasan produk"
-        className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-3"
+        aria-label="Ringkasan stok"
+        className="grid grid-cols-2 divide-x divide-y divide-line border-y border-line sm:grid-cols-4"
       >
         {stats.map((stat) => {
           const Icon = stat.icon;
 
           return (
-            <div
-              key={stat.key}
-              className="rounded-2xl border border-line bg-surface p-3.5 card-shadow lg:p-4"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <p className="pt-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-muted lg:text-[10.5px]">
-                  {stat.label}
-                </p>
-                <span
-                  className={[
-                    "grid size-8 shrink-0 place-items-center rounded-lg lg:size-9",
-                    stat.iconClass,
-                  ].join(" ")}
-                >
-                  <Icon className="size-4 lg:size-[17px]" strokeWidth={1.9} />
-                </span>
-              </div>
-              <p className="mt-2 truncate text-[21px] font-semibold leading-tight tracking-tight tabular lg:text-[27px]">
+            <div key={stat.key} className="min-w-0 px-3 py-3">
+              <p className="flex items-center gap-1.5 text-[13px] font-semibold text-muted">
+                <Icon className="size-4 shrink-0" aria-hidden />
+                {stat.label}
+              </p>
+              <p className="mt-1 truncate text-[22px] font-bold leading-tight tabular">
                 {stat.value}
               </p>
-              <p className="mt-1 truncate text-[10.5px] text-muted lg:text-[11px]">
-                {stat.helper}
-              </p>
+              <p className="mt-0.5 truncate text-[13px] text-muted">{stat.helper}</p>
             </div>
           );
         })}
       </section>
 
       {(lowStock > 0 || outOfStock > 0) && (
-        <div className="flex flex-wrap items-start justify-between gap-2.5 rounded-xl border border-warning/30 bg-warning-soft px-3.5 py-2.5">
+        <div className="flex flex-wrap items-start justify-between gap-2.5 rounded-[6px] border border-warning/55 bg-warning-soft px-3.5 py-3">
           <div className="flex items-start gap-2.5">
             <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" />
             <div>
-              <p className="text-[11.5px] font-semibold text-warning">Perlu perhatian stok</p>
-              <p className="mt-0.5 text-[10.5px] leading-relaxed text-warning/90">
+              <p className="text-[14px] font-semibold text-warning">Perlu perhatian stok</p>
+              <p className="mt-0.5 text-[13px] leading-relaxed text-warning/90">
                 {formatNumber(lowStock)} produk menipis · {formatNumber(outOfStock)} produk habis.
                 Segera tambah stok agar tidak kehabisan.
               </p>
@@ -363,7 +311,7 @@ export default function ProdukPage() {
             <button
               type="button"
               onClick={() => setFilter("low")}
-              className="shrink-0 rounded-lg bg-warning px-2.5 py-1 text-[10.5px] font-semibold text-white transition-colors hover:bg-warning/90"
+              className="h-11 shrink-0 rounded-[6px] border border-warning/55 bg-warning px-3.5 text-[14px] font-semibold text-white transition-colors hover:bg-warning/90"
             >
               Lihat stok menipis
             </button>
@@ -373,39 +321,39 @@ export default function ProdukPage() {
 
       <section
         aria-label="Daftar produk"
-        className="overflow-hidden rounded-2xl border border-line bg-surface card-shadow"
+        className="flex flex-col border-t border-line"
       >
-        <div className="flex flex-col gap-2 border-b border-line px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 border-b border-line py-3.5 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-[13.5px] font-semibold">Katalog Produk</h2>
-            <p className="text-[11px] text-muted">
+            <h2 className="text-[15px] font-semibold">Katalog Produk</h2>
+            <p className="mt-0.5 text-[13px] text-muted">
               {filtered.length} dari {products.length} produk
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-0 flex-1 sm:w-64">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted" />
+            <div className="relative min-w-0 flex-1 sm:w-72">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
               <input
                 type="text"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Cari nama, SKU, supplier…"
-                className="h-9 w-full rounded-lg border border-line bg-surface-muted pl-9 pr-8 text-[12px] outline-none transition-colors placeholder:text-muted focus:border-brand/40 focus:bg-surface focus:ring-2 focus:ring-brand/10"
+                className="h-12 w-full rounded-[6px] border-[1.5px] border-foreground/80 bg-surface pl-9 pr-8 text-[15px] outline-none placeholder:text-muted focus:border-brand focus-visible:outline-none"
               />
               {query !== "" && (
                 <button
                   type="button"
                   onClick={() => setQuery("")}
-                  className="absolute right-1.5 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-md text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
+                  className="absolute right-1 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-[6px] text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
                   aria-label="Hapus pencarian"
                 >
-                  <X className="size-3.5" />
+                  <X className="size-4" />
                 </button>
               )}
             </div>
 
-            <span className="rounded-lg border border-line bg-surface-muted px-2.5 py-1 text-[11px] font-medium text-muted">
+            <span className="text-[13px] font-medium text-muted">
               {filter === "active"
                 ? "Hanya aktif"
                 : filter === "inactive"
@@ -418,11 +366,9 @@ export default function ProdukPage() {
         </div>
 
         {filtered.length === 0 ? (
-          <div className="px-6 py-14 text-center">
-            <span className="mx-auto grid size-12 place-items-center rounded-xl bg-surface-muted text-muted">
-              <Package className="size-6" />
-            </span>
-            <p className="mt-3 text-[13px] font-medium">
+          <div className="px-6 py-16 text-center">
+            <Package className="mx-auto size-6 text-muted" aria-hidden />
+            <p className="mt-3 text-[16px] font-semibold">
               {keyword !== ""
                 ? "Produk tidak ditemukan"
                 : filter === "low"
@@ -431,7 +377,7 @@ export default function ProdukPage() {
                     ? "Tidak ada produk nonaktif"
                     : "Belum ada produk"}
             </p>
-            <p className="mx-auto mt-1 max-w-sm text-[11.5px] leading-relaxed text-muted">
+            <p className="mx-auto mt-1 max-w-sm text-[14px] leading-relaxed text-muted">
               {keyword !== ""
                 ? "Coba kata kunci lain, atau kosongkan pencarian untuk melihat semua produk."
                 : filter === "low"
@@ -444,7 +390,7 @@ export default function ProdukPage() {
               <button
                 type="button"
                 onClick={openAdd}
-                className="mt-5 inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand px-4 text-[12px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
+                className="mt-5 inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-4 text-[15px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
               >
                 <PackagePlus className="size-4" />
                 Tambah Produk
@@ -456,15 +402,15 @@ export default function ProdukPage() {
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[980px] text-left">
                 <thead>
-                  <tr className="border-b border-line bg-surface-muted/60 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-muted">
+                  <tr className="border-b border-line text-[13px] font-semibold text-muted">
                     <th className="px-4 py-2.5 font-semibold">Produk</th>
                     <th className="px-3 py-2.5 font-semibold">Kategori</th>
                     <th className="px-3 py-2.5 font-semibold">Supplier</th>
-                    <th className="px-3 py-2.5 font-semibold">Harga Jual</th>
-                    <th className="px-3 py-2.5 font-semibold">Stok</th>
-                    <th className="px-3 py-2.5 font-semibold">Terjual</th>
-                    <th className="px-3 py-2.5 font-semibold">Satuan</th>
-                    <th className="px-3 py-2.5 font-semibold">Status</th>
+                    <th className="px-3 py-2.5 text-right font-semibold">Harga Jual</th>
+                    <th className="px-3 py-2.5 text-right font-semibold">Stok</th>
+                    <th className="px-3 py-2.5 text-right font-semibold">Terjual</th>
+                    <th className="px-3 py-2.5 text-right font-semibold">Satuan</th>
+                    <th className="px-3 py-2.5 text-right font-semibold">Status</th>
                     <th className="w-8 px-2 py-2.5" />
                   </tr>
                 </thead>
@@ -473,12 +419,12 @@ export default function ProdukPage() {
                     <tr
                       key={product.id}
                       onClick={() => openEdit(product)}
-                      className="cursor-pointer transition-colors hover:bg-surface-muted/50"
+                      className="cursor-pointer transition-colors hover:bg-surface-muted/60"
                     >
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-2.5">
                         <div className="flex items-center gap-2.5">
                           {product.imageUrl && (
-                            <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-lg bg-surface-muted">
+                            <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-[6px] bg-surface-muted">
                               <img
                                 src={product.imageUrl}
                                 alt={product.name}
@@ -487,47 +433,45 @@ export default function ProdukPage() {
                             </span>
                           )}
                           <div className="min-w-0">
-                            <p className="truncate text-[12.5px] font-medium">{product.name}</p>
-                            <p className="mt-0.5 text-[10.5px] text-muted tabular">
-                              {product.sku}
-                            </p>
+                            <p className="truncate text-[15px] font-semibold">{product.name}</p>
+                            <p className="text-[13px] text-muted tabular">{product.sku}</p>
                           </div>
                         </div>
                       </td>
-                      <td className="px-3 py-3">
-                        <span className="rounded-md bg-surface-muted px-2 py-0.5 text-[10.5px] font-medium text-muted">
+                      <td className="max-w-32 px-3 py-2.5">
+                        <p className="truncate text-[14px] text-muted">
                           {getCategoryName(product.categoryId)}
-                        </span>
+                        </p>
                       </td>
-                      <td className="max-w-44 px-3 py-3">
-                        <p className="truncate text-[11.5px] text-muted">
+                      <td className="max-w-44 px-3 py-2.5">
+                        <p className="truncate text-[14px] text-muted">
                           {supplierNameFor(product)}
                         </p>
                       </td>
-                      <td className="px-3 py-3 text-[12px] font-semibold tabular">
+                      <td className="px-3 py-2.5 text-right text-[15px] font-bold tabular text-brand">
                         {formatRupiah(product.price)}
                       </td>
-                      <td className="px-3 py-3">
-                        <StockCell product={product} />
+                      <td className="px-3 py-2.5 text-right">
+                        <StockLabel product={product} />
                       </td>
-                      <td className="px-3 py-3 text-[11.5px] text-muted tabular">
+                      <td className="px-3 py-2.5 text-right text-[14px] text-muted tabular">
                         {formatNumber(product.sold30d)}
                       </td>
-                      <td className="px-3 py-3 text-[11.5px] text-muted">{product.unit}</td>
-                      <td className="px-3 py-3">
-                        <StatusPill active={product.isActive} />
+                      <td className="px-3 py-2.5 text-right text-[14px] text-muted">{product.unit}</td>
+                      <td className="px-3 py-2.5 text-right">
+                        <StatusText active={product.isActive} />
                       </td>
-                      <td className="px-2 py-3">
+                      <td className="px-2 py-2.5">
                         <button
                           type="button"
                           onClick={(event) => {
                             event.stopPropagation();
                             openEdit(product);
                           }}
-                          className="grid size-7 place-items-center rounded-lg text-muted transition-colors hover:bg-brand-soft hover:text-brand"
+                          className="grid size-11 place-items-center rounded-[6px] text-muted transition-colors hover:bg-brand-soft hover:text-brand"
                           aria-label={`Ubah ${product.name}`}
                         >
-                          <Pencil className="size-3.5" />
+                          <Pencil className="size-4" />
                         </button>
                       </td>
                     </tr>
@@ -542,55 +486,54 @@ export default function ProdukPage() {
                   <button
                     type="button"
                     onClick={() => openEdit(product)}
-                    className="w-full px-4 py-3.5 text-left transition-colors active:bg-surface-muted/60"
+                    className="w-full px-4 py-3 text-left transition-colors active:bg-surface-muted/60"
                   >
-                  <div className="flex items-start gap-2.5">
-                    {product.imageUrl && (
-                      <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg bg-surface-muted">
-                        <img
-                          src={product.imageUrl}
-                          alt={product.name}
-                          className="size-full object-contain"
-                        />
-                      </span>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="truncate text-[12.5px] font-medium">{product.name}</p>
-                          <p className="mt-0.5 text-[10.5px] text-muted tabular">
-                            {product.sku} · {product.unit}
-                          </p>
-                        </div>
-                        <StatusPill active={product.isActive} />
-                      </div>
-
-                      <div className="mt-2.5 flex items-end justify-between gap-3">
-                        <div className="min-w-0 flex-1">
-                          <p className="text-[12px] font-semibold tabular">
-                            {formatRupiah(product.price)}
-                          </p>
-                          <div className="mt-1.5 flex items-center gap-2">
-                            <StockCell product={product} />
-                            <span className="shrink-0 text-[10.5px] text-muted">
-                              {getCategoryName(product.categoryId)}
-                            </span>
-                          </div>
-                        </div>
-                        <span className="shrink-0 text-[10.5px] text-muted tabular">
-                          {formatNumber(product.sold30d)} terjual
+                    <div className="flex items-start gap-2.5">
+                      {product.imageUrl && (
+                        <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-[6px] bg-surface-muted">
+                          <img
+                            src={product.imageUrl}
+                            alt={product.name}
+                            className="size-full object-contain"
+                          />
                         </span>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="truncate text-[15px] font-semibold">{product.name}</p>
+                            <p className="mt-0.5 text-[13px] text-muted tabular">
+                              {product.sku} · {product.unit}
+                            </p>
+                          </div>
+                          <StatusText active={product.isActive} />
+                        </div>
+
+                        <div className="mt-2 flex items-end justify-between gap-3">
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[15px] font-bold tabular text-brand">
+                              {formatRupiah(product.price)}
+                            </p>
+                            <div className="mt-1.5 flex items-center gap-2">
+                              <StockLabel product={product} />
+                              <span className="shrink-0 text-[13px] text-muted">
+                                {getCategoryName(product.categoryId)}
+                              </span>
+                            </div>
+                          </div>
+                          <span className="shrink-0 text-[13px] text-muted tabular">
+                            {formatNumber(product.sold30d)} terjual
+                          </span>
+                        </div>
                       </div>
                     </div>
-                  </div>
                   </button>
                 </li>
               ))}
             </ul>
           </>
         )}
-
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3 text-[10.5px] text-muted">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3 text-[13px] text-muted">
           <span>
             Menampilkan {filtered.length} dari {products.length} produk
           </span>

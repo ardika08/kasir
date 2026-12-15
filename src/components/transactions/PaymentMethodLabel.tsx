@@ -17,15 +17,15 @@ type PaymentMethodLabelProps = {
 
 export default function PaymentMethodLabel({ method }: PaymentMethodLabelProps) {
   if (!method) {
-    return <span className="text-[12px] text-muted">Belum dibayar</span>;
+    return <span className="text-[13px] text-muted">Belum dibayar</span>;
   }
 
   const option = paymentMethodOptions[method];
   const Icon = option.icon;
 
   return (
-    <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-muted">
-      <Icon className="size-3.5" strokeWidth={1.8} />
+    <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-muted">
+      <Icon className="size-3.5" strokeWidth={1.8} aria-hidden />
       {option.label}
     </span>
   );

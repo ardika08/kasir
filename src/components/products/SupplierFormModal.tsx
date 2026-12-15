@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
-import { Check, Phone, Truck, X } from "lucide-react";
+import { Check, Phone, X } from "lucide-react";
 import type { Supplier } from "../../data/suppliers";
 import type { SupplierFormValues } from "../../hooks/useSuppliers";
 
@@ -73,17 +73,17 @@ export default function SupplierFormModal({
 
   const inputClass = (error?: string) =>
     [
-      "w-full rounded-lg border bg-surface-muted px-3 text-[12.5px] outline-none transition-colors focus:bg-surface focus:ring-2",
-      error
-        ? "border-danger focus:border-danger focus:ring-danger/10"
-        : "border-line focus:border-brand focus:ring-brand/10",
+      "w-full rounded-[6px] border bg-surface px-3 text-[15px] outline-none transition-colors placeholder:text-muted focus:border-brand focus-visible:outline-none",
+      error ? "border-danger" : "border-line",
     ].join(" ");
+
+  const labelClass = "block text-[13px] font-semibold";
 
   const dialogRef = useFocusTrap<HTMLFormElement>();
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-4"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
@@ -95,34 +95,29 @@ export default function SupplierFormModal({
         aria-modal="true"
         aria-labelledby="supplier-form-title"
         onSubmit={handleSubmit}
-        className="w-full max-w-md overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl"
+        className="w-full max-w-md overflow-hidden rounded-[8px] border border-line bg-surface"
       >
         <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <span className="grid size-10 place-items-center rounded-lg bg-brand-soft text-brand">
-              <Truck className="size-5" />
-            </span>
-            <div>
-              <h2 id="supplier-form-title" className="text-[14px] font-semibold leading-tight">
-                {supplier ? "Ubah Supplier" : "Tambah Supplier"}
-              </h2>
-              <p className="text-[11px] text-muted">
-                Simpan kontak pemasok untuk memudahkan kulakan.
-              </p>
-            </div>
+          <div>
+            <h2 id="supplier-form-title" className="text-[18px] font-bold leading-tight">
+              {supplier ? "Ubah Supplier" : "Tambah Supplier"}
+            </h2>
+            <p className="mt-0.5 text-[13px] text-muted">
+              Simpan kontak pemasok untuk memudahkan kulakan.
+            </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="grid size-8 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
+            className="grid size-11 shrink-0 place-items-center rounded-[6px] text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
             aria-label="Tutup form supplier"
           >
-            <X className="size-4" />
+            <X className="size-5" />
           </button>
         </div>
 
-        <div className="p-4">
-          <label htmlFor="supplier-name" className="text-[11px] font-semibold text-muted">
+        <div className="p-5">
+          <label htmlFor="supplier-name" className={labelClass}>
             Nama supplier
           </label>
           <input
@@ -131,31 +126,31 @@ export default function SupplierFormModal({
             onChange={(event) => setName(event.target.value)}
             maxLength={100}
             placeholder="Contoh: CV Sumber Pangan"
-            className={`mt-1 h-10 ${inputClass(errors.name)}`}
+            className={`mt-1.5 h-11 ${inputClass(errors.name)}`}
           />
           {errors.name && (
-            <p className="mt-1 text-[10.5px] font-medium text-danger">{errors.name}</p>
+            <p className="mt-1.5 text-[13px] font-medium text-danger">{errors.name}</p>
           )}
 
-          <label htmlFor="supplier-contact" className="mt-3 block text-[11px] font-semibold text-muted">
+          <label htmlFor="supplier-contact" className={`mt-4 ${labelClass}`}>
             Kontak (telepon/WA)
           </label>
-          <div className="relative mt-1">
-            <Phone className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted" />
+          <div className="relative mt-1.5">
+            <Phone className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
             <input
               id="supplier-contact"
               value={contact}
               onChange={(event) => setContact(event.target.value)}
               maxLength={40}
               placeholder="Contoh: 0812-3456-7890"
-              className={`h-10 pl-9 ${inputClass(errors.contact)}`}
+              className={`h-11 pl-9 ${inputClass(errors.contact)}`}
             />
           </div>
           {errors.contact && (
-            <p className="mt-1 text-[10.5px] font-medium text-danger">{errors.contact}</p>
+            <p className="mt-1.5 text-[13px] font-medium text-danger">{errors.contact}</p>
           )}
 
-          <label htmlFor="supplier-notes" className="mt-3 block text-[11px] font-semibold text-muted">
+          <label htmlFor="supplier-notes" className={`mt-4 ${labelClass}`}>
             Catatan
           </label>
           <textarea
@@ -165,27 +160,27 @@ export default function SupplierFormModal({
             maxLength={300}
             rows={3}
             placeholder="Contoh: Sayur, telur, dan sembako harian."
-            className={`mt-1 resize-none py-2 ${inputClass(errors.notes)}`}
+            className={`mt-1.5 resize-none py-2.5 ${inputClass(errors.notes)}`}
           />
           {errors.notes && (
-            <p className="mt-1 text-[10.5px] font-medium text-danger">{errors.notes}</p>
+            <p className="mt-1.5 text-[13px] font-medium text-danger">{errors.notes}</p>
           )}
-          <p className="mt-1 text-right text-[10px] text-muted">{notes.length}/300</p>
+          <p className="mt-1.5 text-right text-[13px] text-muted">{notes.length}/300</p>
         </div>
 
         <div className="flex items-center justify-end gap-2 border-t border-line px-4 py-3">
           <button
             type="button"
             onClick={onClose}
-            className="h-9 rounded-lg border border-line px-3.5 text-[11px] font-medium text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
+            className="h-11 rounded-[6px] border border-line px-4 text-[15px] font-semibold text-foreground transition-colors hover:bg-surface-muted"
           >
             Batal
           </button>
           <button
             type="submit"
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand px-4 text-[11px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
+            className="inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-4 text-[15px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
           >
-            <Check className="size-3.5" strokeWidth={2.5} />
+            <Check className="size-4" strokeWidth={2.5} />
             {supplier ? "Simpan Perubahan" : "Tambah Supplier"}
           </button>
         </div>

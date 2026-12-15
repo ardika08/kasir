@@ -1,23 +1,19 @@
 import type { ReactNode } from "react";
-import { ArrowLeft, ReceiptText, TicketPercent } from "lucide-react";
+import { ArrowLeft, ReceiptText } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import PaymentMethodLabel, {
   paymentMethodOptions,
 } from "../components/transactions/PaymentMethodLabel";
 import StatusBadge from "../components/transactions/StatusBadge";
-import {
-  mockTransactions,
-} from "../data/transactions";
+import { mockTransactions } from "../data/transactions";
 import { formatDateTime, formatNumber, formatRupiah } from "../lib/format";
 import { itemDiscountAmount, transactionItemCount } from "../lib/transaction-utils";
 
 function InfoRow({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div>
-      <dt className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-muted">
-        {label}
-      </dt>
-      <dd className="mt-1 text-[12.5px] font-medium text-foreground">{value}</dd>
+    <div className="flex items-baseline justify-between gap-3 border-b border-line py-2.5 last:border-b-0">
+      <dt className="shrink-0 text-[13px] text-muted">{label}</dt>
+      <dd className="text-right text-[14px] font-semibold text-foreground">{value}</dd>
     </div>
   );
 }
@@ -31,25 +27,22 @@ export default function TransactionDetailPage() {
       <div className="flex flex-col gap-4">
         <Link
           to="/riwayat"
-          className="inline-flex w-fit items-center gap-1.5 text-[12px] font-medium text-muted transition-colors hover:text-brand"
+          className="inline-flex w-fit items-center gap-1.5 text-[14px] font-medium text-muted transition-colors hover:text-brand"
         >
-          <ArrowLeft className="size-3.5" />
+          <ArrowLeft className="size-4" />
           Riwayat Transaksi
         </Link>
 
-        <div className="rounded-2xl border border-line bg-surface px-6 py-16 text-center card-shadow">
-          <span className="mx-auto grid size-12 place-items-center rounded-xl bg-surface-muted text-muted">
-            <ReceiptText className="size-6" />
-          </span>
-          <p className="mt-3 text-[13px] font-medium">Transaksi tidak ditemukan</p>
-          <p className="mx-auto mt-1 max-w-sm text-[11.5px] leading-relaxed text-muted">
+        <div className="border border-line bg-surface px-6 py-16 text-center">
+          <p className="text-[16px] font-semibold">Transaksi tidak ditemukan</p>
+          <p className="mx-auto mt-1 max-w-sm text-[14px] leading-relaxed text-muted">
             Transaksi ini mungkin sudah dihapus atau tautannya tidak valid.
           </p>
           <Link
             to="/riwayat"
-            className="mt-5 inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand px-3.5 text-[11.5px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
+            className="mt-4 inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-4 text-[15px] font-bold text-on-brand transition-colors hover:bg-brand-strong"
           >
-            <ArrowLeft className="size-3.5" />
+            <ArrowLeft className="size-[18px]" aria-hidden />
             Kembali ke Riwayat
           </Link>
         </div>
@@ -65,24 +58,22 @@ export default function TransactionDetailPage() {
     <div className="flex flex-col gap-4">
       <Link
         to="/riwayat"
-        className="inline-flex w-fit items-center gap-1.5 text-[12px] font-medium text-muted transition-colors hover:text-brand"
+        className="inline-flex w-fit items-center gap-1.5 text-[14px] font-medium text-muted transition-colors hover:text-brand"
       >
-        <ArrowLeft className="size-3.5" />
+        <ArrowLeft className="size-4" />
         Riwayat Transaksi
       </Link>
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-[22px] font-semibold tracking-tight md:text-[26px]">
-              Detail Transaksi
-            </h1>
+            <h1 className="text-[22px] font-bold tracking-tight">Detail Transaksi</h1>
             <StatusBadge status={transaction.status} />
           </div>
-          <p className="mt-1 text-[12px] text-muted md:text-[13px]">
+          <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[14px] text-muted">
             <span className="font-semibold text-brand tabular">{transaction.number}</span>
-            <span className="mx-1.5 text-line">·</span>
-            {formatDateTime(transaction.occurredAt)}
+            <span aria-hidden>·</span>
+            <span>{formatDateTime(transaction.occurredAt)}</span>
           </p>
         </div>
 
@@ -90,17 +81,17 @@ export default function TransactionDetailPage() {
           {transaction.status === "completed" && (
             <Link
               to={`/riwayat/${transaction.id}/struk`}
-              className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand px-4 text-[12px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
+              className="inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-4 text-[15px] font-bold text-on-brand transition-colors hover:bg-brand-strong"
             >
-              <ReceiptText className="size-4" />
+              <ReceiptText className="size-[18px]" aria-hidden />
               Struk Digital
             </Link>
           )}
           <Link
             to="/riwayat"
-            className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-line bg-surface px-3.5 text-[12px] font-medium text-foreground card-shadow transition-colors hover:border-brand/30 hover:text-brand"
+            className="inline-flex h-11 items-center gap-1.5 rounded-[6px] border border-line px-4 text-[14px] font-semibold text-foreground transition-colors hover:bg-surface-muted"
           >
-            <ArrowLeft className="size-4" />
+            <ArrowLeft className="size-4" aria-hidden />
             Kembali
           </Link>
         </div>
@@ -108,19 +99,17 @@ export default function TransactionDetailPage() {
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-4">
-          <section
-            aria-label="Informasi transaksi"
-            className="rounded-2xl border border-line bg-surface p-4 card-shadow md:p-5"
-          >
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted">
-              Informasi Transaksi
-            </p>
-            <dl className="mt-3 grid gap-x-4 gap-y-3 sm:grid-cols-2">
+          <section aria-label="Informasi transaksi" className="border border-line bg-surface px-4 py-3">
+            <h2 className="text-[14px] font-bold text-foreground">Informasi Transaksi</h2>
+            <dl className="mt-2">
               <InfoRow label="Nomor Transaksi" value={transaction.number} />
               <InfoRow label="Waktu" value={formatDateTime(transaction.occurredAt)} />
               <InfoRow label="Kasir" value={transaction.cashierName} />
               <InfoRow label="Pelanggan" value={transaction.customerName ?? "Umum"} />
-              <InfoRow label="Jumlah Item" value={`${formatNumber(transactionItemCount(transaction))} item`} />
+              <InfoRow
+                label="Jumlah Item"
+                value={`${formatNumber(transactionItemCount(transaction))} item`}
+              />
               <InfoRow
                 label="Metode Bayar"
                 value={<PaymentMethodLabel method={paymentMethod ?? null} />}
@@ -128,20 +117,16 @@ export default function TransactionDetailPage() {
             </dl>
           </section>
 
-          <section
-            aria-label="Item transaksi"
-            className="overflow-hidden rounded-2xl border border-line bg-surface card-shadow"
-          >
-            <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3.5">
+          <section aria-label="Item transaksi" className="border border-line bg-surface">
+            <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
               <div>
-                <h2 className="text-[13.5px] font-semibold">Item Dibeli</h2>
-                <p className="text-[11px] text-muted">
-                  {formatNumber(transactionItemCount(transaction))} item · {transaction.items.length} produk
+                <h2 className="text-[16px] font-bold leading-tight">Item Dibeli</h2>
+                <p className="mt-0.5 text-[13px] text-muted">
+                  {formatNumber(transactionItemCount(transaction))} item ·{" "}
+                  {transaction.items.length} produk
                 </p>
               </div>
-              <span className="grid size-8 place-items-center rounded-lg bg-brand-soft text-brand">
-                <ReceiptText className="size-4" />
-              </span>
+              <ReceiptText className="size-5 text-brand" aria-hidden />
             </div>
 
             <ul className="divide-y divide-line">
@@ -150,44 +135,42 @@ export default function TransactionDetailPage() {
                 const discount = itemDiscountAmount(item);
 
                 return (
-                  <li key={`${item.name}-${index}`} className="px-4 py-3.5">
-                    <div className="flex items-start gap-3">
-                      <div className="flex min-w-0 flex-1 items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="text-[12.5px] font-medium">{item.name}</p>
-                          <p className="mt-0.5 text-[11px] text-muted tabular">
-                            {item.qty} × {formatRupiah(item.unitPrice)}
-                          </p>
-                          {item.discount && (
-                            <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-success-soft px-1.5 py-0.5 text-[10.5px] font-medium text-success">
-                              <TicketPercent className="size-3" />
-                              {item.discount.type === "percent"
-                                ? `Diskon ${item.discount.value}% · −${formatRupiah(discount)}`
-                                : `Diskon −${formatRupiah(discount)}`}
-                            </span>
-                          )}
-                        </div>
+                  <li
+                    key={`${item.name}-${index}`}
+                    className="flex items-start justify-between gap-3 px-4 py-2.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-[15px] font-semibold leading-snug">{item.name}</p>
+                      <p className="mt-0.5 text-[13px] text-muted tabular">
+                        {formatNumber(item.qty)} × {formatRupiah(item.unitPrice)}
+                      </p>
+                      {item.discount && (
+                        <p className="mt-0.5 text-[13px] font-semibold text-success tabular">
+                          {item.discount.type === "percent"
+                            ? `Diskon ${item.discount.value}% · −${formatRupiah(discount)}`
+                            : `Diskon · −${formatRupiah(discount)}`}
+                        </p>
+                      )}
+                    </div>
 
-                        <div className="shrink-0 text-right">
-                          <p className="text-[12.5px] font-semibold tabular">
-                            {formatRupiah(item.subtotal)}
-                          </p>
-                          {discount > 0 && (
-                            <p className="text-[10.5px] text-muted line-through tabular">
-                              {formatRupiah(gross)}
-                            </p>
-                          )}
-                        </div>
-                      </div>
+                    <div className="shrink-0 text-right">
+                      <p className="text-[16px] font-bold tabular">
+                        {formatRupiah(item.subtotal)}
+                      </p>
+                      {discount > 0 && (
+                        <p className="text-[13px] text-muted line-through tabular">
+                          {formatRupiah(gross)}
+                        </p>
+                      )}
                     </div>
                   </li>
                 );
               })}
             </ul>
 
-            <div className="flex items-center justify-between border-t border-line bg-surface-muted/50 px-4 py-3">
-              <span className="text-[11px] text-muted">Subtotal item</span>
-              <span className="text-[12.5px] font-semibold tabular">
+            <div className="flex items-center justify-between border-t border-line px-4 py-2.5">
+              <span className="text-[13px] text-muted">Subtotal item</span>
+              <span className="text-[14px] font-bold tabular">
                 {formatRupiah(transaction.subtotal)}
               </span>
             </div>
@@ -197,22 +180,20 @@ export default function TransactionDetailPage() {
         <aside className="flex flex-col gap-4">
           <section
             aria-label="Ringkasan pembayaran"
-            className="rounded-2xl border border-line bg-surface p-4 card-shadow md:p-5"
+            className="border border-line bg-surface px-4 py-3"
           >
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted">
-              Ringkasan Pembayaran
-            </p>
+            <h2 className="text-[14px] font-bold text-foreground">Ringkasan Pembayaran</h2>
 
-            <dl className="mt-3 space-y-2 text-[12px]">
-              <div className="flex items-center justify-between gap-3 text-muted">
-                <dt>Subtotal</dt>
-                <dd className="font-medium text-foreground tabular">
+            <dl className="mt-2">
+              <div className="flex items-center justify-between gap-3 py-2.5">
+                <dt className="text-[13px] text-muted">Subtotal</dt>
+                <dd className="text-[14px] font-semibold tabular">
                   {formatRupiah(transaction.subtotal)}
                 </dd>
               </div>
-              <div className="flex items-center justify-between gap-3 text-muted">
-                <dt>Diskon</dt>
-                <dd className="font-medium tabular">
+              <div className="flex items-center justify-between gap-3 py-2.5">
+                <dt className="text-[13px] text-muted">Diskon</dt>
+                <dd className="text-[14px] font-semibold tabular">
                   {transaction.discountTotal > 0 ? (
                     <span className="text-success">
                       −{formatRupiah(transaction.discountTotal)}
@@ -222,28 +203,27 @@ export default function TransactionDetailPage() {
                   )}
                 </dd>
               </div>
-              <div className="flex items-end justify-between gap-3 border-t border-dashed border-line pt-2.5">
-                <dt className="text-[13px] font-semibold">Total</dt>
-                <dd className="text-[22px] font-semibold leading-none tracking-tight text-brand tabular">
+
+              <div className="flex items-end justify-between gap-3 pt-2">
+                <dt className="pb-2 text-[16px] font-semibold">Total</dt>
+                <dd className="garis-dua text-[22px] font-bold leading-none tabular">
                   {formatRupiah(transaction.total)}
                 </dd>
               </div>
             </dl>
 
             <div className="mt-4 border-t border-line pt-3">
-              <p className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-muted">
-                Pembayaran
-              </p>
+              <p className="text-[12px] font-bold text-muted">Pembayaran</p>
 
               {transaction.payments.length === 0 ? (
-                <div className="mt-2 rounded-lg border border-warning/25 bg-warning-soft px-3 py-2.5">
-                  <p className="text-[11.5px] font-semibold text-warning">Belum dibayar</p>
-                  <p className="mt-0.5 text-[10.5px] leading-relaxed text-warning/90">
+                <div className="mt-2 rounded-[6px] border border-warning/30 bg-warning-soft px-3 py-2.5">
+                  <p className="text-[13px] font-semibold text-warning">Belum dibayar</p>
+                  <p className="mt-0.5 text-[13px] leading-relaxed text-muted">
                     Tagihan ini masih tersimpan sebagai Open Bill.
                   </p>
                 </div>
               ) : (
-                <div className="mt-2 space-y-1.5">
+                <div className="mt-2">
                   {transaction.payments.map((payment) => {
                     const option = paymentMethodOptions[payment.method];
                     const Icon = option.icon;
@@ -251,13 +231,13 @@ export default function TransactionDetailPage() {
                     return (
                       <div
                         key={`${payment.method}-${payment.amount}`}
-                        className="flex items-center justify-between gap-2 text-[12px]"
+                        className="flex items-center justify-between gap-2 py-2"
                       >
-                        <span className="inline-flex items-center gap-1.5 text-muted">
-                          <Icon className="size-3.5" strokeWidth={1.8} />
+                        <span className="inline-flex items-center gap-1.5 text-[14px] text-muted">
+                          <Icon className="size-4" strokeWidth={1.8} aria-hidden />
                           {option.label}
                         </span>
-                        <span className="font-semibold tabular">
+                        <span className="text-[14px] font-semibold tabular">
                           {formatRupiah(payment.amount)}
                         </span>
                       </div>
@@ -265,15 +245,17 @@ export default function TransactionDetailPage() {
                   })}
 
                   {typeof tendered === "number" && (
-                    <div className="flex items-center justify-between gap-2 border-t border-dashed border-line pt-1.5 text-[12px] text-muted">
+                    <div className="flex items-center justify-between gap-2 py-2 text-[14px] text-muted">
                       <span>Uang diterima</span>
-                      <span className="font-medium tabular">{formatRupiah(tendered)}</span>
+                      <span className="font-semibold tabular">
+                        {formatRupiah(tendered)}
+                      </span>
                     </div>
                   )}
 
                   {typeof change === "number" && change > 0 && (
-                    <div className="flex items-center justify-between gap-2 text-[12px]">
-                      <span className="text-muted">Kembalian</span>
+                    <div className="flex items-center justify-between gap-2 py-2 text-[14px] text-muted">
+                      <span>Kembalian</span>
                       <span className="font-semibold text-success tabular">
                         {formatRupiah(change)}
                       </span>
@@ -284,7 +266,7 @@ export default function TransactionDetailPage() {
             </div>
 
             {transaction.status === "voided" && (
-              <p className="mt-3 rounded-lg border border-danger/25 bg-danger-soft px-3 py-2 text-[10.5px] leading-relaxed text-danger">
+              <p className="mt-3 rounded-[6px] border border-danger/30 bg-danger-soft px-3 py-2 text-[13px] leading-relaxed text-danger">
                 Transaksi ini dibatalkan dan tidak dihitung dalam omzet.
               </p>
             )}
@@ -292,21 +274,19 @@ export default function TransactionDetailPage() {
             {transaction.status === "open" && (
               <Link
                 to="/open-bill"
-                className="mt-3 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-line bg-surface text-[11.5px] font-semibold text-muted transition-colors hover:border-brand/30 hover:text-brand"
+                className="mt-3 inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-[6px] border border-line text-[14px] font-semibold text-foreground transition-colors hover:bg-surface-muted"
               >
                 Lihat daftar Open Bill
               </Link>
             )}
           </section>
 
-          <section className="rounded-2xl border border-line bg-surface p-4 card-shadow">
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted">
-              Pelanggan
-            </p>
-            <p className="mt-2 text-[13px] font-medium">
+          <section aria-label="Pelanggan" className="border border-line bg-surface px-4 py-3">
+            <h2 className="text-[12px] font-bold text-muted">Pelanggan</h2>
+            <p className="mt-1.5 text-[15px] font-semibold">
               {transaction.customerName ?? "Pelanggan umum"}
             </p>
-            <p className="mt-1 text-[11px] text-muted">
+            <p className="mt-0.5 text-[13px] text-muted">
               Dicatat oleh kasir {transaction.cashierName}
             </p>
           </section>
