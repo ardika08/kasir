@@ -133,7 +133,7 @@ export default function DiscountDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-4"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
@@ -145,11 +145,11 @@ export default function DiscountDialog({
         aria-modal="true"
         aria-labelledby="discount-title"
         onSubmit={handleSubmit}
-        className="w-full max-w-sm overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl"
+        className="w-full max-w-sm overflow-hidden rounded-[8px] border border-line bg-surface"
       >
         <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5">
           <div className="flex items-center gap-2.5">
-            <span className="grid size-10 place-items-center rounded-lg bg-brand-soft text-brand">
+            <span className="grid size-10 place-items-center rounded-[6px] bg-brand-soft text-brand">
               <BadgePercent className="size-5" />
             </span>
             <div>
@@ -162,7 +162,7 @@ export default function DiscountDialog({
           <button
             type="button"
             onClick={onClose}
-            className="grid size-8 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
+            className="grid size-11 place-items-center rounded-[6px] text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
             aria-label="Tutup"
           >
             <X className="size-4" />
@@ -170,17 +170,17 @@ export default function DiscountDialog({
         </div>
 
         <div className="p-4">
-          <div className="flex items-center gap-2.5 rounded-xl border border-line bg-surface-muted p-2.5">
-            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-surface text-xl">
+          <div className="flex items-center gap-2.5 rounded-[6px] border border-line bg-surface-muted p-2.5">
+            <span className="grid size-10 shrink-0 place-items-center rounded-[6px] bg-surface text-xl">
               {targetIcon}
             </span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[12.5px] font-semibold">{targetLabel}</p>
+              <p className="truncate text-[14px] font-semibold">{targetLabel}</p>
               <p className="text-[12.5px] text-muted tabular">{targetMeta}</p>
             </div>
           </div>
 
-          <div className="mt-3 grid grid-cols-2 gap-1 rounded-xl border border-line bg-surface-muted p-1">
+          <div className="mt-3 grid grid-cols-2 gap-1 rounded-[6px] border border-line bg-surface-muted p-1">
             <button
               type="button"
               onClick={() => {
@@ -189,7 +189,7 @@ export default function DiscountDialog({
                 window.setTimeout(() => inputRef.current?.focus(), 0);
               }}
               className={[
-                "h-8 rounded-lg text-[12.5px] font-semibold transition-colors",
+                "h-8 rounded-[6px] text-[14px] font-semibold transition-colors",
                 type === "nominal"
                   ? "bg-surface text-brand shadow-sm"
                   : "text-muted hover:text-foreground",
@@ -205,7 +205,7 @@ export default function DiscountDialog({
                 window.setTimeout(() => inputRef.current?.focus(), 0);
               }}
               className={[
-                "h-8 rounded-lg text-[12.5px] font-semibold transition-colors",
+                "h-8 rounded-[6px] text-[14px] font-semibold transition-colors",
                 type === "percent"
                   ? "bg-surface text-brand shadow-sm"
                   : "text-muted hover:text-foreground",
@@ -215,7 +215,7 @@ export default function DiscountDialog({
             </button>
           </div>
 
-          <label htmlFor="discount-value" className="mt-3 block text-[12.5px] font-semibold text-muted">
+          <label htmlFor="discount-value" className="mt-3 block text-[14px] font-semibold text-muted">
             Nilai diskon
           </label>
           <div className="relative mt-1.5">
@@ -236,7 +236,7 @@ export default function DiscountDialog({
               onChange={(event) => setValue(event.target.value)}
               placeholder={type === "percent" ? "10" : "5000"}
               className={[
-                "h-11 w-full rounded-xl border bg-surface-muted text-[14.5px] font-semibold tabular outline-none transition-colors focus:bg-surface focus:ring-3",
+                "h-11 w-full rounded-[6px] border bg-surface-muted text-[14.5px] font-semibold tabular outline-none transition-colors focus:bg-surface focus:ring-3",
                 type === "nominal" ? "pl-9 pr-3" : "pl-3 pr-8",
                 error
                   ? "border-danger focus:border-danger focus:ring-danger/15"
@@ -275,7 +275,7 @@ export default function DiscountDialog({
                   rememberType("percent");
                   inputRef.current?.focus();
                 }}
-                className="inline-flex min-h-11 items-center rounded-lg border border-brand/30 bg-brand-soft px-2.5 text-[12px] font-semibold text-brand transition-colors hover:bg-brand/10"
+                className="inline-flex min-h-11 items-center rounded-[6px] border border-brand/30 bg-brand-soft px-2.5 text-[14px] font-semibold text-brand transition-colors hover:bg-brand/10"
               >
                 Ya, {suggestPercent}%
               </button>
@@ -292,7 +292,7 @@ export default function DiscountDialog({
                   rememberType("nominal");
                   inputRef.current?.focus();
                 }}
-                className="inline-flex min-h-11 items-center rounded-lg border border-brand/30 bg-brand-soft px-2.5 text-[12px] font-semibold text-brand transition-colors hover:bg-brand/10"
+                className="inline-flex min-h-11 items-center rounded-[6px] border border-brand/30 bg-brand-soft px-2.5 text-[14px] font-semibold text-brand transition-colors hover:bg-brand/10"
               >
                 Ya, {formatRupiah(suggestNominal)}
               </button>
@@ -309,7 +309,7 @@ export default function DiscountDialog({
                     setValue(String(preset));
                     inputRef.current?.focus();
                   }}
-                  className="rounded-full border border-line bg-surface px-2.5 py-1 text-[12px] font-semibold text-muted transition-colors hover:border-brand/40 hover:text-brand"
+                  className="rounded-full border border-line bg-surface px-2.5 py-1 text-[14px] font-semibold text-muted transition-colors hover:border-brand/40 hover:text-brand"
                 >
                   {preset}%
                 </button>
@@ -317,7 +317,7 @@ export default function DiscountDialog({
             </div>
           )}
 
-          <div className="mt-3.5 space-y-1.5 rounded-xl border border-dashed border-line bg-surface-muted/60 p-3 text-[13px]">
+          <div className="mt-3.5 space-y-1.5 rounded-[6px] border border-dashed border-line bg-surface-muted/60 p-3 text-[13px]">
             <div className="flex items-center justify-between text-muted">
               <span>Potongan</span>
               <span className="font-semibold text-success tabular">
@@ -336,7 +336,7 @@ export default function DiscountDialog({
             <button
               type="button"
               onClick={() => onSave(null)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-[12.5px] font-semibold text-danger transition-colors hover:bg-danger-soft"
+              className="inline-flex h-9 items-center gap-1.5 rounded-[6px] px-2.5 text-[14px] font-semibold text-danger transition-colors hover:bg-danger-soft"
             >
               <Trash2 className="size-3.5" />
               Hapus
@@ -346,14 +346,14 @@ export default function DiscountDialog({
             <button
               type="button"
               onClick={onClose}
-              className="h-9 rounded-xl border border-line px-3.5 text-[12.5px] font-semibold text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
+              className="h-11 rounded-[6px] border border-line px-3.5 text-[14px] font-semibold text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={Boolean(error)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand px-4 text-[12.5px] font-semibold text-white shadow-lg shadow-brand/25 transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
+              className="inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-4 text-[14px] font-semibold text-on-brand transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
             >
               <Check className="size-3.5" strokeWidth={2.5} />
               Simpan

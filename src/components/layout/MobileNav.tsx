@@ -17,11 +17,11 @@ export default function MobileNav() {
 
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
       aria-label="Navigasi bawah"
     >
       <div
-        className="grid"
+        className="grid h-[62px]"
         style={{ gridTemplateColumns: `repeat(${mobileItems.length}, minmax(0, 1fr))` }}
       >
         {mobileItems.map((item) => {
@@ -33,17 +33,17 @@ export default function MobileNav() {
               end={item.to === "/"}
               className={({ isActive }) =>
                 [
-                  "relative flex flex-col items-center gap-1 py-2.5 text-[11px] outline-none transition-colors focus-visible:bg-surface-muted",
-                  isActive ? "font-semibold text-brand" : "font-medium text-muted",
+                  "relative flex min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-[12px] leading-none outline-none transition-colors focus-visible:bg-surface-muted",
+                  isActive ? "font-bold text-brand" : "font-medium text-muted",
                 ].join(" ")
               }
             >
               {({ isActive }) => (
                 <>
-                  <Icon className="size-[18px]" strokeWidth={isActive ? 2.2 : 1.8} />
-                  {item.label}
+                  <Icon className="size-5" strokeWidth={isActive ? 2.3 : 1.8} aria-hidden />
+                  <span className="max-w-full truncate">{item.label}</span>
                   {isActive && (
-                    <span className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-brand" />
+                    <span aria-hidden className="absolute inset-x-3 top-0 h-[3px] bg-brand" />
                   )}
                 </>
               )}

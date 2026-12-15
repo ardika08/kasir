@@ -18,20 +18,18 @@ export default function Toast({ message, tone = "success", action }: ToastProps)
     <div
       role="status"
       aria-live="polite"
-      className="print-hide fixed bottom-20 left-1/2 z-[60] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-xl bg-slate-900 px-3.5 py-2.5 text-[12.5px] font-semibold text-white shadow-xl shadow-black/20 md:bottom-6"
+      className="print-hide fixed bottom-[calc(148px+env(safe-area-inset-bottom))] left-1/2 z-[60] flex w-max max-w-[min(32rem,calc(100vw-2rem))] -translate-x-1/2 items-center gap-2.5 rounded-[6px] bg-foreground px-4 py-2.5 text-[15px] font-semibold text-background shadow-[0_12px_32px_-12px_rgb(0_0_0/0.4)] md:bottom-[100px] lg:bottom-6"
     >
       <Icon
-        className={[
-          "size-4 shrink-0",
-          tone === "error" ? "text-amber-400" : "text-emerald-400",
-        ].join(" ")}
+        aria-hidden
+        className={["size-[18px] shrink-0", tone === "error" ? "opacity-100" : "opacity-80"].join(" ")}
       />
-      <span className="truncate">{message}</span>
+      <span className="min-w-0">{message}</span>
       {action && (
         <button
           type="button"
           onClick={action.onClick}
-          className="-my-1.5 ml-1 inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg bg-white/10 px-3 text-[13px] font-semibold text-white transition-colors hover:bg-white/20"
+          className="-my-1.5 ml-1 inline-flex min-h-11 shrink-0 items-center gap-1 rounded-[6px] bg-background/15 px-3 text-[13px] font-semibold text-background transition-colors hover:bg-background/25"
           aria-label={action.label}
         >
           <RotateCcw className="size-3" />

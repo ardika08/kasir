@@ -47,7 +47,7 @@ export default function SaveOpenBillModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-4"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
@@ -59,11 +59,11 @@ export default function SaveOpenBillModal({
         aria-modal="true"
         aria-labelledby="open-bill-title"
         onSubmit={handleSubmit}
-        className="w-full max-w-sm overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl"
+        className="w-full max-w-sm overflow-hidden rounded-[8px] border border-line bg-surface"
       >
         <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5">
           <div className="flex items-center gap-2.5">
-            <span className="grid size-10 place-items-center rounded-lg bg-brand-soft text-brand">
+            <span className="grid size-10 place-items-center rounded-[6px] bg-brand-soft text-brand">
               <ReceiptText className="size-5" />
             </span>
             <div>
@@ -76,7 +76,7 @@ export default function SaveOpenBillModal({
           <button
             type="button"
             onClick={onClose}
-            className="grid size-8 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
+            className="grid size-11 place-items-center rounded-[6px] text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
             aria-label="Tutup"
           >
             <X className="size-4" />
@@ -84,7 +84,7 @@ export default function SaveOpenBillModal({
         </div>
 
         <div className="p-4">
-          <label htmlFor="customer-name" className="text-[12.5px] font-semibold text-muted">
+          <label htmlFor="customer-name" className="text-[14px] font-semibold text-muted">
             Nama pelanggan <span className="font-normal">(opsional)</span>
           </label>
           <div className="relative mt-1.5">
@@ -96,14 +96,14 @@ export default function SaveOpenBillModal({
               onChange={(event) => setCustomerName(event.target.value)}
               maxLength={60}
               placeholder="Contoh: Bu Sari"
-              className="h-11 w-full rounded-xl border border-line bg-surface-muted pl-9 pr-3 text-[14.5px] outline-none transition-colors placeholder:text-muted focus:border-brand focus:bg-surface focus:ring-3 focus:ring-brand/15"
+              className="h-11 w-full rounded-[6px] border border-line bg-surface-muted pl-9 pr-3 text-[14.5px] outline-none transition-colors placeholder:text-muted focus:border-brand focus:bg-surface focus:ring-3 focus:ring-brand/15"
             />
           </div>
           <p className="mt-1.5 text-[12px] leading-relaxed text-muted">
             Nama membantu menemukan tagihan ini di daftar Open Bill. Boleh dikosongkan.
           </p>
 
-          <div className="mt-3.5 space-y-1.5 rounded-xl border border-dashed border-line bg-surface-muted/60 p-3 text-[13px]">
+          <div className="mt-3.5 space-y-1.5 rounded-[6px] border border-dashed border-line bg-surface-muted/60 p-3 text-[13px]">
             <div className="flex items-center justify-between text-muted">
               <span>Jumlah item</span>
               <span className="font-semibold text-foreground tabular">
@@ -127,13 +127,13 @@ export default function SaveOpenBillModal({
           <button
             type="button"
             onClick={onClose}
-            className="h-9 rounded-xl border border-line px-3.5 text-[12.5px] font-semibold text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
+            className="h-11 rounded-[6px] border border-line px-3.5 text-[14px] font-semibold text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
           >
             Batal
           </button>
           <button
             type="submit"
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand px-4 text-[12.5px] font-semibold text-white shadow-lg shadow-brand/25 transition-colors hover:bg-brand-strong"
+            className="inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-4 text-[14px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
           >
             <ReceiptText className="size-3.5" />
             Simpan Bill

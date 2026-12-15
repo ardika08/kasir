@@ -276,7 +276,7 @@ export default function TrendChart({ range }: TrendChartProps) {
                     className={[
                       "pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface transition-all",
                       activeIndex === index
-                        ? "size-2.5 bg-brand shadow-sm shadow-brand/40"
+                        ? "size-2.5 bg-brand"
                         : "size-1.5 bg-brand",
                     ].join(" ")}
                     style={{ left: `${point.x}%`, top: `${point.y}%` }}

@@ -60,7 +60,7 @@ export default function ConfirmDialog(props: ConfirmDialogProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-4"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
@@ -71,11 +71,11 @@ export default function ConfirmDialog(props: ConfirmDialogProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="confirm-title"
-        className="w-full max-w-sm overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl"
+        className="w-full max-w-sm overflow-hidden rounded-[8px] border border-line bg-surface"
       >
         <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5">
           <div className="flex items-center gap-2.5">
-            <span className="grid size-10 place-items-center rounded-lg bg-danger-soft text-danger">
+            <span className="grid size-10 place-items-center rounded-[6px] bg-danger-soft text-danger">
               {icon ?? <TriangleAlert className="size-5" />}
             </span>
             <h2 id="confirm-title" className="text-[14px] font-semibold">
@@ -85,7 +85,7 @@ export default function ConfirmDialog(props: ConfirmDialogProps) {
           <button
             type="button"
             onClick={onClose}
-            className="grid size-8 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
+            className="grid size-11 place-items-center rounded-[6px] text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
             aria-label="Tutup konfirmasi"
           >
             <X className="size-4" />
@@ -98,7 +98,7 @@ export default function ConfirmDialog(props: ConfirmDialogProps) {
           <button
             type="button"
             onClick={onClose}
-            className="h-9 rounded-lg border border-line px-3.5 text-[11px] font-medium text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
+            className="h-11 rounded-[6px] border border-line px-3.5 text-[14px] font-medium text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
           >
             Batal
           </button>
@@ -109,8 +109,8 @@ export default function ConfirmDialog(props: ConfirmDialogProps) {
               onClick={choice.onClick}
               className={
                 choice.variant === "danger"
-                  ? "inline-flex h-9 items-center gap-1.5 rounded-lg bg-danger px-3.5 text-[11px] font-semibold text-white shadow-sm shadow-danger/20 transition-colors hover:bg-danger/90"
-                  : "inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand px-3.5 text-[11px] font-semibold text-white shadow-sm shadow-brand/25 transition-colors hover:bg-brand-strong"
+                  ? "inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-danger px-3.5 text-[14px] font-semibold text-white shadow-sm shadow-danger/20 transition-colors hover:bg-danger/90"
+                  : "inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-3.5 text-[14px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
               }
             >
               {choice.label}

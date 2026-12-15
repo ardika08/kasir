@@ -235,7 +235,7 @@ export default function DevicesPage() {
                   className={[
                     "grid size-10 shrink-0 place-items-center rounded-lg",
                     device.isCurrentDevice
-                      ? "bg-brand text-white"
+                      ? "bg-brand text-on-brand"
                       : "bg-brand-soft text-brand",
                   ].join(" ")}
                 >

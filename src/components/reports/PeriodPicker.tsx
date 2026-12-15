@@ -165,7 +165,7 @@ export default function PeriodPicker({ value, onChange }: PeriodPickerProps) {
                 onChange({ preset: "custom", start: draftStart, end: draftEnd });
                 setOpen(false);
               }}
-              className="inline-flex h-8 items-center gap-1 rounded-lg bg-brand px-3 text-[12px] font-semibold text-white shadow-sm shadow-brand/25 transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
+              className="inline-flex h-8 items-center gap-1 rounded-lg bg-brand px-3 text-[12px] font-semibold text-on-brand transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
             >
               <Check className="size-3" strokeWidth={3} />
               Terapkan

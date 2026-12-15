@@ -64,16 +64,13 @@ export default function TopProducts({ range, products = topProducts }: TopProduc
                     className={[
                       "grid size-7 shrink-0 place-items-center rounded-md text-[12px] font-semibold",
                       index === 0
-                        ? "bg-brand text-white"
+                        ? "bg-brand text-on-brand"
                         : index < 3
                           ? "bg-brand-soft text-brand"
                           : "bg-surface-muted text-muted",
                     ].join(" ")}
                   >
                     {index + 1}
-                  </span>
-                  <span className="grid size-8 shrink-0 place-items-center rounded-md bg-surface-muted text-base">
-                    {product.emoji}
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">

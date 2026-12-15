@@ -9,9 +9,12 @@ const FOCUSABLE_SELECTOR = [
   "[tabindex]:not([tabindex='-1'])",
 ].join(",");
 
+/** Dialog bertumpuk (mis. lembar Pesanan lalu dialog Diskon): hanya yang teratas mengunci fokus. */
+const trapStack: HTMLElement[] = [];
+
 /**
  * Kunci fokus di dalam sebuah dialog (focus trap) dan kembalikan fokus ke
- * elemen pembuka saat dialog ditutup. Komponen tetap fokus elemen awalnya
+ * elemen pembuka saat dialog ditutup. Komponen tetap memfokus elemen awalnya
  * sendiri; hook ini hanya menjaga Tab/Shift+Tab agar tidak keluar.
  */
 export function useFocusTrap<T extends HTMLElement>(): RefObject<T | null> {
@@ -21,11 +24,14 @@ export function useFocusTrap<T extends HTMLElement>(): RefObject<T | null> {
     const container = containerRef.current;
     if (!container) return;
 
+    trapStack.push(container);
+
     const previouslyFocused =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Tab") return;
+      if (trapStack[trapStack.length - 1] !== container) return;
 
       const focusable = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
         (element) => element.offsetParent !== null || element === document.activeElement,
@@ -62,6 +68,8 @@ export function useFocusTrap<T extends HTMLElement>(): RefObject<T | null> {
 
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
+      const index = trapStack.lastIndexOf(container);
+      if (index !== -1) trapStack.splice(index, 1);
       if (previouslyFocused && document.contains(previouslyFocused)) {
         previouslyFocused.focus();
       }

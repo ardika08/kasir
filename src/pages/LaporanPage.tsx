@@ -89,7 +89,7 @@ export default function LaporanPage() {
             type="button"
             onClick={handleExport}
             disabled={exporting}
-            className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand px-3.5 text-[13px] font-semibold text-white shadow-sm shadow-brand/25 transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-70 disabled:shadow-none"
+            className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand px-3.5 text-[13px] font-semibold text-on-brand transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-70 disabled:shadow-none"
           >
             {exporting ? (
               <Loader2 className="size-4 animate-spin" />

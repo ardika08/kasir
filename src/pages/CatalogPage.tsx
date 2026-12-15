@@ -105,7 +105,7 @@ export default function CatalogPage() {
       <div className="min-h-dvh bg-background">
         <div className="mx-auto w-full max-w-2xl px-4 py-6 sm:px-6">
           <header className="rounded-2xl border border-line bg-surface p-5 text-center card-shadow sm:p-6">
-            <span className="mx-auto grid size-14 place-items-center rounded-xl bg-brand text-lg font-bold tracking-wide text-white">
+            <span className="mx-auto grid size-14 place-items-center rounded-xl bg-brand text-lg font-bold tracking-wide text-on-brand">
               {storeProfile.initials}
             </span>
             <p className="mt-3 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">
@@ -140,7 +140,7 @@ export default function CatalogPage() {
               )}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-5 inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand px-4 text-[12px] font-semibold text-white shadow-sm shadow-brand/25 transition-colors hover:bg-brand-strong"
+              className="mt-5 inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand px-4 text-[12px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
             >
               <MessageCircle className="size-4" />
               Hubungi Toko
@@ -164,7 +164,7 @@ export default function CatalogPage() {
         <header className="rounded-2xl border border-line bg-surface p-4 card-shadow sm:p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex min-w-0 items-start gap-3.5">
-              <span className="grid size-14 shrink-0 place-items-center rounded-xl bg-brand text-lg font-bold tracking-wide text-white">
+              <span className="grid size-14 shrink-0 place-items-center rounded-xl bg-brand text-lg font-bold tracking-wide text-on-brand">
                 {storeProfile.initials}
               </span>
 
@@ -190,7 +190,7 @@ export default function CatalogPage() {
               <button
                 type="button"
                 onClick={handleShare}
-                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-brand px-4 text-[12px] font-semibold text-white shadow-sm shadow-brand/25 transition-colors hover:bg-brand-strong"
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-brand px-4 text-[12px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
               >
                 <Share2 className="size-4" />
                 Bagikan katalog
@@ -232,7 +232,7 @@ export default function CatalogPage() {
               className={[
                 "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[11.5px] transition-colors",
                 activeCategory === "all"
-                  ? "bg-brand font-semibold text-white shadow-sm shadow-brand/20"
+                  ? "bg-brand font-semibold text-on-brand"
                   : "border border-line bg-surface font-medium text-muted hover:border-brand/30 hover:text-foreground",
               ].join(" ")}
             >
@@ -253,7 +253,7 @@ export default function CatalogPage() {
                   className={[
                     "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[11.5px] transition-colors",
                     active
-                      ? "bg-brand font-semibold text-white shadow-sm shadow-brand/20"
+                      ? "bg-brand font-semibold text-on-brand"
                       : "border border-line bg-surface font-medium text-muted hover:border-brand/30 hover:text-foreground",
                   ].join(" ")}
                 >
@@ -309,7 +309,7 @@ export default function CatalogPage() {
             </div>
             <Link
               to="/katalog/keranjang"
-              className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand px-4 text-[12px] font-semibold text-white shadow-sm shadow-brand/25 transition-colors hover:bg-brand-strong"
+              className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand px-4 text-[12px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
             >
               Lihat pesanan
               <ArrowRight className="size-4" strokeWidth={2.2} />

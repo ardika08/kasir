@@ -122,7 +122,7 @@ export default function TransactionReceiptPage() {
           </p>
           <Link
             to="/riwayat"
-            className="mt-5 inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand px-3.5 text-[11.5px] font-semibold text-white shadow-sm shadow-brand/25 transition-colors hover:bg-brand-strong"
+            className="mt-5 inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand px-3.5 text-[11.5px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
           >
             <ArrowLeft className="size-3.5" />
             Kembali ke Riwayat
@@ -214,7 +214,7 @@ export default function TransactionReceiptPage() {
           <button
             type="button"
             onClick={handleShare}
-            className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand px-4 text-[12px] font-semibold text-white shadow-sm shadow-brand/25 transition-colors hover:bg-brand-strong"
+            className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand px-4 text-[12px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
           >
             <Share2 className="size-4" />
             Bagikan
@@ -224,7 +224,7 @@ export default function TransactionReceiptPage() {
 
       <div className={`print-receipt mx-auto w-full ${receiptWidthClass} rounded-2xl border border-line bg-white p-5 text-slate-900 shadow-sm`}>
         <div className="text-center">
-          <span className="mx-auto grid size-10 place-items-center rounded-lg bg-brand text-[13px] font-semibold text-white print:grayscale">
+          <span className="mx-auto grid size-10 place-items-center rounded-lg bg-brand text-[13px] font-semibold text-on-brand print:grayscale">
             {storeProfile.initials}
           </span>
           <p className="mt-2 text-[15px] font-semibold tracking-tight">{storeProfile.name}</p>

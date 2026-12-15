@@ -1,10 +1,13 @@
 import { useState } from "react";
-import { SlidersHorizontal } from "lucide-react";
-import { categories, mockProducts, type Product } from "../../data/mock";
+import { Check, PackageSearch } from "lucide-react";
+import { categories, type Product } from "../../data/mock";
 import ProductCard from "./ProductCard";
 import ProductSearch from "./ProductSearch";
 
 type ProductGridProps = {
+  /** Semua produk (untuk hitungan per kategori). */
+  allProducts: Product[];
+  /** Produk setelah filter kategori + kata kunci. */
   products: Product[];
   searchSuggestions: Product[];
   query: string;
@@ -13,9 +16,13 @@ type ProductGridProps = {
   onCategoryChange: (value: string) => void;
   getQuantity: (productId: string) => number;
   onAdd: (product: Product) => void;
+  onScan: () => void;
+  /** Dinaikkan dari luar (Esc / dialog tertutup) untuk mengembalikan fokus ke pencarian. */
+  searchFocusSignal?: number;
 };
 
 export default function ProductGrid({
+  allProducts,
   products,
   searchSuggestions,
   query,
@@ -24,6 +31,8 @@ export default function ProductGrid({
   onCategoryChange,
   getQuantity,
   onAdd,
+  onScan,
+  searchFocusSignal,
 }: ProductGridProps) {
   const [inStockOnly, setInStockOnly] = useState(false);
   const displayedProducts = inStockOnly
@@ -31,84 +40,91 @@ export default function ProductGrid({
     : products;
 
   return (
-    <section
-      aria-label="Pilih produk"
-      className="flex min-w-0 flex-col rounded-2xl border border-line bg-surface p-3.5 card-shadow md:p-4"
-    >
-      <div className="flex items-center justify-between gap-3 px-0.5">
-        <div>
-          <h2 className="text-[14.5px] font-semibold">Pilih Produk</h2>
-          <p className="text-[12.5px] text-muted">{displayedProducts.length} produk tersedia</p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setInStockOnly((current) => !current)}
-          aria-pressed={inStockOnly}
-          className={[
-            "hidden h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12.5px] font-medium transition-colors sm:inline-flex",
-            inStockOnly
-              ? "border-brand/25 bg-brand-soft text-brand"
-              : "border-line text-muted hover:bg-surface-muted hover:text-foreground",
-          ].join(" ")}
-        >
-          <SlidersHorizontal className="size-3.5" />
-          Stok tersedia
-        </button>
-      </div>
-
+    <section aria-label="Pilih produk" className="flex min-w-0 flex-col">
       <ProductSearch
         products={searchSuggestions}
         query={query}
         onQueryChange={onQueryChange}
         onAdd={onAdd}
+        onScan={onScan}
         getQuantity={getQuantity}
+        focusSignal={searchFocusSignal}
       />
 
-      <div className="scrollbar-thin -mx-1 mt-3 flex gap-1.5 overflow-x-auto px-1 pb-1">
-        {categories.map((category) => {
-          const active = category.id === activeCategory;
-          const count =
-            category.id === "all"
-              ? mockProducts.length
-              : mockProducts.filter((product) => product.categoryId === category.id).length;
+      <div className="mt-3 flex items-stretch border-b border-line">
+        <div
+          className="-mb-px flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]"
+          role="group"
+          aria-label="Kategori produk"
+        >
+          {categories.map((category) => {
+            const active = category.id === activeCategory;
+            const count =
+              category.id === "all"
+                ? allProducts.length
+                : allProducts.filter((product) => product.categoryId === category.id).length;
 
-          return (
-            <button
-              key={category.id}
-              type="button"
-              onClick={() => onCategoryChange(category.id)}
-              className={[
-                "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[13px] transition-colors",
-                active
-                  ? "bg-brand font-semibold text-white shadow-sm shadow-brand/20"
-                  : "border border-line bg-surface font-medium text-muted hover:border-brand/30 hover:text-foreground",
-              ].join(" ")}
-            >
-              {category.name}
-              <span
+            return (
+              <button
+                key={category.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onCategoryChange(category.id)}
                 className={[
-                  "rounded px-1 py-px text-[12px] font-medium tabular",
-                  active ? "bg-white/20 text-white" : "bg-surface-muted text-muted",
+                  "inline-flex h-11 shrink-0 items-center gap-1.5 border-b-[3px] px-3 text-[15px] transition-colors",
+                  active
+                    ? "border-brand font-bold text-brand"
+                    : "border-transparent font-medium text-muted hover:text-foreground",
                 ].join(" ")}
               >
-                {count}
-              </span>
-            </button>
-          );
-        })}
+                {category.name}
+                <span className="text-[13px] font-medium text-muted tabular">{count}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          aria-pressed={inStockOnly}
+          onClick={() => setInStockOnly((current) => !current)}
+          className={[
+            "-mb-px inline-flex h-11 shrink-0 items-center gap-1.5 border-b-[3px] border-l border-l-line pl-3 pr-1 text-[14px] font-semibold transition-colors",
+            inStockOnly ? "border-b-brand text-brand" : "border-b-transparent text-muted hover:text-foreground",
+          ].join(" ")}
+        >
+          <span
+            aria-hidden
+            className={[
+              "grid size-[18px] place-items-center rounded-[4px] border-[1.5px]",
+              inStockOnly ? "border-brand bg-brand text-on-brand" : "border-muted",
+            ].join(" ")}
+          >
+            {inStockOnly && <Check className="size-3" strokeWidth={3.5} />}
+          </span>
+          Ada stok
+        </button>
       </div>
 
+      <p className="sr-only" aria-live="polite">
+        Menampilkan {displayedProducts.length} produk
+      </p>
+
       {displayedProducts.length === 0 ? (
-        <div className="grid flex-1 place-items-center rounded-xl border border-dashed border-line py-16 text-center">
-          <div>
-            <p className="text-[14px] font-semibold">Produk tidak ditemukan</p>
-            <p className="mt-1 text-[13px] text-muted">
-              Coba kata kunci lain, kategori berbeda, atau matikan filter stok.
+        <div className="grid place-items-center border-b border-line py-14 text-center">
+          <div className="max-w-xs px-4">
+            <PackageSearch className="mx-auto size-7 text-muted" aria-hidden />
+            <p className="mt-2 text-[16px] font-semibold">Produk tidak ditemukan</p>
+            <p className="mt-1 text-[14px] text-muted">
+              {query.trim()
+                ? `Tidak ada yang cocok dengan “${query.trim()}”. Periksa ejaan atau scan barcodenya.`
+                : "Belum ada produk di kategori ini."}
+              {inStockOnly ? " Filter “ada stok” sedang aktif." : ""}
             </p>
           </div>
         </div>
       ) : (
-        <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-2 border-l border-line sm:grid-cols-3 xl:grid-cols-4 [&>*]:border-b [&>*]:border-r [&>*]:border-line">
           {displayedProducts.map((product) => (
             <ProductCard
               key={product.id}

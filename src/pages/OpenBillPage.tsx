@@ -114,7 +114,7 @@ export default function OpenBillPage() {
           </p>
           <Link
             to="/"
-            className="mt-5 inline-flex h-10 items-center gap-2 rounded-lg bg-brand px-4 text-[13px] font-semibold text-white shadow-lg shadow-brand/25 transition-colors hover:bg-brand-strong"
+            className="mt-5 inline-flex h-10 items-center gap-2 rounded-lg bg-brand px-4 text-[13px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
           >
             Buka Kasir
             <ArrowRight className="size-4" strokeWidth={2.5} />
@@ -170,7 +170,7 @@ export default function OpenBillPage() {
                     <button
                       type="button"
                       onClick={() => resumeBill(bill)}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand px-3.5 text-[13px] font-semibold text-white shadow-sm shadow-brand/25 transition-colors hover:bg-brand-strong"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand px-3.5 text-[13px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
                     >
                       Lanjutkan
                       <ArrowRight className="size-3.5" strokeWidth={2.5} />

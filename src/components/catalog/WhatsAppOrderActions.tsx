@@ -22,7 +22,7 @@ export default function WhatsAppOrderActions({
       <button
         type="button"
         onClick={openWhatsApp}
-        className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand px-4 text-[12.5px] font-semibold text-white shadow-sm shadow-brand/25 transition-colors hover:bg-brand-strong"
+        className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand px-4 text-[12.5px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
       >
         <MessageCircle className="size-4" />
         Pesan via WhatsApp

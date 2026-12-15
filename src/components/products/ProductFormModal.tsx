@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { Check, ImagePlus, Package, Trash2, X } from "lucide-react";
+import Switch from "../ui/Switch";
 import type { InventoryProduct } from "../../data/inventory";
 import { categories } from "../../data/mock";
 import type { ProductFormValues } from "../../hooks/useInventory";
@@ -17,8 +18,6 @@ type ProductFormModalProps = {
 type FormErrors = Partial<
   Record<"name" | "price" | "costPrice" | "stock" | "minStock" | "sku" | "barcode", string>
 >;
-
-const emojiOptions = ["📦", "🥤", "🍛", "🍗", "🍞", "🍩", "🥟", "🥚", "🍚", "💧"];
 
 const categoryOptions = categories.filter((category) => category.id !== "all");
 
@@ -38,7 +37,7 @@ export default function ProductFormModal({
   const [stock, setStock] = useState(product ? String(product.stock) : "0");
   const [minStock, setMinStock] = useState(product ? String(product.minStock) : "10");
   const [isActive, setIsActive] = useState(product?.isActive ?? true);
-  const [emoji, setEmoji] = useState(product?.emoji ?? "📦");
+  const emoji = product?.emoji ?? "📦";
   const [imageUrl, setImageUrl] = useState<string | undefined>(product?.imageUrl);
   const [errors, setErrors] = useState<FormErrors>({});
   const [imageError, setImageError] = useState<string | null>(null);
@@ -206,7 +205,12 @@ export default function ProductFormModal({
 
         <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto p-4">
           <div className="flex items-start gap-3">
-            <div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl border border-line bg-surface-muted">
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              aria-label="Tambah foto"
+              className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl border border-line bg-surface-muted"
+            >
               {imageUrl ? (
                 <img
                   src={imageUrl}
@@ -214,11 +218,12 @@ export default function ProductFormModal({
                   className="size-full object-contain"
                 />
               ) : (
-                <span className="text-3xl" aria-hidden>
-                  {emoji}
+                <span className="flex flex-col items-center gap-0.5 text-muted">
+                  <ImagePlus className="size-4" aria-hidden />
+                  <span className="text-[8px] font-medium">Tambah foto</span>
                 </span>
               )}
-            </div>
+            </button>
 
             <div className="min-w-0 flex-1">
               <label htmlFor="product-name" className={labelClass}>
@@ -266,28 +271,6 @@ export default function ProductFormModal({
               {imageError && (
                 <p className="mt-1 text-[10.5px] font-medium text-danger">{imageError}</p>
               )}
-            </div>
-          </div>
-
-          <div className="mt-3">
-            <p className={labelClass}>Ikon produk (bila tanpa foto)</p>
-            <div className="mt-1 flex flex-wrap gap-1">
-              {emojiOptions.map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  onClick={() => setEmoji(option)}
-                  aria-pressed={emoji === option}
-                  className={[
-                    "grid size-8 place-items-center rounded-lg border text-base transition-colors",
-                    emoji === option
-                      ? "border-brand bg-brand-soft"
-                      : "border-line bg-surface hover:bg-surface-muted",
-                  ].join(" ")}
-                >
-                  {option}
-                </button>
-              ))}
             </div>
           </div>
 
@@ -447,30 +430,25 @@ export default function ProductFormModal({
             </label>
           </div>
 
-          <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-line bg-surface-muted/60 px-3 py-2.5">
+          <div
+            className="mt-4 flex items-center gap-3 rounded-md border border-line bg-surface-muted/60 px-3 py-2"
+            onClick={() => setIsActive((current) => !current)}
+          >
             <div>
-              <p className="text-[12px] font-medium">Produk aktif</p>
-              <p className="text-[10.5px] text-muted">
+              <p id="product-active-label" className="text-sm font-semibold">
+                Produk aktif
+              </p>
+              <p id="product-active-helper" className="text-[13px] text-muted">
                 Produk nonaktif tidak muncul sebagai pilihan di kasir.
               </p>
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={isActive}
-              onClick={() => setIsActive((current) => !current)}
-              className={[
-                "relative h-6 w-10 shrink-0 rounded-full transition-colors",
-                isActive ? "bg-brand" : "bg-line",
-              ].join(" ")}
-            >
-              <span
-                className={[
-                  "absolute top-0.5 size-5 rounded-full bg-white shadow-sm transition-transform",
-                  isActive ? "translate-x-[1.1rem]" : "translate-x-0.5",
-                ].join(" ")}
-              />
-            </button>
+            <Switch
+              checked={isActive}
+              onChange={setIsActive}
+              aria-labelledby="product-active-label"
+              aria-describedby="product-active-helper"
+              className="ml-auto"
+            />
           </div>
         </div>
 
@@ -523,7 +501,7 @@ export default function ProductFormModal({
                 </button>
                 <button
                   type="submit"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand px-4 text-[11px] font-semibold text-white shadow-sm shadow-brand/25 transition-colors hover:bg-brand-strong"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand px-4 text-[11px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
                 >
                   <Check className="size-3.5" strokeWidth={2.5} />
                   {product ? "Simpan Perubahan" : "Tambah Produk"}

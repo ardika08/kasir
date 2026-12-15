@@ -1,4 +1,3 @@
-import { Plus } from "lucide-react";
 import type { Product } from "../../data/mock";
 import { formatNumber, formatRupiah } from "../../lib/format";
 
@@ -8,61 +7,87 @@ type ProductCardProps = {
   onAdd: (product: Product) => void;
 };
 
+/** Ambang "stok menipis" di layar kasir (sama dengan peringatan halaman Produk). */
+export const LOW_STOCK_THRESHOLD = 5;
+
+/**
+ * Satu sel produk di buku kas: nama, kode, harga bertinta biru. Sel dibatasi
+ * garis rambut oleh grid induknya, tanpa kartu atau bayangan.
+ */
 export default function ProductCard({ product, quantity, onAdd }: ProductCardProps) {
   const soldOut = product.stock <= 0;
+  const lowStock = !soldOut && product.stock <= LOW_STOCK_THRESHOLD;
+  const atLimit = !soldOut && quantity >= product.stock;
+  const inOrder = quantity > 0;
+
+  const stockLabel = soldOut
+    ? "stok habis"
+    : lowStock
+      ? `sisa ${formatNumber(product.stock)} ${product.unit}`
+      : `stok ${formatNumber(product.stock)}`;
 
   return (
     <button
       type="button"
       onClick={() => onAdd(product)}
-      disabled={soldOut}
+      disabled={soldOut || atLimit}
+      aria-label={`${product.name}, ${formatRupiah(product.price)}, ${stockLabel}${
+        inOrder ? `, ${quantity} di pesanan` : ""
+      }`}
       className={[
-        "group relative flex flex-col rounded-xl border border-line bg-surface p-2 text-left transition-all",
+        "relative flex min-h-24 flex-col justify-between gap-2 bg-surface px-3 py-2.5 text-left transition-colors",
+        "focus-visible:z-10 focus-visible:outline-offset-[-2px]",
         soldOut
-          ? "cursor-not-allowed opacity-55"
-          : "hover:-translate-y-0.5 hover:border-brand/30 hover:shadow-[0_4px_12px_rgba(16,24,40,0.06)]",
-        quantity > 0 && !soldOut ? "border-brand/50 ring-2 ring-brand/10" : "",
+          ? "cursor-not-allowed"
+          : atLimit
+            ? "cursor-not-allowed bg-brand-soft"
+            : inOrder
+              ? "bg-brand-soft hover:bg-brand-soft/70 active:bg-brand-soft/50"
+              : "hover:bg-surface-muted active:bg-brand-soft",
       ].join(" ")}
-      aria-label={`Tambah ${product.name} ke keranjang`}
     >
-      <div className="relative grid h-20 w-full place-items-center overflow-hidden rounded-lg bg-surface-muted sm:h-24">
+      <span className="flex items-start justify-between gap-2">
         <span
-          className="text-[34px] transition-transform duration-200 group-hover:scale-105"
-          aria-hidden
+          className={[
+            "line-clamp-2 text-[15px] font-semibold leading-snug",
+            soldOut ? "text-muted" : "text-foreground",
+          ].join(" ")}
         >
-          {product.emoji}
+          {product.name}
         </span>
-
-        {quantity > 0 && (
-          <span className="absolute right-1.5 top-1.5 grid min-w-5 place-items-center rounded-full bg-brand px-1 py-0.5 text-[12px] font-semibold text-white">
+        {inOrder && (
+          <span
+            aria-hidden
+            className="grid h-6 min-w-6 shrink-0 place-items-center rounded-[6px] bg-brand px-1.5 text-[13px] font-bold text-on-brand tabular"
+          >
             {quantity}
           </span>
         )}
+      </span>
 
-        {soldOut && (
-          <span className="absolute inset-x-1.5 bottom-1.5 rounded-md bg-danger px-1.5 py-0.5 text-center text-[12px] font-semibold text-white">
-            Stok habis
-          </span>
-        )}
-
-        {!soldOut && (
-          <span className="absolute bottom-1.5 right-1.5 grid size-6 place-items-center rounded-md border border-line bg-surface/95 text-brand opacity-0 transition-opacity group-hover:opacity-100">
-            <Plus className="size-3.5" strokeWidth={2.2} />
-          </span>
-        )}
-      </div>
-
-      <div className="flex flex-1 flex-col px-0.5 pb-0.5 pt-2">
-        <span className="text-[12px] font-medium text-muted">
-          {product.unit} · stok {formatNumber(product.stock)}
+      {(soldOut || lowStock || atLimit) && (
+        <span
+          className={[
+            "-mb-1 block text-[13px] font-semibold",
+            soldOut ? "text-danger" : "text-warning",
+          ].join(" ")}
+        >
+          {soldOut ? "Stok habis" : atLimit ? "Maks. stok" : stockLabel}
         </span>
-        <span className="mt-0.5 line-clamp-2 text-[13.5px] font-medium leading-snug text-foreground">
-          {product.name}
-        </span>
-        <span className="mt-auto pt-1.5 text-[14px] font-semibold tabular text-foreground">
+      )}
+
+      {/* Kode & harga sebaris bila muat; di sel sempit harga turun ke baris sendiri. */}
+      <span className="flex flex-wrap items-end justify-between gap-x-2">
+        <span className="whitespace-nowrap text-[12px] text-muted">{product.sku}</span>
+        <span
+          className={[
+            "ml-auto shrink-0 text-[16px] font-bold tabular",
+            soldOut ? "text-muted" : "text-brand",
+          ].join(" ")}
+        >
           {formatRupiah(product.price)}
         </span>
-      </div>
+      </span>
     </button>
   );
 }

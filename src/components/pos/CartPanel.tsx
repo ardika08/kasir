@@ -1,14 +1,4 @@
-import {
-  ArrowRight,
-  CheckCircle2,
-  Minus,
-  Plus,
-  ReceiptText,
-  ShoppingCart,
-  Tag,
-  Trash2,
-  X,
-} from "lucide-react";
+import { Minus, Plus, ReceiptText, Tag, Trash2, X } from "lucide-react";
 import {
   lineDiscountAmount,
   lineGross,
@@ -16,81 +6,122 @@ import {
   type CartLine,
 } from "../../lib/cart";
 import { formatNumber, formatRupiah } from "../../lib/format";
-import OrderSummary from "./OrderSummary";
 
 type CartPanelProps = {
   lines: CartLine[];
   subtotal: number;
   discountTotal: number;
   orderDiscountAmount: number;
+  total: number;
+  itemCount: number;
+  /** Nama Open Bill yang sedang dilanjutkan (null bila tidak ada). */
+  activeBillName?: string | null;
+  onLeaveBill?: () => void;
   onClear: () => void;
   onIncrease: (productId: string) => void;
   onDecrease: (productId: string) => void;
-  onRemove: (productId: string) => void;
   onEditDiscount: (productId: string) => void;
   onEditOrderDiscount: () => void;
   onSaveBill: () => void;
   onPay: () => void;
+  /** "panel" = kolom kanan tablet/desktop, "sheet" = lembar bawah di HP. */
+  variant?: "panel" | "sheet";
+  onCloseSheet?: () => void;
 };
+
+const iconButton =
+  "grid size-11 shrink-0 place-items-center rounded-[6px] text-muted transition-colors hover:bg-surface-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
 
 export default function CartPanel({
   lines,
   subtotal,
   discountTotal,
   orderDiscountAmount,
+  total,
+  itemCount,
+  activeBillName = null,
+  onLeaveBill,
   onClear,
   onIncrease,
   onDecrease,
-  onRemove,
   onEditDiscount,
   onEditOrderDiscount,
   onSaveBill,
   onPay,
+  variant = "panel",
+  onCloseSheet,
 }: CartPanelProps) {
-  const totalQty = lines.reduce((total, line) => total + line.qty, 0);
   const empty = lines.length === 0;
+  const hasDiscount = discountTotal > 0 || orderDiscountAmount > 0;
 
   return (
     <aside
-      aria-label="Keranjang pesanan"
-      className="flex flex-col overflow-hidden rounded-2xl border border-line bg-surface card-shadow xl:sticky xl:top-[84px] xl:h-[calc(100dvh-184px)]"
+      aria-label="Pesanan"
+      className={[
+        "flex min-h-0 flex-col bg-surface",
+        variant === "panel"
+          ? "border border-line lg:sticky lg:top-[84px] lg:h-[calc(100dvh-108px)]"
+          : "h-full",
+      ].join(" ")}
     >
-      <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3.5">
-        <div className="flex items-center gap-2.5">
-          <span className="grid size-9 place-items-center rounded-lg bg-brand-soft text-brand">
-            <ShoppingCart className="size-[17px]" />
-          </span>
-          <div>
-            <h2 className="text-[14.5px] font-semibold leading-tight">Pesanan</h2>
-            <p className="text-[12.5px] text-muted">
-              {empty ? "Belum ada item" : `${formatNumber(totalQty)} item · ${lines.length} produk`}
-            </p>
-          </div>
+      <div className="flex items-center justify-between gap-2 border-b border-line py-2 pl-4 pr-2">
+        <div className="min-w-0">
+          <h2 className="text-[18px] font-bold leading-tight">Pesanan</h2>
+          <p className="text-[14px] text-muted tabular" aria-live="polite">
+            {empty ? "Belum ada barang" : `${formatNumber(itemCount)} barang · ${lines.length} produk`}
+          </p>
         </div>
 
-        {!empty && (
-          <button
-            type="button"
-            onClick={onClear}
-            className="grid size-8 place-items-center rounded-lg text-muted transition-colors hover:bg-danger-soft hover:text-danger"
-            aria-label="Kosongkan keranjang"
-            title="Kosongkan keranjang"
-          >
-            <Trash2 className="size-4" />
-          </button>
-        )}
+        <div className="flex items-center">
+          {!empty && (
+            <button
+              type="button"
+              onClick={onClear}
+              className={[iconButton, "hover:bg-danger-soft hover:text-danger"].join(" ")}
+              aria-label="Kosongkan pesanan"
+              title="Kosongkan pesanan"
+            >
+              <Trash2 className="size-5" />
+            </button>
+          )}
+          {variant === "sheet" && onCloseSheet && (
+            <button
+              type="button"
+              onClick={onCloseSheet}
+              className={iconButton}
+              aria-label="Tutup pesanan"
+            >
+              <X className="size-5" />
+            </button>
+          )}
+        </div>
       </div>
+
+      {activeBillName !== null && (
+        <div className="flex items-center gap-2 border-b border-line bg-brand-soft py-1.5 pl-4 pr-2">
+          <ReceiptText className="size-4 shrink-0 text-brand" aria-hidden />
+          <p className="min-w-0 flex-1 truncate text-[14px] font-semibold text-brand">
+            Open Bill {activeBillName || "tanpa nama"}
+          </p>
+          {onLeaveBill && (
+            <button
+              type="button"
+              onClick={onLeaveBill}
+              className="h-11 shrink-0 rounded-[6px] px-2.5 text-[14px] font-semibold text-brand underline underline-offset-4 hover:bg-brand/10"
+            >
+              Keluar dari Open Bill
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
         {empty ? (
-          <div className="grid h-full min-h-56 place-items-center px-6 py-10 text-center">
+          <div className="grid h-full min-h-48 place-items-center px-6 py-10 text-center">
             <div>
-              <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-surface-muted text-muted">
-                <ReceiptText className="size-7" />
-              </span>
-              <p className="mt-3 text-[14px] font-medium">Keranjang masih kosong</p>
-              <p className="mx-auto mt-1 max-w-52 text-[12.5px] leading-relaxed text-muted">
-                Pilih produk di sebelah kiri untuk mulai mencatat pesanan.
+              <p className="text-[16px] font-semibold">Pesanan masih kosong</p>
+              <p className="mx-auto mt-1 max-w-60 text-[14px] leading-relaxed text-muted">
+                Ketuk produk atau scan barcode untuk mulai mencatat.
               </p>
             </div>
           </div>
@@ -102,101 +133,87 @@ export default function CartPanel({
               const gross = lineGross(line);
               const itemDiscount = lineDiscountAmount(line);
               const net = lineNet(line);
+              const lastOne = qty <= 1;
 
               return (
-                <li key={product.id} className="px-3.5 py-3">
-                  <div className="flex items-start gap-2.5">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-surface-muted text-xl">
-                      {product.emoji}
-                    </span>
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="truncate text-[13.5px] font-medium">{product.name}</p>
-                          <p className="text-[12px] text-muted tabular">
-                            {formatRupiah(product.price)} / {product.unit}
-                          </p>
-                          {itemDiscount > 0 && (
-                            <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-success-soft px-1.5 py-0.5 text-[12px] font-semibold text-success">
-                              <Tag className="size-2.5" />
-                              {discount?.type === "percent"
-                                ? `${discount.value}%`
-                                : formatRupiah(itemDiscount)}{" "}
-                              · −{formatRupiah(itemDiscount)}
-                            </span>
-                          )}
-                        </div>
-                        <div className="shrink-0 text-right">
-                          <span className="block text-[13.5px] font-semibold tabular">
-                            {formatRupiah(net)}
-                          </span>
-                          {itemDiscount > 0 && (
-                            <span className="block text-[12px] text-muted line-through tabular">
-                              {formatRupiah(gross)}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="mt-1.5 flex items-center justify-between gap-2">
-                        <div className="inline-flex items-center overflow-hidden rounded-md border border-line bg-surface">
-                          <button
-                            type="button"
-                            onClick={() => onDecrease(product.id)}
-                            className="grid size-7 place-items-center text-muted transition-colors hover:bg-danger-soft hover:text-danger"
-                            aria-label={`Kurangi jumlah ${product.name}`}
-                            title="Kurangi"
-                          >
-                            <Minus className="size-3.5" strokeWidth={2.2} />
-                          </button>
-                          <span className="min-w-7 text-center text-[13px] font-semibold tabular">
-                            {qty}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => onIncrease(product.id)}
-                            disabled={atStockLimit}
-                            className="grid size-7 place-items-center text-muted transition-colors hover:bg-brand-soft hover:text-brand disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted"
-                            aria-label={`Tambah jumlah ${product.name}`}
-                            title={atStockLimit ? "Stok tidak mencukupi" : "Tambah"}
-                          >
-                            <Plus className="size-3.5" strokeWidth={2.2} />
-                          </button>
-                        </div>
-
-                        <div className="flex items-center gap-1">
-                          {atStockLimit && (
-                            <span className="text-[12px] font-semibold text-warning">
-                              Maks. stok
-                            </span>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => onEditDiscount(product.id)}
-                            className={[
-                              "grid size-7 place-items-center rounded-lg transition-colors",
-                              itemDiscount > 0
-                                ? "text-success hover:bg-success-soft"
-                                : "text-muted hover:bg-brand-soft hover:text-brand",
-                            ].join(" ")}
-                            aria-label={`Atur diskon ${product.name}`}
-                            title={itemDiscount > 0 ? "Ubah diskon" : "Beri diskon"}
-                          >
-                            <Tag className="size-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onRemove(product.id)}
-                            className="grid size-7 place-items-center rounded-lg text-muted transition-colors hover:bg-danger-soft hover:text-danger"
-                            aria-label={`Hapus ${product.name} dari keranjang`}
-                            title="Hapus barang"
-                          >
-                            <X className="size-3.5" />
-                          </button>
-                        </div>
-                      </div>
+                <li key={product.id} className="py-2.5 pl-4 pr-2">
+                  <div className="flex items-start justify-between gap-3 pr-2">
+                    <div className="min-w-0">
+                      <p className="text-[15px] font-semibold leading-snug">{product.name}</p>
+                      <p className="text-[13px] text-muted tabular">
+                        {formatRupiah(product.price)} × {formatNumber(qty)} {product.unit}
+                      </p>
+                      {itemDiscount > 0 && (
+                        <p className="text-[13px] font-semibold text-success tabular">
+                          Potongan{" "}
+                          {discount?.type === "percent" ? `${discount.value}% ` : ""}
+                          −{formatRupiah(itemDiscount)}
+                        </p>
+                      )}
                     </div>
+                    <div className="shrink-0 text-right">
+                      <p className="text-[16px] font-bold tabular">{formatRupiah(net)}</p>
+                      {itemDiscount > 0 && (
+                        <p className="text-[13px] text-muted line-through tabular">
+                          {formatRupiah(gross)}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="mt-1 flex items-center justify-between gap-2">
+                    <div className="inline-flex items-center rounded-[6px] border border-line">
+                      <button
+                        type="button"
+                        onClick={() => onDecrease(product.id)}
+                        className={[
+                          iconButton,
+                          lastOne ? "hover:bg-danger-soft hover:text-danger" : "",
+                        ].join(" ")}
+                        aria-label={
+                          lastOne ? `Hapus ${product.name} dari pesanan` : `Kurangi jumlah ${product.name}`
+                        }
+                        title={lastOne ? "Hapus" : "Kurangi"}
+                      >
+                        {lastOne ? (
+                          <Trash2 className="size-[18px]" />
+                        ) : (
+                          <Minus className="size-[18px]" strokeWidth={2.4} />
+                        )}
+                      </button>
+                      <span className="min-w-9 text-center text-[16px] font-bold tabular">
+                        {formatNumber(qty)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onIncrease(product.id)}
+                        disabled={atStockLimit}
+                        className={iconButton}
+                        aria-label={`Tambah jumlah ${product.name}`}
+                        title={atStockLimit ? "Stok tidak mencukupi" : "Tambah"}
+                      >
+                        <Plus className="size-[18px]" strokeWidth={2.4} />
+                      </button>
+                    </div>
+
+                    {atStockLimit && (
+                      <span className="text-[13px] font-semibold text-warning">Maks. stok</span>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => onEditDiscount(product.id)}
+                      className={[
+                        "inline-flex h-11 items-center gap-1.5 rounded-[6px] px-2.5 text-[14px] font-semibold transition-colors",
+                        itemDiscount > 0
+                          ? "text-success hover:bg-success-soft"
+                          : "text-muted hover:bg-surface-muted hover:text-foreground",
+                      ].join(" ")}
+                      aria-label={`Atur diskon ${product.name}`}
+                    >
+                      <Tag className="size-4" aria-hidden />
+                      {itemDiscount > 0 ? "Ubah diskon" : "Diskon"}
+                    </button>
                   </div>
                 </li>
               );
@@ -205,61 +222,73 @@ export default function CartPanel({
         )}
       </div>
 
-      <div className="border-t border-line bg-surface-muted/60 p-3.5">
-          <button
-            type="button"
-            onClick={onEditOrderDiscount}
-            disabled={empty}
-            className="mb-2.5 flex w-full items-center justify-between gap-2 rounded-lg border border-dashed border-line bg-surface px-3 py-2 text-left transition-colors hover:border-brand/40 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-muted">
-              <Tag className="size-3.5 text-brand" />
-              Diskon pesanan
-            </span>
-            <span
-              className={[
-                "text-[12.5px] tabular",
-                orderDiscountAmount > 0 ? "font-semibold text-success" : "font-medium text-muted",
-              ].join(" ")}
-            >
-              {orderDiscountAmount > 0 ? `−${formatRupiah(orderDiscountAmount)}` : "Tambah"}
-            </span>
-          </button>
+      <div className="border-t border-line px-4 pb-4 pt-2">
+        <dl className="text-[14px]">
+          {hasDiscount && (
+            <div className="flex min-h-8 items-center justify-between gap-3 text-muted">
+              <dt>Subtotal</dt>
+              <dd className="font-semibold text-foreground tabular">{formatRupiah(subtotal)}</dd>
+            </div>
+          )}
+          {discountTotal > 0 && (
+            <div className="flex min-h-8 items-center justify-between gap-3 text-muted">
+              <dt>Diskon barang</dt>
+              <dd className="font-semibold text-success tabular">−{formatRupiah(discountTotal)}</dd>
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-3">
+            <dt className="sr-only">Diskon pesanan</dt>
+            <dd className="w-full">
+              <button
+                type="button"
+                onClick={onEditOrderDiscount}
+                disabled={empty}
+                className="-mx-2 flex h-11 w-[calc(100%+1rem)] items-center justify-between gap-2 rounded-[6px] px-2 text-left transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
+              >
+                <span className="inline-flex items-center gap-1.5 font-medium text-muted">
+                  <Tag className="size-4 text-brand" aria-hidden />
+                  Diskon pesanan
+                </span>
+                <span
+                  className={[
+                    "font-semibold tabular",
+                    orderDiscountAmount > 0 ? "text-success" : "text-brand",
+                  ].join(" ")}
+                >
+                  {orderDiscountAmount > 0 ? `−${formatRupiah(orderDiscountAmount)}` : "Tambah"}
+                </span>
+              </button>
+            </dd>
+          </div>
+        </dl>
 
-        <OrderSummary
-          subtotal={subtotal}
-          itemCount={totalQty}
-          itemDiscount={discountTotal}
-          orderDiscount={orderDiscountAmount}
-        />
-
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={onSaveBill}
-            disabled={empty}
-            className="h-10 rounded-lg border border-line bg-surface text-[13px] font-semibold text-muted transition-colors hover:bg-surface-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Simpan Bill
-          </button>
-          <button
-            type="button"
-            onClick={onPay}
-            disabled={empty}
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-brand text-[13.5px] font-semibold text-white shadow-sm shadow-brand/25 transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
-          >
-            Bayar
-            <ArrowRight className="size-4" strokeWidth={2.2} />
-          </button>
+        <div className="mt-1 flex items-end justify-between gap-3">
+          <span className="pb-2 text-[16px] font-semibold">Total</span>
+          <span className="garis-dua text-[clamp(2rem,3.4vw,2.5rem)] font-bold leading-none tabular">
+            {formatRupiah(total)}
+          </span>
         </div>
 
-        <p className="mt-2 flex items-center justify-between gap-2 text-[12px] text-muted">
-          <span>Tunai · QRIS · Transfer · Kartu</span>
-          <span className="inline-flex items-center gap-1 font-medium text-success">
-            <CheckCircle2 className="size-3" />
-            Tersimpan di perangkat
-          </span>
-        </p>
+        <button
+          type="button"
+          onClick={onPay}
+          disabled={empty}
+          className="mt-4 flex h-14 w-full items-center justify-between gap-3 rounded-[6px] bg-brand px-5 text-[18px] font-bold text-on-brand transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          <span className="tabular">{empty ? "Bayar" : `Bayar ${formatRupiah(total)}`}</span>
+          <kbd className="hidden rounded-[4px] border border-current/40 px-1.5 text-[12px] font-semibold opacity-80 sm:inline">
+            F9
+          </kbd>
+        </button>
+
+        <button
+          type="button"
+          onClick={onSaveBill}
+          disabled={empty}
+          className="mt-2 h-11 w-full rounded-[6px] border border-line text-[15px] font-semibold text-foreground transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          {activeBillName !== null ? "Perbarui Open Bill" : "Simpan ke Open Bill"}
+        </button>
       </div>
     </aside>
   );

@@ -47,7 +47,7 @@ export default function TransactionDetailPage() {
           </p>
           <Link
             to="/riwayat"
-            className="mt-5 inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand px-3.5 text-[11.5px] font-semibold text-white shadow-sm shadow-brand/25 transition-colors hover:bg-brand-strong"
+            className="mt-5 inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand px-3.5 text-[11.5px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
           >
             <ArrowLeft className="size-3.5" />
             Kembali ke Riwayat
@@ -90,7 +90,7 @@ export default function TransactionDetailPage() {
           {transaction.status === "completed" && (
             <Link
               to={`/riwayat/${transaction.id}/struk`}
-              className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand px-4 text-[12px] font-semibold text-white shadow-sm shadow-brand/25 transition-colors hover:bg-brand-strong"
+              className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand px-4 text-[12px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
             >
               <ReceiptText className="size-4" />
               Struk Digital
@@ -152,10 +152,6 @@ export default function TransactionDetailPage() {
                 return (
                   <li key={`${item.name}-${index}`} className="px-4 py-3.5">
                     <div className="flex items-start gap-3">
-                      <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-surface-muted text-xl">
-                        {item.emoji}
-                      </span>
-
                       <div className="flex min-w-0 flex-1 items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="text-[12.5px] font-medium">{item.name}</p>

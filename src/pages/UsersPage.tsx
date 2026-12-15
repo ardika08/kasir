@@ -42,7 +42,7 @@ const roleStyles: Record<UserRole, string> = {
 };
 
 const avatarStyles: Record<UserRole, string> = {
-  owner: "bg-brand text-white",
+  owner: "bg-brand text-on-brand",
   admin: "bg-violet-100 text-violet-700 dark:bg-violet-500/20 dark:text-violet-200",
   cashier: "bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-200",
   warehouse: "bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-200",
@@ -203,7 +203,7 @@ export default function UsersPage() {
           <button
             type="button"
             onClick={() => setFormOpen(true)}
-            className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand px-4 text-[12px] font-semibold text-white shadow-sm shadow-brand/25 transition-colors hover:bg-brand-strong"
+            className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand px-4 text-[12px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
           >
             <UserPlus className="size-4" />
             Tambah Pengguna

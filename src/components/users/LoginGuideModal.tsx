@@ -134,7 +134,7 @@ export default function LoginGuideModal({ onClose }: LoginGuideModalProps) {
                 >
                   <span className="relative grid size-9 shrink-0 place-items-center rounded-lg bg-surface text-brand card-shadow">
                     <Icon className="size-4" />
-                    <span className="absolute -right-1 -top-1 grid size-4 place-items-center rounded-full bg-brand text-[8.5px] font-semibold text-white">
+                    <span className="absolute -right-1 -top-1 grid size-4 place-items-center rounded-full bg-brand text-[8.5px] font-semibold text-on-brand">
                       {index + 1}
                     </span>
                   </span>
@@ -171,7 +171,7 @@ export default function LoginGuideModal({ onClose }: LoginGuideModalProps) {
           <button
             type="button"
             onClick={onClose}
-            className="h-9 rounded-lg bg-brand px-4 text-[11.5px] font-semibold text-white shadow-sm shadow-brand/25 transition-colors hover:bg-brand-strong"
+            className="h-9 rounded-lg bg-brand px-4 text-[11.5px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
           >
             Mengerti
           </button>

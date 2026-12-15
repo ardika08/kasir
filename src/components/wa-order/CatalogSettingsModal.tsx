@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { Check, MessageCircle, Settings2, Store, X } from "lucide-react";
+import Switch from "../ui/Switch";
 import type {
   CatalogSettings,
   CatalogWhatsAppMode,
@@ -107,26 +108,11 @@ export default function CatalogSettingsModal({
                   link katalog.
                 </p>
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={isActive}
+              <Switch
+                checked={isActive}
+                onChange={setIsActive}
                 aria-label="Aktifkan katalog online"
-                onClick={() => setIsActive((current) => !current)}
-                className={[
-                  "relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors outline-none focus-visible:ring-2 focus-visible:ring-brand/30",
-                  isActive ? "bg-brand" : "bg-line",
-                ].join(" ")}
-              >
-                <span
-                  className={[
-                    "absolute top-0.5 grid size-5 place-items-center rounded-full bg-white shadow-sm transition-transform",
-                    isActive ? "translate-x-[22px]" : "translate-x-0.5",
-                  ].join(" ")}
-                >
-                  {isActive && <Check className="size-3 text-brand" strokeWidth={3} />}
-                </span>
-              </button>
+              />
             </div>
             <p
               className={[
@@ -161,7 +147,7 @@ export default function CatalogSettingsModal({
                 <span
                   className={[
                     "mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg",
-                    mode === "store" ? "bg-brand text-white" : "bg-surface-muted text-muted",
+                    mode === "store" ? "bg-brand text-on-brand" : "bg-surface-muted text-muted",
                   ].join(" ")}
                 >
                   <Store className="size-4" />
@@ -186,7 +172,7 @@ export default function CatalogSettingsModal({
                 <span
                   className={[
                     "mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg",
-                    mode === "custom" ? "bg-brand text-white" : "bg-surface-muted text-muted",
+                    mode === "custom" ? "bg-brand text-on-brand" : "bg-surface-muted text-muted",
                   ].join(" ")}
                 >
                   <MessageCircle className="size-4" />
@@ -255,7 +241,7 @@ export default function CatalogSettingsModal({
           <button
             type="button"
             onClick={handleSave}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand px-4 text-[11.5px] font-semibold text-white shadow-sm shadow-brand/25 transition-colors hover:bg-brand-strong"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand px-4 text-[11.5px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
           >
             <Check className="size-3.5" strokeWidth={3} />
             Simpan Pengaturan

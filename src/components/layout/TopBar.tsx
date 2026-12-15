@@ -42,58 +42,53 @@ export default function TopBar({ theme, onToggleTheme }: TopBarProps) {
     };
   }, [menuOpen]);
 
-  return (
-    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line bg-surface/90 px-4 backdrop-blur-md md:px-6">
-      <TopBarStore />
+  // Satu indikator sync yang jujur dan selalu berlabel. Di HP ia tampil di bawah
+  // nama toko (menggantikan alamat), supaya nama toko tidak terpotong.
+  const syncStatus = (className: string) =>
+    !online ? (
+      <span
+        className={`${className} items-center gap-1.5 whitespace-nowrap text-[14px] font-semibold text-warning`}
+        title="Aplikasi tetap berjalan tanpa internet. Transaksi dikirim otomatis saat online."
+      >
+        <WifiOff className="size-4" aria-hidden />
+        Offline
+        {pendingCount > 0 && <span className="tabular">· {pendingCount} menunggu</span>}
+      </span>
+    ) : pendingCount > 0 ? (
+      <span
+        className={`${className} items-center gap-1.5 whitespace-nowrap text-[14px] font-semibold text-brand`}
+        title="Transaksi dikirim ke cloud secara otomatis."
+      >
+        <CloudUpload className="size-4" aria-hidden />
+        <span className="tabular">{pendingCount} transaksi belum terkirim</span>
+      </span>
+    ) : (
+      <span
+        className={`${className} items-center gap-1.5 whitespace-nowrap text-[14px] font-medium text-muted`}
+        title="Semua transaksi sudah tersinkron."
+      >
+        <Cloud className="size-4 text-success" aria-hidden />
+        Tersinkron
+      </span>
+    );
 
-      <div className="flex items-center gap-1.5 sm:gap-2">
-        <span className="mr-1 hidden text-[13px] font-medium text-muted xl:inline">
+  return (
+    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line bg-surface px-4 md:px-6">
+      <TopBarStore status={syncStatus("flex sm:hidden")} />
+
+      <div className="flex items-center gap-1 sm:gap-2">
+        <span className="mr-1 hidden text-[14px] font-medium text-muted xl:inline">
           {todayLabel}
         </span>
 
-        <span className="hidden items-center gap-1.5 rounded-full border border-line bg-surface-muted px-2.5 py-1 text-[12px] font-medium text-muted sm:inline-flex">
-          <span className="size-1.5 rounded-full bg-warning" />
-          Data tiruan
-        </span>
+        {syncStatus("hidden sm:inline-flex")}
 
-        {!online ? (
-          <span
-            className="inline-flex items-center gap-1.5 rounded-full border border-warning/25 bg-warning-soft px-2.5 py-1 text-[12px] font-semibold text-warning"
-            title="Aplikasi tetap berjalan tanpa internet. Transaksi menunggu sinkronisasi."
-          >
-            <WifiOff className="size-3.5" />
-            <span className="hidden sm:inline">Offline</span>
-            {pendingCount > 0 && (
-              <span className="rounded-full bg-warning/15 px-1.5 text-[12px] font-semibold tabular">
-                {pendingCount}
-              </span>
-            )}
-          </span>
-        ) : pendingCount > 0 ? (
-          <span
-            className="inline-flex items-center gap-1.5 rounded-full border border-brand/20 bg-brand-soft px-2.5 py-1 text-[12px] font-semibold text-brand"
-            title="Transaksi akan dikirim ke cloud secara otomatis."
-          >
-            <CloudUpload className="size-3.5" />
-            <span className="hidden sm:inline">{pendingCount} antrean</span>
-            <span className="sm:hidden">{pendingCount}</span>
-          </span>
-        ) : (
-          <span
-            className="hidden items-center gap-1.5 rounded-full border border-line bg-surface-muted px-2.5 py-1 text-[12px] font-medium text-muted lg:inline-flex"
-            title="Semua transaksi sudah tersinkron."
-          >
-            <Cloud className="size-3.5 text-success" />
-            Tersinkron
-          </span>
-        )}
-
-        <span className="mx-0.5 hidden h-5 w-px bg-line sm:block" />
+        <span className="mx-1 hidden h-6 w-px bg-line sm:block" />
 
         <button
           type="button"
           onClick={onToggleTheme}
-          className="grid size-9 place-items-center rounded-full text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
+          className="grid size-11 place-items-center rounded-[6px] text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
           aria-label={theme === "dark" ? "Aktifkan mode terang" : "Aktifkan mode gelap"}
           title={theme === "dark" ? "Mode terang" : "Mode gelap"}
         >
@@ -108,7 +103,7 @@ export default function TopBar({ theme, onToggleTheme }: TopBarProps) {
             aria-expanded={menuOpen}
             aria-label={`Menu pengguna ${currentUser.name}`}
             title={currentUser.name}
-            className="grid size-8 place-items-center rounded-full bg-brand text-[12px] font-semibold text-white ring-2 ring-brand/15 outline-none transition-shadow hover:ring-brand/30 focus-visible:ring-2 focus-visible:ring-brand/40"
+            className="grid size-10 place-items-center rounded-[6px] bg-brand text-[14px] font-bold text-on-brand transition-colors hover:bg-brand-strong"
           >
             {getInitials(currentUser.name)}
           </button>
@@ -116,24 +111,24 @@ export default function TopBar({ theme, onToggleTheme }: TopBarProps) {
           {menuOpen && (
             <div
               role="menu"
-              className="absolute right-0 top-11 z-50 w-72 overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl"
+              className="absolute right-0 top-11 z-50 w-72 overflow-hidden rounded-[8px] border border-line bg-surface shadow-[0_16px_40px_-16px_rgb(0_0_0/0.3)]"
             >
               <div className="border-b border-line px-3.5 py-3">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="truncate text-[12.5px] font-semibold">
+                  <p className="truncate text-[15px] font-semibold">
                     {currentUser.name}
                   </p>
-                  <span className="shrink-0 rounded-md bg-brand-soft px-1.5 py-0.5 text-[9.5px] font-semibold text-brand">
+                  <span className="shrink-0 rounded-md bg-brand-soft px-1.5 py-0.5 text-[12px] font-semibold text-brand">
                     {roleLabels[role]}
                   </span>
                 </div>
-                <p className="mt-0.5 truncate text-[10.5px] text-muted">
+                <p className="mt-0.5 truncate text-[13px] text-muted">
                   {currentUser.email}
                 </p>
               </div>
 
               <div className="px-3.5 pb-1 pt-2.5">
-                <p className="text-[9.5px] font-semibold uppercase tracking-[0.08em] text-muted">
+                <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-muted">
                   Pratinjau tampilan
                 </p>
               </div>
@@ -153,17 +148,17 @@ export default function TopBar({ theme, onToggleTheme }: TopBarProps) {
                         setMenuOpen(false);
                       }}
                       className={[
-                        "flex w-full items-start justify-between gap-2 rounded-lg px-2 py-1.5 text-left transition-colors",
+                        "flex min-h-11 w-full items-start justify-between gap-2 rounded-[6px] px-2 py-2 text-left transition-colors",
                         selected
                           ? "bg-brand-soft text-brand"
                           : "text-foreground hover:bg-surface-muted",
                       ].join(" ")}
                     >
                       <span className="min-w-0">
-                        <span className="block text-[11.5px] font-semibold">
+                        <span className="block text-[14px] font-semibold">
                           {option.label}
                         </span>
-                        <span className="block truncate text-[9.5px] text-muted">
+                        <span className="block truncate text-[12px] text-muted">
                           {option.description}
                         </span>
                       </span>
@@ -173,7 +168,7 @@ export default function TopBar({ theme, onToggleTheme }: TopBarProps) {
                 })}
               </div>
 
-              <p className="border-t border-line bg-surface-muted px-3.5 py-2 text-[9.5px] leading-relaxed text-muted">
+              <p className="border-t border-line bg-surface-muted px-3.5 py-2 text-[12px] leading-relaxed text-muted">
                 Menu dan halaman menyesuaikan peran yang dipilih.
               </p>
             </div>

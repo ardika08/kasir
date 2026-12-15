@@ -236,7 +236,7 @@ export default function UserFormModal({
                         className={[
                           "mt-0.5 grid size-6 shrink-0 place-items-center rounded-md",
                           selected
-                            ? "bg-brand text-white"
+                            ? "bg-brand text-on-brand"
                             : "bg-surface-muted text-muted",
                         ].join(" ")}
                       >
@@ -274,7 +274,7 @@ export default function UserFormModal({
             </button>
             <button
               type="submit"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand px-4 text-[11.5px] font-semibold text-white shadow-sm shadow-brand/25 transition-colors hover:bg-brand-strong"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand px-4 text-[11.5px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
             >
               <UserPlus className="size-3.5" />
               Tambah & Undang

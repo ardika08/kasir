@@ -38,7 +38,7 @@ export default function PlaceholderPage({ title, description, upcoming }: Placeh
 
         <Link
           to="/"
-          className="mt-6 inline-flex h-10 items-center gap-2 rounded-lg bg-brand px-4 text-[13px] font-semibold text-white shadow-sm shadow-brand/25 transition-colors hover:bg-brand-strong"
+          className="mt-6 inline-flex h-10 items-center gap-2 rounded-lg bg-brand px-4 text-[13px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
         >
           <ArrowLeft className="size-4" />
           Kembali ke Kasir

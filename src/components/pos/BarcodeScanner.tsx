@@ -186,7 +186,7 @@ export default function BarcodeScanner({
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-4"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
@@ -197,11 +197,11 @@ export default function BarcodeScanner({
         role="dialog"
         aria-modal="true"
         aria-labelledby="scanner-title"
-        className="scrollbar-thin max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-line bg-surface shadow-2xl"
+        className="scrollbar-thin max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-[8px] border border-line bg-surface"
       >
         <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5">
           <div className="flex items-center gap-2.5">
-            <span className="grid size-10 place-items-center rounded-lg bg-brand-soft text-brand">
+            <span className="grid size-10 place-items-center rounded-[6px] bg-brand-soft text-brand">
               <ScanBarcode className="size-5" />
             </span>
             <div>
@@ -214,7 +214,7 @@ export default function BarcodeScanner({
           <button
             type="button"
             onClick={onClose}
-            className="grid size-8 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
+            className="grid size-11 place-items-center rounded-[6px] text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
             aria-label="Tutup pemindai barcode"
           >
             <X className="size-4" />
@@ -222,7 +222,7 @@ export default function BarcodeScanner({
         </div>
 
         <div className="p-4">
-          <div className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-surface-muted p-1">
+          <div className="grid grid-cols-2 gap-1 rounded-[6px] border border-line bg-surface-muted p-1">
             <button
               type="button"
               onClick={() => {
@@ -232,7 +232,7 @@ export default function BarcodeScanner({
                 window.setTimeout(() => inputRef.current?.focus(), 0);
               }}
               className={[
-                "inline-flex h-8 items-center justify-center gap-1.5 rounded-lg text-[12.5px] font-semibold transition-colors",
+                "inline-flex h-8 items-center justify-center gap-1.5 rounded-[6px] text-[14px] font-semibold transition-colors",
                 mode === "manual"
                   ? "bg-surface text-brand shadow-sm"
                   : "text-muted hover:text-foreground",
@@ -245,7 +245,7 @@ export default function BarcodeScanner({
               type="button"
               onClick={() => setMode("camera")}
               className={[
-                "inline-flex h-8 items-center justify-center gap-1.5 rounded-lg text-[12.5px] font-semibold transition-colors",
+                "inline-flex h-8 items-center justify-center gap-1.5 rounded-[6px] text-[14px] font-semibold transition-colors",
                 mode === "camera"
                   ? "bg-surface text-brand shadow-sm"
                   : "text-muted hover:text-foreground",
@@ -264,7 +264,7 @@ export default function BarcodeScanner({
                 scan(code);
               }}
             >
-              <label htmlFor="barcode-input" className="text-[12.5px] font-semibold text-muted">
+              <label htmlFor="barcode-input" className="text-[14px] font-semibold text-muted">
                 Barcode / kode produk
               </label>
               <div className="relative mt-1.5">
@@ -277,10 +277,10 @@ export default function BarcodeScanner({
                     setCode(event.target.value);
                     if (feedback && feedback.kind !== "success") setFeedback(null);
                   }}
-                  inputMode="numeric"
+                  inputMode="text"
                   autoComplete="off"
                   placeholder="Scan atau ketik barcode…"
-                  className="h-11 w-full rounded-xl border border-line bg-surface-muted pl-9 pr-3 text-[14.5px] font-semibold tracking-wide outline-none transition-colors placeholder:font-normal placeholder:tracking-normal placeholder:text-muted focus:border-brand focus:bg-surface focus:ring-3 focus:ring-brand/15"
+                  className="h-11 w-full rounded-[6px] border border-line bg-surface-muted pl-9 pr-3 text-[14.5px] font-semibold tracking-wide outline-none transition-colors placeholder:font-normal placeholder:tracking-normal placeholder:text-muted focus:border-brand focus:bg-surface focus:ring-3 focus:ring-brand/15"
                 />
               </div>
               <p className="mt-1.5 text-[12px] leading-relaxed text-muted">
@@ -293,14 +293,14 @@ export default function BarcodeScanner({
 
               <button
                 type="submit"
-                className="mt-2.5 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-brand text-[12.5px] font-semibold text-white shadow-lg shadow-brand/25 transition-colors hover:bg-brand-strong"
+                className="mt-2.5 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-[6px] bg-brand text-[14px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
               >
                 <PlusCircle className="size-4" />
                 Tambah ke keranjang
               </button>
 
-              <div className="mt-4 rounded-xl border border-dashed border-line bg-surface-muted/60 p-2.5">
-                <p className="text-[12px] font-semibold uppercase tracking-wide text-muted">
+              <div className="mt-4 rounded-[6px] border border-dashed border-line bg-surface-muted/60 p-2.5">
+                <p className="text-[14px] font-semibold uppercase tracking-wide text-muted">
                   Barcode contoh (data tiruan)
                 </p>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -314,7 +314,6 @@ export default function BarcodeScanner({
                       }}
                       className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2 py-1 text-[12px] font-medium text-muted transition-colors hover:border-brand/40 hover:text-brand"
                     >
-                      <span aria-hidden>{product.emoji}</span>
                       {product.barcode}
                     </button>
                   ))}
@@ -323,7 +322,7 @@ export default function BarcodeScanner({
             </form>
           ) : (
             <div className="mt-3">
-              <div className="relative overflow-hidden rounded-xl border border-line bg-slate-950">
+              <div className="relative overflow-hidden rounded-[6px] border border-line bg-slate-950">
                 <video
                   ref={videoRef}
                   muted
@@ -331,7 +330,7 @@ export default function BarcodeScanner({
                   className="aspect-[4/3] w-full object-cover"
                 />
                 <div className="pointer-events-none absolute inset-0 grid place-items-center">
-                  <div className="relative h-24 w-3/4 rounded-xl border border-white/30">
+                  <div className="relative h-24 w-3/4 rounded-[6px] border border-white/30">
                     <span className="absolute inset-x-3 top-1/2 h-px bg-brand/90 shadow-[0_0_12px_2px_rgba(31,65,187,0.65)]" />
                   </div>
                 </div>
@@ -363,10 +362,10 @@ export default function BarcodeScanner({
                   type="button"
                   onClick={() => setCameraOn((current) => !current)}
                   className={[
-                    "inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl text-[12.5px] font-semibold transition-colors",
+                    "inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[6px] text-[14px] font-semibold transition-colors",
                     cameraOn
                       ? "border border-line bg-surface text-muted hover:text-foreground"
-                      : "bg-brand text-white shadow-lg shadow-brand/25 hover:bg-brand-strong",
+                      : "bg-brand text-on-brand hover:bg-brand-strong",
                   ].join(" ")}
                 >
                   {cameraOn ? <CameraOff className="size-4" /> : <Camera className="size-4" />}
@@ -382,10 +381,10 @@ export default function BarcodeScanner({
 
           <div className="mt-3" aria-live="polite">
             {feedback?.kind === "success" && (
-              <div className="flex items-center gap-2.5 rounded-xl border border-success/25 bg-success-soft p-2.5">
+              <div className="flex items-center gap-2.5 rounded-[6px] border border-success/25 bg-success-soft p-2.5">
                 <CheckCircle2 className="size-5 shrink-0 text-success" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[12.5px] font-semibold text-success">
+                  <p className="truncate text-[14px] font-semibold text-success">
                     {feedback.product.name} ditambahkan
                   </p>
                   <p className="text-[12px] text-success/80">
@@ -398,10 +397,10 @@ export default function BarcodeScanner({
             )}
 
             {feedback?.kind === "soldout" && (
-              <div className="flex items-start gap-2.5 rounded-xl border border-warning/30 bg-warning-soft p-2.5">
+              <div className="flex items-start gap-2.5 rounded-[6px] border border-warning/30 bg-warning-soft p-2.5">
                 <TriangleAlert className="mt-0.5 size-5 shrink-0 text-warning" />
                 <div>
-                  <p className="text-[12.5px] font-semibold text-warning">Stok habis</p>
+                  <p className="text-[14px] font-semibold text-warning">Stok habis</p>
                   <p className="mt-0.5 text-[12px] leading-relaxed text-warning/90">
                     {feedback.product.name} tidak bisa ditambahkan. Perbarui stok lewat menu
                     Produk.
@@ -411,10 +410,10 @@ export default function BarcodeScanner({
             )}
 
             {feedback?.kind === "notfound" && (
-              <div className="flex items-start gap-2.5 rounded-xl border border-danger/25 bg-danger-soft p-2.5">
+              <div className="flex items-start gap-2.5 rounded-[6px] border border-danger/25 bg-danger-soft p-2.5">
                 <TriangleAlert className="mt-0.5 size-5 shrink-0 text-danger" />
                 <div className="min-w-0">
-                  <p className="text-[12.5px] font-semibold text-danger">Produk tidak ditemukan</p>
+                  <p className="text-[14px] font-semibold text-danger">Produk tidak ditemukan</p>
                   <p className="mt-0.5 text-[12px] leading-relaxed text-danger/90">
                     Barcode <span className="font-semibold">{feedback.code}</span> belum terdaftar.
                     Pastikan produk sudah ditambahkan lebih dulu.
@@ -422,7 +421,7 @@ export default function BarcodeScanner({
                   <Link
                     to="/produk"
                     onClick={onClose}
-                    className="mt-1.5 inline-flex items-center gap-1 text-[12px] font-semibold text-danger underline underline-offset-2"
+                    className="mt-1.5 inline-flex items-center gap-1 text-[14px] font-semibold text-danger underline underline-offset-2"
                   >
                     Tambah produk baru
                   </Link>
@@ -431,7 +430,7 @@ export default function BarcodeScanner({
             )}
 
             {feedback?.kind === "empty" && (
-              <div className="rounded-xl border border-line bg-surface-muted px-3 py-2 text-center text-[12.5px] font-medium text-muted">
+              <div className="rounded-[6px] border border-line bg-surface-muted px-3 py-2 text-center text-[12.5px] font-medium text-muted">
                 Masukkan atau scan barcode terlebih dahulu.
               </div>
             )}

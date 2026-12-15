@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import {
   BarChart3,
   ChevronLeft,
@@ -8,7 +8,6 @@ import {
   MonitorSmartphone,
   Package,
   ReceiptText,
-  Search,
   Settings,
   Users,
 } from "lucide-react";
@@ -34,7 +33,8 @@ export const navItems: NavItem[] = [
   { to: "/pengaturan", label: "Pengaturan", icon: Settings },
 ];
 
-const mainPaths = ["/", "/produk", "/riwayat", "/open-bill", "/laporan"];
+const mainPaths = ["/", "/produk", "/riwayat", "/open-bill", "/laporan", "/wa-order"];
+const settingsPaths = ["/pengaturan/pengguna", "/pengaturan/perangkat", "/pengaturan"];
 
 type SidebarLinkProps = {
   item: NavItem;
@@ -49,25 +49,22 @@ function SidebarLink({ item, collapsed }: SidebarLinkProps) {
       to={item.to}
       end={item.to === "/" || item.to === "/pengaturan"}
       title={collapsed ? item.label : undefined}
+      aria-label={item.label}
       className={({ isActive }) =>
         [
-          "group flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[14px] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-brand/25",
+          "flex h-11 items-center gap-3 rounded-[6px] px-3 text-[15px] transition-colors",
           collapsed ? "lg:justify-center lg:px-0" : "",
+          "max-lg:justify-center max-lg:px-0",
           isActive
-            ? "bg-brand-soft font-semibold text-brand"
+            ? "bg-brand-soft font-bold text-brand"
             : "font-medium text-muted hover:bg-surface-muted hover:text-foreground",
         ].join(" ")
       }
     >
       {({ isActive }) => (
         <>
-          <Icon
-            className="size-[18px] shrink-0 transition-colors"
-            strokeWidth={isActive ? 2.1 : 1.8}
-          />
-          <span className={collapsed ? "hidden lg:hidden" : "hidden truncate lg:inline"}>
-            {item.label}
-          </span>
+          <Icon className="size-5 shrink-0" strokeWidth={isActive ? 2.3 : 1.8} aria-hidden />
+          <span className={collapsed ? "hidden" : "hidden truncate lg:inline"}>{item.label}</span>
         </>
       )}
     </NavLink>
@@ -76,141 +73,79 @@ function SidebarLink({ item, collapsed }: SidebarLinkProps) {
 
 export default function Sidebar() {
   const { role } = useCurrentUser();
-  const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState(false);
-  const searchRef = useRef<HTMLInputElement>(null);
 
   const allowedItems = navItems.filter((item) => canAccessPath(role, item.to));
-
-  useEffect(() => {
-    const handleShortcut = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        searchRef.current?.focus();
-      }
-    };
-
-    window.addEventListener("keydown", handleShortcut);
-    return () => window.removeEventListener("keydown", handleShortcut);
-  }, []);
-
-  const keyword = query.trim().toLowerCase();
-  const filterItems = (items: NavItem[]) =>
-    keyword.length === 0
-      ? items
-      : items.filter((item) => item.label.toLowerCase().includes(keyword));
-
-  const mainMenuItems = allowedItems.filter((item) => mainPaths.includes(item.to));
-  const channelItems = allowedItems.filter((item) => item.to === "/wa-order");
-  const bottomItems = allowedItems.filter(
-    (item) =>
-      item.to === "/pengaturan/pengguna" ||
-      item.to === "/pengaturan/perangkat" ||
-      item.to === "/pengaturan",
-  );
-
-  const filteredMain = filterItems(mainMenuItems);
-  const filteredChannels = filterItems(channelItems);
-  const filteredBottom = filterItems(bottomItems);
-  const hasResults =
-    filteredMain.length + filteredChannels.length + filteredBottom.length > 0;
-
-  const sectionLabelClass = collapsed
-    ? "hidden"
-    : "mb-1 hidden px-2 text-[12px] font-semibold uppercase tracking-[0.08em] text-muted lg:block";
+  const mainItems = allowedItems.filter((item) => mainPaths.includes(item.to));
+  const settingsItems = allowedItems.filter((item) => settingsPaths.includes(item.to));
 
   return (
     <aside
       className={[
         "sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-line bg-surface md:flex",
-        collapsed ? "w-[84px] lg:w-[84px]" : "w-[84px] lg:w-[248px]",
+        collapsed ? "w-[76px]" : "w-[76px] lg:w-[228px]",
       ].join(" ")}
     >
       <div
         className={[
-          "flex items-center py-5",
-          collapsed ? "justify-center px-3" : "justify-between px-4",
+          "flex h-16 items-center border-b border-line",
+          collapsed ? "justify-center px-3" : "justify-center px-3 lg:justify-between lg:px-4",
         ].join(" ")}
       >
-        <NavLink to="/" className="flex min-w-0 items-center gap-2.5">
-          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand text-[14px] font-semibold text-white">
+        <NavLink to="/" className="flex min-w-0 items-center gap-2.5" aria-label="KasirPro, ke Kasir">
+          <span className="grid size-9 shrink-0 place-items-center rounded-[6px] bg-brand text-[16px] font-bold text-on-brand">
             K
           </span>
           <span
             className={[
-              "truncate text-[18px] font-semibold tracking-tight text-foreground",
-              collapsed ? "lg:hidden" : "hidden lg:block",
+              "truncate text-[18px] font-bold text-foreground",
+              collapsed ? "hidden" : "hidden lg:block",
             ].join(" ")}
           >
             KasirPro
           </span>
         </NavLink>
 
-        <button
-          type="button"
-          onClick={() => setCollapsed((current) => !current)}
-          className="hidden size-7 shrink-0 place-items-center rounded-md border border-line bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-foreground lg:grid"
-          aria-label={collapsed ? "Perluas sidebar" : "Perkecil sidebar"}
-          title={collapsed ? "Perluas" : "Perkecil"}
-        >
-          <ChevronLeft
-            className={["size-3.5 transition-transform", collapsed ? "rotate-180" : ""].join(" ")}
-          />
-        </button>
+        {!collapsed && (
+          <button
+            type="button"
+            onClick={() => setCollapsed(true)}
+            className="hidden size-9 shrink-0 place-items-center rounded-[6px] text-muted transition-colors hover:bg-surface-muted hover:text-foreground lg:grid"
+            aria-label="Perkecil sidebar"
+            title="Perkecil"
+          >
+            <ChevronLeft className="size-4" />
+          </button>
+        )}
       </div>
 
-      {!collapsed && (
-        <div className="relative mx-3 mb-4 hidden lg:block">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" />
-          <input
-            ref={searchRef}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Cari menu…"
-            className="h-9 w-full rounded-lg border border-line bg-surface-muted pl-8 pr-12 text-[13px] text-foreground outline-none transition-colors placeholder:text-muted focus:border-brand/40 focus:bg-surface focus:ring-2 focus:ring-brand/10"
-          />
-          <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded border border-line bg-surface px-1.5 py-0.5 text-[12px] font-semibold text-muted">
-            ⌘K
-          </kbd>
-        </div>
-      )}
+      <nav className="scrollbar-thin flex flex-1 flex-col gap-1 overflow-y-auto p-3" aria-label="Navigasi utama">
+        {mainItems.map((item) => (
+          <SidebarLink key={item.to} item={item} collapsed={collapsed} />
+        ))}
+      </nav>
 
-      <nav className="scrollbar-thin flex flex-1 flex-col overflow-y-auto px-3 pb-3" aria-label="Navigasi utama">
-        <p className={sectionLabelClass}>Menu Utama</p>
-        <div className="flex flex-col gap-0.5">
-          {filteredMain.map((item) => (
+      {settingsItems.length > 0 && (
+        <div className="flex flex-col gap-1 border-t border-line p-3" role="navigation" aria-label="Pengaturan">
+          {settingsItems.map((item) => (
             <SidebarLink key={item.to} item={item} collapsed={collapsed} />
           ))}
         </div>
+      )}
 
-        {filteredChannels.length > 0 && (
-          <>
-            <p className={[sectionLabelClass, "mt-4"].join(" ")}>Kanal Penjualan</p>
-            <div className="flex flex-col gap-0.5">
-              {filteredChannels.map((item) => (
-                <SidebarLink key={item.to} item={item} collapsed={collapsed} />
-              ))}
-            </div>
-          </>
-        )}
-
-        {!hasResults && !collapsed && (
-          <p className="mt-4 px-2 text-[12.5px] leading-relaxed text-muted">
-            Menu “{query.trim()}” tidak ditemukan.
-          </p>
-        )}
-      </nav>
-
-      <div className={filteredBottom.length > 0 ? "border-t border-line p-3" : "p-3"}>
-        {filteredBottom.map((item) => (
-          <SidebarLink key={item.to} item={item} collapsed={collapsed} />
-        ))}
-        {!collapsed && filteredBottom.length > 0 && (
-          <p className="mt-2 hidden px-2 text-[12px] text-muted lg:block">
-            KasirPro v0.1 · Offline-first
-          </p>
-        )}
-      </div>
+      {collapsed && (
+        <div className="hidden border-t border-line p-3 lg:block">
+          <button
+            type="button"
+            onClick={() => setCollapsed(false)}
+            className="grid h-11 w-full place-items-center rounded-[6px] text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
+            aria-label="Perluas sidebar"
+            title="Perluas"
+          >
+            <ChevronLeft className="size-4 rotate-180" />
+          </button>
+        </div>
+      )}
     </aside>
   );
 }

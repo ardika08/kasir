@@ -1,0 +1,165 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-15T13:43:49.314Z",
+  "title": "Design System: KasirPro",
+  "extensions": {
+    "colorMeta": {
+      "folio": { "role": "neutral", "displayName": "Folio", "canonical": "#f3f6f1", "dark": "#0b100d", "tonalRamp": ["#0d2614", "#1f4a2b", "#3a6b47", "#5f8c6a", "#8fb39a", "#c5d9c9", "#e2ece3", "#f3f6f1"] },
+      "folio-sheet": { "role": "neutral", "displayName": "Lembar Folio", "canonical": "#fbfcfa", "dark": "#111813", "tonalRamp": ["#0d2614", "#1f4a2b", "#3a6b47", "#5f8c6a", "#8fb39a", "#c5d9c9", "#e2ece3", "#f3f6f1"] },
+      "folio-muted": { "role": "neutral", "displayName": "Folio Pudar", "canonical": "#eaf0ea", "dark": "#18211b", "tonalRamp": ["#0d2614", "#1f4a2b", "#3a6b47", "#5f8c6a", "#8fb39a", "#c5d9c9", "#e2ece3", "#f3f6f1"] },
+      "ledger-line": { "role": "neutral", "displayName": "Garis Buku Kas", "canonical": "#c5d9c9", "dark": "#2a3d30", "tonalRamp": ["#0d2614", "#1f4a2b", "#3a6b47", "#5f8c6a", "#8fb39a", "#c5d9c9", "#e2ece3", "#f3f6f1"] },
+      "ink-black": { "role": "neutral", "displayName": "Tinta Hitam", "canonical": "#15191f", "dark": "#e4ece6", "tonalRamp": ["#15191f", "#2a3038", "#3f4a45", "#56625a", "#7a857e", "#a3aca6", "#cfd5d1", "#eef1ef"] },
+      "ink-faded": { "role": "neutral", "displayName": "Tinta Pudar", "canonical": "#56625a", "dark": "#9aaea1", "tonalRamp": ["#15191f", "#2a3038", "#3f4a45", "#56625a", "#7a857e", "#a3aca6", "#cfd5d1", "#eef1ef"] },
+      "ink-blue": { "role": "primary", "displayName": "Tinta Biru", "canonical": "#1f41bb", "dark": "#93a8ff", "tonalRamp": ["#0f1d52", "#17318f", "#1f41bb", "#4a66d0", "#7d93e0", "#aebcff", "#d0d9f6", "#eef1fb"] },
+      "ink-blue-deep": { "role": "primary", "displayName": "Tinta Biru Tua", "canonical": "#17318f", "dark": "#aebcff", "tonalRamp": ["#0f1d52", "#17318f", "#1f41bb", "#4a66d0", "#7d93e0", "#aebcff", "#d0d9f6", "#eef1fb"] },
+      "ink-blue-wash": { "role": "primary", "displayName": "Basuhan Biru", "canonical": "#e5eaf8", "dark": "#1a2550", "tonalRamp": ["#0f1d52", "#17318f", "#1f41bb", "#4a66d0", "#7d93e0", "#aebcff", "#d0d9f6", "#eef1fb"] },
+      "on-ink-blue": { "role": "primary", "displayName": "Teks di Atas Tinta Biru", "canonical": "#ffffff", "dark": "#0a1030", "tonalRamp": ["#0f1d52", "#17318f", "#1f41bb", "#4a66d0", "#7d93e0", "#aebcff", "#d0d9f6", "#eef1fb"] },
+      "paid-green": { "role": "status", "displayName": "Hijau Lunas", "canonical": "#067647", "dark": "#4ade95", "tonalRamp": ["#03331f", "#045b37", "#067647", "#2f9a69", "#62b98f", "#9dd6b7", "#cdebd9", "#eef8f2"] },
+      "paid-green-wash": { "role": "status", "displayName": "Basuhan Hijau Lunas", "canonical": "#e3f3ea", "dark": "#0f2a1d", "tonalRamp": ["#03331f", "#045b37", "#067647", "#2f9a69", "#62b98f", "#9dd6b7", "#cdebd9", "#eef8f2"] },
+      "caution-amber": { "role": "status", "displayName": "Kuning Waspada", "canonical": "#b54708", "dark": "#fbbf4d", "tonalRamp": ["#4a1d03", "#7a3005", "#b54708", "#d26b23", "#e89a55", "#f4c48e", "#fae0c0", "#fdf5ea"] },
+      "caution-amber-wash": { "role": "status", "displayName": "Basuhan Kuning Waspada", "canonical": "#fdf1e0", "dark": "#2b2110", "tonalRamp": ["#4a1d03", "#7a3005", "#b54708", "#d26b23", "#e89a55", "#f4c48e", "#fae0c0", "#fdf5ea"] },
+      "void-red": { "role": "status", "displayName": "Merah Batal", "canonical": "#b42318", "dark": "#ff8a7f", "tonalRamp": ["#4d0f0a", "#7d1911", "#b42318", "#d24a3e", "#e67c71", "#f2ada6", "#f8d6d2", "#fdf1ef"] },
+      "void-red-wash": { "role": "status", "displayName": "Basuhan Merah Batal", "canonical": "#fbe9e7", "dark": "#2d1418", "tonalRamp": ["#4d0f0a", "#7d1911", "#b42318", "#d24a3e", "#e67c71", "#f2ada6", "#f8d6d2", "#fdf1ef"] }
+    },
+    "typographyMeta": {
+      "closing-figure": { "displayName": "Angka Penutup", "purpose": "Kembalian setelah lunas (3.25rem); total dibayar non-tunai 2.75rem. Selalu bergaris dua." },
+      "total": { "displayName": "Total", "purpose": "Total panel Pesanan (clamp 2rem–2.5rem) dan kembalian saat uang diketik." },
+      "amount-bar": { "displayName": "Nominal Bar", "purpose": "Total di bar bayar bawah HP." },
+      "title": { "displayName": "Judul", "purpose": "Judul panel/dialog dan label tombol Bayar." },
+      "body": { "displayName": "Body", "purpose": "Teks dasar dan input pencarian." },
+      "row-name": { "displayName": "Nama Baris", "purpose": "Nama produk di sel dan baris pesanan." },
+      "price": { "displayName": "Harga", "purpose": "Harga produk bertinta biru, tabular." },
+      "meta": { "displayName": "Meta", "purpose": "SKU, harga × qty, jumlah barang, peringatan stok." },
+      "label": { "displayName": "Label Kunci", "purpose": "kbd pintasan dan label navigasi bawah." }
+    },
+    "shadows": [
+      { "name": "overlay-float", "value": "0 12px 32px -12px rgb(0 0 0 / 0.25)", "purpose": "Daftar hasil pencarian yang melayang tanpa scrim." },
+      { "name": "overlay-menu", "value": "0 16px 40px -16px rgb(0 0 0 / 0.3)", "purpose": "Menu pengguna di bar atas." },
+      { "name": "scrim", "value": "rgb(0 0 0 / 0.45)", "purpose": "Latar di belakang lembar Pesanan dan sheet Pembayaran." }
+    ],
+    "motion": [
+      { "name": "garis-dua-draw", "value": "520ms cubic-bezier(0.16, 1, 0.3, 1) 120ms", "purpose": "Menggambar garis dua sekali saat transaksi lunas; mati bila prefers-reduced-motion." },
+      { "name": "color-transition", "value": "Tailwind transition-colors (150ms)", "purpose": "Hover/aktif pada tombol, sel, dan baris." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" }
+    ],
+    "focusRing": { "value": "2px solid var(--brand)", "offset": "2px", "purpose": "Fokus global; sel produk memakai offset -2px." },
+    "print": { "pageSize": "80mm auto (58mm opsional)", "margin": "4mm", "fontSize": "11px", "purpose": "Struk lewat window.print, hitam di atas putih." },
+    "imagery": "Tidak ada gambar raster yang dikirim dalam build ini."
+  },
+  "components": [
+    {
+      "name": "Tombol Bayar",
+      "kind": "button",
+      "refersTo": "button-pay",
+      "description": "Aksi utama 56px bertinta biru dengan nominal dan kbd pintasan.",
+      "html": "<button class=\"ds-btn-pay\"><span>Bayar Rp 47.500</span><kbd class=\"ds-kbd\">F9</kbd></button>",
+      "css": ".ds-btn-pay{font-family:'Atkinson Hyperlegible Next Variable','Atkinson Hyperlegible Next',ui-sans-serif,system-ui,sans-serif;display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;height:56px;padding:0 20px;border:0;border-radius:6px;background:#1f41bb;color:#fff;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer;transition:background-color .15s;}.ds-btn-pay:hover{background:#17318f;}.ds-btn-pay:focus-visible{outline:2px solid #1f41bb;outline-offset:2px;}.ds-btn-pay:active{background:#17318f;}.ds-btn-pay:disabled{opacity:.45;cursor:not-allowed;}.ds-kbd{border:1px solid color-mix(in srgb,currentColor 40%,transparent);border-radius:4px;padding:0 6px;font-size:12px;font-weight:600;opacity:.8;font-family:inherit;}"
+    },
+    {
+      "name": "Tombol Uang Pas",
+      "kind": "button",
+      "refersTo": "button-exact-cash",
+      "description": "Jalan pintas tunai 56px bergaris tinta biru.",
+      "html": "<button class=\"ds-btn-exact\"><span>Uang pas</span><span class=\"ds-num\">Rp 47.500</span></button>",
+      "css": ".ds-btn-exact{font-family:'Atkinson Hyperlegible Next Variable','Atkinson Hyperlegible Next',ui-sans-serif,system-ui,sans-serif;display:flex;align-items:center;justify-content:space-between;width:100%;height:56px;padding:0 16px;border:1.5px solid #1f41bb;border-radius:6px;background:#fbfcfa;color:#1f41bb;font-size:17px;font-weight:700;cursor:pointer;transition:background-color .15s;}.ds-btn-exact:hover{background:#e5eaf8;}.ds-btn-exact:focus-visible{outline:2px solid #1f41bb;outline-offset:2px;}.ds-btn-exact:active{background:#e5eaf8;}.ds-num{font-variant-numeric:tabular-nums;}"
+    },
+    {
+      "name": "Tombol Sekunder",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Aksi sekunder 44px bergaris buku kas (Simpan ke Open Bill, Cetak struk).",
+      "html": "<button class=\"ds-btn-sec\">Simpan ke Open Bill</button>",
+      "css": ".ds-btn-sec{font-family:'Atkinson Hyperlegible Next Variable','Atkinson Hyperlegible Next',ui-sans-serif,system-ui,sans-serif;width:100%;height:44px;border:1px solid #c5d9c9;border-radius:6px;background:#fbfcfa;color:#15191f;font-size:15px;font-weight:600;cursor:pointer;transition:background-color .15s;}.ds-btn-sec:hover{background:#eaf0ea;}.ds-btn-sec:focus-visible{outline:2px solid #1f41bb;outline-offset:2px;}.ds-btn-sec:active{background:#e5eaf8;}"
+    },
+    {
+      "name": "Bilah Cari + Scan",
+      "kind": "input",
+      "refersTo": "input-search",
+      "description": "Pencarian 48px dengan tombol Scan tinta hitam di dalamnya.",
+      "html": "<div class=\"ds-search\"><svg class=\"ds-ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"7\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><path d=\"M20 20l-3.5-3.5\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"/></svg><input class=\"ds-search-input\" placeholder=\"Cari nama, kode, atau barcode\"/><button class=\"ds-scan\">Scan</button></div>",
+      "css": ".ds-search{font-family:'Atkinson Hyperlegible Next Variable','Atkinson Hyperlegible Next',ui-sans-serif,system-ui,sans-serif;display:flex;align-items:center;height:48px;border:1.5px solid rgba(21,25,31,.8);border-radius:6px;background:#fbfcfa;}.ds-search:focus-within{border-color:#1f41bb;}.ds-ico{width:18px;height:18px;margin-left:12px;color:#56625a;flex-shrink:0;}.ds-search-input{flex:1;min-width:0;height:100%;border:0;background:transparent;padding:0 10px;font:inherit;font-size:16px;color:#15191f;outline:none;}.ds-search-input::placeholder{color:#56625a;}.ds-scan{font-family:inherit;height:40px;margin-right:4px;padding:0 12px;border:0;border-radius:4px;background:#15191f;color:#f3f6f1;font-size:14px;font-weight:700;cursor:pointer;}.ds-scan:hover{opacity:.9;}.ds-scan:focus-visible{outline:2px solid #1f41bb;outline-offset:2px;}.ds-scan:active{opacity:.8;}"
+    },
+    {
+      "name": "Tab Kategori",
+      "kind": "nav",
+      "refersTo": "category-tab",
+      "description": "Tab bergaris bawah 44px; aktif bertinta biru dengan garis 3px.",
+      "html": "<div class=\"ds-tabs\"><button class=\"ds-tab\" aria-pressed=\"true\">Semua <span class=\"ds-count\">24</span></button><button class=\"ds-tab\" aria-pressed=\"false\">Minuman <span class=\"ds-count\">8</span></button></div>",
+      "css": ".ds-tabs{font-family:'Atkinson Hyperlegible Next Variable','Atkinson Hyperlegible Next',ui-sans-serif,system-ui,sans-serif;display:flex;gap:4px;border-bottom:1px solid #c5d9c9;}.ds-tab{font-family:inherit;display:inline-flex;align-items:center;gap:6px;height:44px;margin-bottom:-1px;padding:0 12px;border:0;border-bottom:3px solid transparent;background:none;color:#56625a;font-size:15px;font-weight:500;cursor:pointer;}.ds-tab:hover{color:#15191f;}.ds-tab[aria-pressed=true]{border-bottom-color:#1f41bb;color:#1f41bb;font-weight:700;}.ds-tab:focus-visible{outline:2px solid #1f41bb;outline-offset:2px;}.ds-tab:active{color:#1f41bb;}.ds-count{font-size:13px;color:#56625a;font-weight:500;font-variant-numeric:tabular-nums;}"
+    },
+    {
+      "name": "Sel Buku Kas",
+      "kind": "card",
+      "refersTo": "ledger-cell",
+      "description": "Sel produk dalam grid bergaris rambut: nama, kode, harga biru; basuhan biru bila di pesanan.",
+      "html": "<div class=\"ds-grid\"><button class=\"ds-cell\"><span class=\"ds-cell-top\"><span class=\"ds-name\">Kopi Susu Gula Aren</span></span><span class=\"ds-cell-bot\"><span class=\"ds-sku\">KSA-01</span><span class=\"ds-price\">Rp 18.000</span></span></button><button class=\"ds-cell ds-cell--in\"><span class=\"ds-cell-top\"><span class=\"ds-name\">Roti Bakar Cokelat</span><span class=\"ds-badge\">2</span></span><span class=\"ds-cell-bot\"><span class=\"ds-sku\">RBC-02</span><span class=\"ds-price\">Rp 15.000</span></span></button></div>",
+      "css": ".ds-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-left:1px solid #c5d9c9;}.ds-cell{font-family:'Atkinson Hyperlegible Next Variable','Atkinson Hyperlegible Next',ui-sans-serif,system-ui,sans-serif;display:flex;flex-direction:column;justify-content:space-between;gap:8px;min-height:96px;padding:10px 12px;border:0;border-right:1px solid #c5d9c9;border-bottom:1px solid #c5d9c9;background:#fbfcfa;text-align:left;cursor:pointer;transition:background-color .15s;}.ds-cell:hover{background:#eaf0ea;}.ds-cell:active{background:#e5eaf8;}.ds-cell:focus-visible{outline:2px solid #1f41bb;outline-offset:-2px;}.ds-cell--in{background:#e5eaf8;}.ds-cell-top,.ds-cell-bot{display:flex;justify-content:space-between;gap:8px;}.ds-cell-top{align-items:flex-start;}.ds-cell-bot{align-items:flex-end;}.ds-name{font-size:15px;font-weight:600;line-height:1.375;color:#15191f;}.ds-sku{font-size:12px;color:#56625a;}.ds-price{font-size:16px;font-weight:700;color:#1f41bb;font-variant-numeric:tabular-nums;}.ds-badge{display:grid;place-items:center;min-width:24px;height:24px;padding:0 6px;border-radius:6px;background:#1f41bb;color:#fff;font-size:13px;font-weight:700;}"
+    },
+    {
+      "name": "Baris Pesanan + Stepper",
+      "kind": "custom",
+      "refersTo": "button-icon",
+      "description": "Baris pesanan bergaris rambut dengan stepper 44px.",
+      "html": "<div class=\"ds-row\"><div class=\"ds-row-head\"><div><p class=\"ds-name\">Kopi Susu Gula Aren</p><p class=\"ds-meta\">Rp 18.000 × 2 gelas</p></div><p class=\"ds-net\">Rp 36.000</p></div><div class=\"ds-stepper\"><button class=\"ds-step\" aria-label=\"Kurangi\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\"><path d=\"M5 12h14\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\"/></svg></button><span class=\"ds-qty\">2</span><button class=\"ds-step\" aria-label=\"Tambah\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\"><path d=\"M5 12h14M12 5v14\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\"/></svg></button></div></div>",
+      "css": ".ds-row{font-family:'Atkinson Hyperlegible Next Variable','Atkinson Hyperlegible Next',ui-sans-serif,system-ui,sans-serif;padding:10px 8px 10px 16px;border-bottom:1px solid #c5d9c9;background:#fbfcfa;color:#15191f;}.ds-row-head{display:flex;justify-content:space-between;gap:12px;}.ds-row .ds-name{margin:0;font-size:15px;font-weight:600;}.ds-meta{margin:0;font-size:13px;color:#56625a;font-variant-numeric:tabular-nums;}.ds-net{margin:0;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;}.ds-stepper{display:inline-flex;align-items:center;margin-top:4px;border:1px solid #c5d9c9;border-radius:6px;}.ds-step{display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:6px;background:none;color:#56625a;cursor:pointer;}.ds-step:hover{background:#eaf0ea;color:#15191f;}.ds-step:focus-visible{outline:2px solid #1f41bb;outline-offset:2px;}.ds-step:active{background:#e5eaf8;}.ds-qty{min-width:36px;text-align:center;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;}"
+    },
+    {
+      "name": "Garis Dua",
+      "kind": "custom",
+      "refersTo": "closing-figure",
+      "description": "Signature: angka penutup ditutup garis ganda, digambar sekali saat lunas.",
+      "html": "<div class=\"ds-close\"><span class=\"ds-close-label\">Kembalian</span><span class=\"ds-garis-dua\">Rp 2.500</span></div>",
+      "css": ".ds-close{font-family:'Atkinson Hyperlegible Next Variable','Atkinson Hyperlegible Next',ui-sans-serif,system-ui,sans-serif;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;color:#15191f;}.ds-close-label{padding-bottom:8px;font-size:16px;font-weight:600;}.ds-garis-dua{position:relative;padding-bottom:7px;font-size:2.5rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;}.ds-garis-dua::after{content:\"\";position:absolute;left:0;right:0;bottom:0;height:5px;border-top:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform-origin:left center;animation:ds-draw 520ms cubic-bezier(0.16,1,0.3,1) 120ms both;}@keyframes ds-draw{from{transform:scaleX(0)}to{transform:scaleX(1)}}@media (prefers-reduced-motion:reduce){.ds-garis-dua::after{animation:none}}"
+    },
+    {
+      "name": "Item Navigasi",
+      "kind": "nav",
+      "refersTo": "nav-item",
+      "description": "Item sidebar 44px; aktif berbasuh biru dan bertinta biru tebal.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item\" aria-current=\"page\" href=\"#\">Kasir</a><a class=\"ds-nav-item\" href=\"#\">Produk</a></nav>",
+      "css": ".ds-nav{font-family:'Atkinson Hyperlegible Next Variable','Atkinson Hyperlegible Next',ui-sans-serif,system-ui,sans-serif;display:flex;flex-direction:column;gap:4px;padding:12px;width:204px;background:#fbfcfa;border-right:1px solid #c5d9c9;}.ds-nav-item{display:flex;align-items:center;height:44px;padding:0 12px;border-radius:6px;color:#56625a;font-size:15px;font-weight:500;text-decoration:none;transition:background-color .15s;}.ds-nav-item:hover{background:#eaf0ea;color:#15191f;}.ds-nav-item:focus-visible{outline:2px solid #1f41bb;outline-offset:2px;}.ds-nav-item:active{background:#e5eaf8;}.ds-nav-item[aria-current=page]{background:#e5eaf8;color:#1f41bb;font-weight:700;}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Buku Kas yang Hidup",
+    "overview": "Setiap penjualan ditulis sebagai satu baris di buku kas: nama barang bertinta hitam, harga bertinta biru, dan baris-baris dipisah garis rambut hijau seperti kolom buku folio. Ketika angka sudah final, kolomnya ditutup dengan **garis dua**, penutup yang dipakai pemegang buku sejak lama untuk menandai \"ini sudah dijumlah\". Dunia ini meminjam cara kerja buku kas (garis pembatas, tinta, penutup kolom), bukan kostum kertas bergaris.\n\nSistem ini sengaja menolak bentuk bawaan kategori aplikasi kasir: kartu produk berfoto dengan sudut besar dan bayangan, satu aksen biru di atas abu-abu, ikon dalam kotak berwarna, dan kesan dashboard kantor. Yang dikejar adalah keterbacaan dari jarak lengan di HP murah, di bawah lampu warung, dengan satu tangan: angka besar, target sentuh lebar, dan warna yang hanya muncul bila bermakna.\n\nMode gelap adalah \"warung malam hari\": kertas gelap kehijauan dengan tinta terang, bukan inversi mekanis. Tinta biru menjadi biru pucat dan teks di atasnya berubah menjadi biru tua gelap, sehingga tombol Bayar tetap menjadi benda paling terang di layar.",
+    "keyCharacteristics": [
+      "Latar folio putih kehijauan; satu-satunya pembatas adalah garis rambut hijau buku kas (1px).",
+      "Tinta hitam untuk teks, tinta biru untuk harga, pilihan aktif, dan Bayar.",
+      "Satu keluarga huruf (Atkinson Hyperlegible Next) dengan angka tabular di semua nominal.",
+      "Sudut kecil (6px kontrol), tanpa bayangan dekoratif.",
+      "Garis dua hanya untuk angka penutup: total pesanan, kembalian, total dibayar.",
+      "Target sentuh minimal 44px; aksi bayar 56px."
+    ],
+    "rules": [
+      { "name": "The Two Inks Rule", "body": "Teks bertinta hitam; tinta biru hanya untuk harga, pilihan aktif, aksi (Bayar, Uang pas, Tambah diskon), dan tanda identitas (logo huruf, inisial pengguna). Elemen biru di luar itu adalah kesalahan.", "section": "colors" },
+      { "name": "The Dark-Text Status Rule", "body": "Warna status memakai versi gelap (#067647, #b54708, #b42318) agar teks kecil 13px tetap lolos kontras di atas folio; warna status tidak pernah dipakai sebagai hiasan.", "section": "colors" },
+      { "name": "The Night Warung Rule", "body": "Di mode gelap, tinta biru menjadi terang dan teks di atasnya menjadi biru tua gelap (#0a1030), bukan putih.", "section": "colors" },
+      { "name": "The Hairline Rule", "body": "Pembatas di dunia ini adalah garis buku kas 1px (#c5d9c9). Bila sebuah permukaan butuh pemisahan, beri garis rambut, bukan bayangan atau kartu.", "section": "elevation" },
+      { "name": "The Closing Figure Rule", "body": "Garis dua berarti \"sudah dijumlah\". Subtotal, harga satuan, saran nominal, dan angka lain yang belum final tidak pernah mendapatkannya.", "section": "components" }
+    ],
+    "dos": [
+      "Do memisahkan baris, sel, dan panel dengan garis buku kas 1px (#c5d9c9).",
+      "Do menulis setiap nominal dengan angka tabular, dan harga produk dengan tinta biru (#1f41bb).",
+      "Do menutup angka final (total pesanan, kembalian, total dibayar) dengan garis dua, dan menggambarnya sekali hanya saat transaksi lunas.",
+      "Do membuat setiap target sentuh minimal 44px dan setiap aksi bayar 56px.",
+      "Do memakai sudut 6px untuk kontrol, 8px untuk dialog, dan 10px untuk sudut atas lembar bawah.",
+      "Do memakai versi gelap warna status untuk teks dan memberi setiap status label teks, bukan hanya warna.",
+      "Do membalik tinta di mode gelap: biru terang (#93a8ff) dengan teks biru tua gelap (#0a1030)."
+    ],
+    "donts": [
+      "Don't memakai bayangan dekoratif atau glow pada kartu, tombol, atau sel; bayangan hanya untuk overlay yang melayang tanpa scrim.",
+      "Don't menaruh ikon di dalam kotak atau lingkaran berwarna tint.",
+      "Don't memakai kartu `rounded-2xl` (16px) atau sudut di atas 10px.",
+      "Don't memakai emoji sebagai ikon; ikon dari lucide, stroke 1.8–2.4.",
+      "Don't mengenakan kostum kertas bergaris (garis horizontal berulang di latar, tekstur kertas, margin merah); dunia ini meminjam struktur buku kas, bukan gambarnya.",
+      "Don't memberi garis dua pada subtotal, harga satuan, atau saran nominal.",
+      "Don't memakai tinta biru untuk teks biasa atau hiasan; biru berarti harga, pilihan, aksi, atau identitas."
+    ]
+  }
+}

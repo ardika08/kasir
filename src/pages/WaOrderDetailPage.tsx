@@ -61,7 +61,7 @@ export default function WaOrderDetailPage() {
           </p>
           <Link
             to="/wa-order"
-            className="mt-5 inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand px-3.5 text-[11.5px] font-semibold text-white shadow-sm shadow-brand/25 transition-colors hover:bg-brand-strong"
+            className="mt-5 inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand px-3.5 text-[11.5px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
           >
             <ArrowLeft className="size-3.5" />
             Kembali ke Pesanan
@@ -163,9 +163,6 @@ export default function WaOrderDetailPage() {
               {order.items.map((item) => (
                 <li key={`${order.id}-${item.productId}`} className="px-4 py-3.5">
                   <div className="flex items-start gap-3">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-surface-muted text-xl">
-                      {item.emoji}
-                    </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
@@ -259,7 +256,7 @@ export default function WaOrderDetailPage() {
               <button
                 type="button"
                 onClick={processOrder}
-                className="mt-4 inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-brand px-4 text-[12.5px] font-semibold text-white shadow-sm shadow-brand/25 transition-colors hover:bg-brand-strong"
+                className="mt-4 inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-brand px-4 text-[12.5px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
               >
                 <ShoppingCart className="size-4" />
                 Proses ke Kasir

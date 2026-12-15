@@ -218,7 +218,7 @@ export default function CatalogCheckoutPage() {
               </button>
               <Link
                 to="/katalog"
-                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-brand px-4 text-[12px] font-semibold text-white shadow-sm shadow-brand/25 transition-colors hover:bg-brand-strong"
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-brand px-4 text-[12px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
               >
                 <ShoppingBag className="size-4" />
                 Kembali ke katalog
@@ -252,7 +252,7 @@ export default function CatalogCheckoutPage() {
               )}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-5 inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand px-4 text-[12px] font-semibold text-white shadow-sm shadow-brand/25 transition-colors hover:bg-brand-strong"
+              className="mt-5 inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand px-4 text-[12px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
             >
               <MessageCircle className="size-4" />
               Hubungi Toko
@@ -285,7 +285,7 @@ export default function CatalogCheckoutPage() {
             </p>
             <Link
               to="/katalog"
-              className="mt-5 inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand px-4 text-[12px] font-semibold text-white shadow-sm shadow-brand/25 transition-colors hover:bg-brand-strong"
+              className="mt-5 inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand px-4 text-[12px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
             >
               Buka katalog
             </Link>
@@ -413,7 +413,7 @@ export default function CatalogCheckoutPage() {
 
             <button
               type="submit"
-              className="mt-4 inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-brand px-4 text-[12.5px] font-semibold text-white shadow-sm shadow-brand/25 transition-colors hover:bg-brand-strong"
+              className="mt-4 inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-brand px-4 text-[12.5px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
             >
               <Send className="size-4" />
               Kirim Pesanan via WhatsApp

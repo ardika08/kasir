@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { Package, Plus } from "lucide-react";
 import { getCategoryName, type InventoryProduct } from "../../data/inventory";
 import { formatRupiah } from "../../lib/format";
 
@@ -23,16 +23,11 @@ export default function CatalogProductCard({
             className="size-full object-cover"
           />
         ) : (
-          <span
-            className="text-[44px] transition-transform duration-200 group-hover:scale-105"
-            aria-hidden
-          >
-            {product.emoji}
-          </span>
+          <Package className="size-10 text-muted/70" aria-hidden />
         )}
 
         {quantity > 0 && (
-          <span className="absolute left-2 top-2 grid min-w-5 place-items-center rounded-full bg-brand px-1 py-0.5 text-[10px] font-semibold text-white">
+          <span className="absolute left-2 top-2 grid min-w-5 place-items-center rounded-full bg-brand px-1 py-0.5 text-[10px] font-semibold text-on-brand">
             {quantity}
           </span>
         )}
@@ -40,7 +35,7 @@ export default function CatalogProductCard({
         <button
           type="button"
           onClick={() => onAdd(product)}
-          className="absolute bottom-2 right-2 grid size-8 place-items-center rounded-lg bg-brand text-white shadow-sm shadow-brand/25 transition-colors hover:bg-brand-strong"
+          className="absolute bottom-2 right-2 grid size-8 place-items-center rounded-lg bg-brand text-on-brand transition-colors hover:bg-brand-strong"
           aria-label={`Tambah ${product.name} ke pesanan`}
         >
           <Plus className="size-4" strokeWidth={2.5} />

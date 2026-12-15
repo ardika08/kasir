@@ -26,7 +26,7 @@ export default function CatalogCartPage() {
           </Link>
 
           <div className="flex items-center gap-2">
-            <span className="grid size-8 place-items-center rounded-lg bg-brand text-[10px] font-semibold text-white">
+            <span className="grid size-8 place-items-center rounded-lg bg-brand text-[10px] font-semibold text-on-brand">
               {storeProfile.initials}
             </span>
             <span className="hidden text-[12px] font-medium sm:inline">
@@ -57,7 +57,7 @@ export default function CatalogCartPage() {
             </p>
             <Link
               to="/katalog"
-              className="mt-5 inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand px-4 text-[12px] font-semibold text-white shadow-sm shadow-brand/25 transition-colors hover:bg-brand-strong"
+              className="mt-5 inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand px-4 text-[12px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
             >
               <ArrowLeft className="size-4" />
               Lihat katalog
@@ -76,17 +76,15 @@ export default function CatalogCartPage() {
                   return (
                     <li key={product.id} className="px-4 py-3.5">
                       <div className="flex items-start gap-3">
-                        <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-lg bg-surface-muted text-xl">
-                          {product.imageUrl ? (
+                        {product.imageUrl && (
+                          <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-lg bg-surface-muted">
                             <img
                               src={product.imageUrl}
                               alt={product.name}
                               className="size-full object-cover"
                             />
-                          ) : (
-                            product.emoji
-                          )}
-                        </span>
+                          </span>
+                        )}
 
                         <div className="min-w-0 flex-1">
                           <div className="flex items-start justify-between gap-2">
@@ -184,7 +182,7 @@ export default function CatalogCartPage() {
 
               <Link
                 to="/katalog/checkout"
-                className="mt-3 inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-brand px-4 text-[12.5px] font-semibold text-white shadow-sm shadow-brand/25 transition-colors hover:bg-brand-strong"
+                className="mt-3 inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-brand px-4 text-[12.5px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
               >
                 Lanjut isi data
                 <ArrowRight className="size-4" strokeWidth={2.2} />

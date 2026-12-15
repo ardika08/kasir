@@ -261,7 +261,7 @@ export default function WaOrderPage() {
           {orders.length === 0 && (
             <Link
               to="/katalog"
-              className="mt-5 inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand px-4 text-[12px] font-semibold text-white shadow-sm shadow-brand/25 transition-colors hover:bg-brand-strong"
+              className="mt-5 inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand px-4 text-[12px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
             >
               <ShoppingBag className="size-4" />
               Buka katalog
@@ -317,9 +317,6 @@ function OrderCard({ order }: { order: CatalogOrder }) {
             className="flex items-start justify-between gap-3 text-[11.5px]"
           >
             <span className="min-w-0 text-muted">
-              <span className="mr-1" aria-hidden="true">
-                {item.emoji}
-              </span>
               <span className="font-medium text-foreground">{item.name}</span>
               <span className="text-muted">
                 {" "}

@@ -258,7 +258,7 @@ export default function ProdukPage() {
           <button
             type="button"
             onClick={openAdd}
-            className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand px-4 text-[12px] font-semibold text-white shadow-sm shadow-brand/25 transition-colors hover:bg-brand-strong"
+            className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand px-4 text-[12px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
           >
             <Plus className="size-4" strokeWidth={2.2} />
             Tambah Produk
@@ -444,7 +444,7 @@ export default function ProdukPage() {
               <button
                 type="button"
                 onClick={openAdd}
-                className="mt-5 inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand px-4 text-[12px] font-semibold text-white shadow-sm shadow-brand/25 transition-colors hover:bg-brand-strong"
+                className="mt-5 inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand px-4 text-[12px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
               >
                 <PackagePlus className="size-4" />
                 Tambah Produk
@@ -477,17 +477,15 @@ export default function ProdukPage() {
                     >
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2.5">
-                          <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-lg bg-surface-muted text-lg">
-                            {product.imageUrl ? (
+                          {product.imageUrl && (
+                            <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-lg bg-surface-muted">
                               <img
                                 src={product.imageUrl}
                                 alt={product.name}
                                 className="size-full object-contain"
                               />
-                            ) : (
-                              product.emoji
-                            )}
-                          </span>
+                            </span>
+                          )}
                           <div className="min-w-0">
                             <p className="truncate text-[12.5px] font-medium">{product.name}</p>
                             <p className="mt-0.5 text-[10.5px] text-muted tabular">
@@ -547,17 +545,15 @@ export default function ProdukPage() {
                     className="w-full px-4 py-3.5 text-left transition-colors active:bg-surface-muted/60"
                   >
                   <div className="flex items-start gap-2.5">
-                    <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg bg-surface-muted text-xl">
-                      {product.imageUrl ? (
+                    {product.imageUrl && (
+                      <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg bg-surface-muted">
                         <img
                           src={product.imageUrl}
                           alt={product.name}
                           className="size-full object-contain"
                         />
-                      ) : (
-                        product.emoji
-                      )}
-                    </span>
+                      </span>
+                    )}
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">

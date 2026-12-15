@@ -1,22 +1,28 @@
-import { ChevronDown } from "lucide-react";
+import type { ReactNode } from "react";
 import { storeProfile } from "../../data/mock";
 
-export default function TopBarStore() {
+type TopBarStoreProps = {
+  /** Status sync untuk HP; tampil di baris kedua menggantikan alamat. */
+  status?: ReactNode;
+};
+
+export default function TopBarStore({ status }: TopBarStoreProps) {
   return (
     <div className="flex min-w-0 items-center gap-2.5">
-      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand text-[12px] font-semibold tracking-wide text-white md:hidden">
+      <span
+        aria-hidden
+        className="grid size-9 shrink-0 place-items-center rounded-[6px] bg-brand text-[13px] font-bold text-on-brand md:hidden"
+      >
         {storeProfile.initials}
       </span>
       <div className="min-w-0">
-        <div className="flex items-center gap-1">
-          <p className="truncate text-[14.5px] font-semibold leading-tight text-foreground">
-            {storeProfile.name}
-          </p>
-          <ChevronDown className="size-3 shrink-0 text-muted" />
-        </div>
-        <p className="hidden truncate text-[12.5px] leading-tight text-muted sm:block">
+        <p className="truncate text-[16px] font-bold leading-tight text-foreground">
+          {storeProfile.name}
+        </p>
+        <p className="hidden truncate text-[13px] leading-tight text-muted sm:block">
           {storeProfile.address}
         </p>
+        {status}
       </div>
     </div>
   );

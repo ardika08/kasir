@@ -194,7 +194,7 @@ export default function UnitFormModal({
           </button>
           <button
             type="submit"
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand px-4 text-[11px] font-semibold text-white shadow-sm shadow-brand/25 transition-colors hover:bg-brand-strong"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand px-4 text-[11px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
           >
             <Check className="size-3.5" strokeWidth={2.5} />
             {unit ? "Simpan Perubahan" : "Tambah Satuan"}

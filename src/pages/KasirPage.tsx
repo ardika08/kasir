@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ReceiptText, ScanBarcode } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { ChevronUp } from "lucide-react";
 import CartPanel from "../components/pos/CartPanel";
 import ProductGrid from "../components/pos/ProductGrid";
+import { isDialogOpen } from "../components/pos/ProductSearch";
+import { useFocusTrap } from "../hooks/useFocusTrap";
+import { formatNumber, formatRupiah } from "../lib/format";
 import BarcodeScanner from "../components/pos/BarcodeScanner";
 import DiscountModal from "../components/pos/DiscountModal";
 import OrderDiscountModal from "../components/pos/OrderDiscountModal";
@@ -9,7 +12,6 @@ import PaymentModal, { type PaymentResult } from "../components/pos/PaymentModal
 import SaveOpenBillModal from "../components/pos/SaveOpenBillModal";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import Toast, { type ToastAction } from "../components/ui/Toast";
-import { categories } from "../data/mock";
 import { type InventoryProduct } from "../data/inventory";
 import { useCart } from "../hooks/useCart";
 import {
@@ -43,6 +45,8 @@ export default function KasirPage() {
   const [toastAction, setToastAction] = useState<ToastAction | null>(null);
   const [activeBillId, setActiveBillId] = useState<string | null>(() => getActiveOpenBillId());
   const [detachConfirmOpen, setDetachConfirmOpen] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [searchFocusSignal, setSearchFocusSignal] = useState(0);
 
   const {
     lines,
@@ -50,7 +54,6 @@ export default function KasirPage() {
     addProduct,
     increaseQuantity,
     decreaseQuantity,
-    removeLine,
     restoreCart,
     setLineDiscount,
     clearCart,
@@ -143,13 +146,6 @@ export default function KasirPage() {
     clearCart();
   };
 
-  const handleRemoveLine = (productId: string) => {
-    if (!lines.find((line) => line.product.id === productId)) return;
-    // Snapshot: entire current state so undo restores everything including the removed line.
-    showUndoToast({ lines: [...lines], orderDiscount }, `${lines.find((l) => l.product.id === productId)?.product.name ?? "Item"} dihapus dari pesanan.`);
-    removeLine(productId);
-  };
-
   const handleDecrease = (productId: string) => {
     const line = lines.find((l) => l.product.id === productId);
     // "−" saat qty = 1 menghapus baris → beri kesempatan undo juga.
@@ -194,15 +190,33 @@ export default function KasirPage() {
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
-      if (event.key === "F3") {
+      if (event.key !== "F3" && event.key !== "F9") return;
+      // Shortcut halaman diam selama ada dialog terbuka (kecuali F3 menutup scanner).
+      if (event.key === "F3" && scannerOpen) {
         event.preventDefault();
-        setScannerOpen((current) => !current);
+        setScannerOpen(false);
+        return;
+      }
+      if (isDialogOpen()) return;
+
+      event.preventDefault();
+      if (event.key === "F3") {
+        setSheetOpen(false);
+        setScannerOpen(true);
+      } else if (lines.length > 0) {
+        setSheetOpen(false);
+        setPaymentOpen(true);
       }
     };
 
     window.addEventListener("keydown", handleShortcut);
     return () => window.removeEventListener("keydown", handleShortcut);
-  }, []);
+  }, [scannerOpen, lines.length]);
+
+  // Lembar pesanan HP: tutup otomatis saat pesanan kosong.
+  useEffect(() => {
+    if (lines.length === 0) setSheetOpen(false);
+  }, [lines.length]);
 
   const categoryProducts = useMemo(
     () =>
@@ -286,53 +300,36 @@ export default function KasirPage() {
     clearCart();
   };
 
+  const activeBillName = activeBill && lines.length > 0 ? activeBill.customerName.trim() : null;
+
+  const cartProps = {
+    lines,
+    subtotal,
+    discountTotal,
+    orderDiscountAmount,
+    total,
+    itemCount,
+    activeBillName,
+    onLeaveBill: handleDetachRequest,
+    onClear: handleClearCart,
+    onIncrease: increaseQuantity,
+    onDecrease: handleDecrease,
+    onEditDiscount: setDiscountTargetId,
+    onEditOrderDiscount: () => setOrderDiscountOpen(true),
+    onSaveBill: () => setSaveBillOpen(true),
+    onPay: () => {
+      setSheetOpen(false);
+      setPaymentOpen(true);
+    },
+  };
+
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-[24px] font-semibold tracking-tight md:text-[28px]">Kasir</h1>
-          <p className="mt-0.5 text-[13px] text-muted md:text-[14px]">
-            Pilih produk, atur pesanan, lalu selesaikan pembayaran dalam hitungan detik.
-          </p>
-        </div>
+    <div className="flex flex-col pb-20 md:pb-24 lg:pb-0">
+      <h1 className="sr-only">Kasir</h1>
 
-        <button
-          type="button"
-          onClick={() => setScannerOpen(true)}
-          className="inline-flex h-10 items-center gap-2 rounded-lg border border-line bg-surface px-3.5 text-[13px] font-medium text-foreground card-shadow transition-colors hover:border-brand/30 hover:text-brand"
-        >
-          <ScanBarcode className="size-4 text-brand" />
-          Scan Barcode
-          <kbd className="ml-0.5 hidden rounded border border-line bg-surface-muted px-1 py-0.5 text-[12px] font-medium text-muted sm:inline">
-            F3
-          </kbd>
-        </button>
-      </div>
-
-      {activeBill && lines.length > 0 && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-warning/30 bg-warning-soft px-3.5 py-2.5">
-          <ReceiptText className="mt-0.5 size-4 shrink-0 text-warning" />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[13px] font-semibold text-warning">
-              Melanjutkan Open Bill
-              {activeBill.customerName.trim() ? ` — ${activeBill.customerName}` : ""}
-            </p>
-            <p className="mt-0.5 text-[12px] leading-relaxed text-warning/90">
-              Selesaikan pembayaran untuk menutup tagihan ini.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={handleDetachRequest}
-            className="shrink-0 rounded-lg px-2 py-1 text-[12px] font-semibold text-warning underline underline-offset-2 hover:bg-warning/10"
-          >
-            Lepas
-          </button>
-        </div>
-      )}
-
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_400px]">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
         <ProductGrid
+          allProducts={products}
           products={visibleProducts}
           searchSuggestions={categoryProducts}
           query={query}
@@ -341,27 +338,51 @@ export default function KasirPage() {
           onCategoryChange={setActiveCategory}
           getQuantity={getQuantity}
           onAdd={addProduct}
+          onScan={() => setScannerOpen(true)}
+          searchFocusSignal={searchFocusSignal}
         />
-        <CartPanel
-          lines={lines}
-          subtotal={subtotal}
-          discountTotal={discountTotal}
-          orderDiscountAmount={orderDiscountAmount}
-          onClear={handleClearCart}
-          onIncrease={increaseQuantity}
-          onDecrease={handleDecrease}
-          onRemove={handleRemoveLine}
-          onEditDiscount={setDiscountTargetId}
-          onEditOrderDiscount={() => setOrderDiscountOpen(true)}
-          onSaveBill={() => setSaveBillOpen(true)}
-          onPay={() => setPaymentOpen(true)}
-        />
+
+        <div className="hidden lg:block">
+          <CartPanel {...cartProps} variant="panel" />
+        </div>
       </div>
 
-      <p className="text-center text-[12px] text-muted">
-        {categories.length - 1} kategori · {products.length} produk · data disimpan di
-        perangkat
-      </p>
+      {/* HP & tablet potret: satu keputusan berikutnya selalu terlihat di bawah. */}
+      <div className="fixed inset-x-0 bottom-[calc(62px+env(safe-area-inset-bottom))] z-30 border-t-2 border-foreground bg-surface md:bottom-0 lg:hidden">
+        <div className="mx-auto flex max-w-[1500px] items-stretch gap-2 px-3 py-2">
+          <button
+            type="button"
+            onClick={() => setSheetOpen(true)}
+            disabled={lines.length === 0}
+            aria-label={`Lihat pesanan: ${formatNumber(itemCount)} barang, total ${formatRupiah(total)}`}
+            className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-[6px] px-2 text-left transition-colors hover:bg-surface-muted disabled:cursor-default disabled:hover:bg-transparent"
+          >
+            <span className="min-w-0">
+              <span className="block text-[13px] text-muted tabular" aria-live="polite">
+                {lines.length === 0 ? "Pesanan kosong" : `${formatNumber(itemCount)} barang`}
+              </span>
+              <span className="block truncate text-[22px] font-bold leading-tight tabular">
+                {formatRupiah(total)}
+              </span>
+            </span>
+            {lines.length > 0 && <ChevronUp className="size-5 shrink-0 text-muted" aria-hidden />}
+          </button>
+          <button
+            type="button"
+            onClick={() => setPaymentOpen(true)}
+            disabled={lines.length === 0}
+            className="h-14 basis-1/2 shrink-0 rounded-[6px] bg-brand px-4 text-[18px] font-bold text-on-brand transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            Bayar
+          </button>
+        </div>
+      </div>
+
+      {sheetOpen && (
+        <CartSheet onClose={() => setSheetOpen(false)}>
+          <CartPanel {...cartProps} variant="sheet" onCloseSheet={() => setSheetOpen(false)} />
+        </CartSheet>
+      )}
 
       {scannerOpen && (
         <BarcodeScanner
@@ -400,8 +421,16 @@ export default function KasirPage() {
         <PaymentModal
           total={total}
           itemCount={itemCount}
+          lines={lines}
+          subtotal={subtotal}
+          discountTotal={discountTotal}
+          orderDiscountAmount={orderDiscountAmount}
           onComplete={handlePaymentComplete}
-          onClose={() => setPaymentOpen(false)}
+          onClose={() => {
+            setPaymentOpen(false);
+            // Kembali ke pencarian: siap scan pembeli berikutnya.
+            setSearchFocusSignal((current) => current + 1);
+          }}
         />
       )}
 
@@ -417,17 +446,59 @@ export default function KasirPage() {
 
       {detachConfirmOpen && activeBill && (
         <ConfirmDialog
-          title="Lepas Open Bill"
-          message={`"${activeBill.customerName.trim() || "Tanpa nama"}" (${activeBill.itemCount} item) masih berisi pesanan. Kembalikan ke daftar untuk menyimpannya, atau hapus untuk membuang tagihan ini.`}
+          title="Keluar dari Open Bill?"
+          message={`Open Bill "${activeBill.customerName.trim() || "tanpa nama"}" masih berisi ${activeBill.itemCount} barang. Simpan untuk dilanjutkan nanti, atau hapus Open Bill ini.`}
           choices={[
-            { label: "Kembalikan ke daftar", onClick: handleDetachKeepBill },
-            { label: "Hapus tagihan", onClick: handleDetachDeleteBill, variant: "danger" },
+            { label: "Simpan & keluar", onClick: handleDetachKeepBill },
+            { label: "Hapus Open Bill", onClick: handleDetachDeleteBill, variant: "danger" },
           ]}
           onClose={() => setDetachConfirmOpen(false)}
         />
       )}
 
       {toast && <Toast message={toast} action={toastAction ?? undefined} />}
+    </div>
+  );
+}
+
+/** Lembar bawah berisi panel Pesanan untuk layar di bawah 1024px. */
+function CartSheet({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+  const sheetRef = useFocusTrap<HTMLDivElement>();
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const handleKeyDown = (event: KeyboardEvent) => {
+      // Ada dialog lain di atas lembar ini (mis. Diskon): biarkan Esc menutup itu saja.
+      if (event.key === "Escape" && document.querySelectorAll('[aria-modal="true"]').length <= 1) {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [onClose]);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end bg-black/45 lg:hidden"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div
+        ref={sheetRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Pesanan"
+        tabIndex={-1}
+        className="h-[88dvh] w-full overflow-hidden rounded-t-[10px] border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]"
+      >
+        {children}
+      </div>
     </div>
   );
 }
