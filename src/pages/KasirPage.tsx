@@ -7,14 +7,31 @@ import DiscountModal from "../components/pos/DiscountModal";
 import OrderDiscountModal from "../components/pos/OrderDiscountModal";
 import PaymentModal, { type PaymentResult } from "../components/pos/PaymentModal";
 import SaveOpenBillModal from "../components/pos/SaveOpenBillModal";
-import Toast from "../components/ui/Toast";
-import { categories, mockProducts } from "../data/mock";
+import ConfirmDialog from "../components/ui/ConfirmDialog";
+import Toast, { type ToastAction } from "../components/ui/Toast";
+import { categories } from "../data/mock";
+import { type InventoryProduct } from "../data/inventory";
 import { useCart } from "../hooks/useCart";
-import { addOpenBill, createOpenBillId, getActiveOpenBillId, loadOpenBills, removeOpenBill, setActiveOpenBill, type StoredOpenBill } from "../lib/open-bills";
+import {
+  addOpenBill,
+  createOpenBillId,
+  getActiveOpenBillId,
+  loadOpenBills,
+  removeOpenBill,
+  setActiveOpenBill,
+  updateOpenBill,
+  type StoredOpenBill,
+} from "../lib/open-bills";
 import { enqueueSyncItem } from "../lib/sync-queue";
+import { decrementProductStock, loadInventoryProducts } from "../lib/inventory-storage";
 import { matchesKeyword, normalizeKeyword } from "../lib/search";
+import type { CartLine, LineDiscount } from "../lib/cart";
+import { RESUME_NOTICE_KEY } from "./OpenBillPage";
 
 export default function KasirPage() {
+  // F7: grid & keranjang membaca stok dari penyimpanan, bukan konstanta statis,
+  // agar pengurangan stok saat transaksi terlihat di sesi ini & setelah reload.
+  const [products, setProducts] = useState<InventoryProduct[]>(() => loadInventoryProducts());
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("all");
   const [scannerOpen, setScannerOpen] = useState(false);
@@ -23,7 +40,9 @@ export default function KasirPage() {
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [saveBillOpen, setSaveBillOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [toastAction, setToastAction] = useState<ToastAction | null>(null);
   const [activeBillId, setActiveBillId] = useState<string | null>(() => getActiveOpenBillId());
+  const [detachConfirmOpen, setDetachConfirmOpen] = useState(false);
 
   const {
     lines,
@@ -32,6 +51,7 @@ export default function KasirPage() {
     increaseQuantity,
     decreaseQuantity,
     removeLine,
+    restoreCart,
     setLineDiscount,
     clearCart,
     subtotal,
@@ -42,7 +62,7 @@ export default function KasirPage() {
     baseTotal,
     total,
     itemCount,
-  } = useCart(mockProducts);
+  } = useCart(products);
 
   const closeScanner = useCallback(() => setScannerOpen(false), []);
   const closeOrderDiscount = useCallback(() => setOrderDiscountOpen(false), []);
@@ -52,17 +72,121 @@ export default function KasirPage() {
     return loadOpenBills().find((bill) => bill.id === activeBillId) ?? null;
   }, [activeBillId]);
 
+  // Pesan biasa (tanpa Urungkan): selalu buang aksi toast sebelumnya agar
+  // tombol Urungkan lama tidak menempel di pesan baru.
+  const notify = useCallback((message: string) => {
+    setToastAction(null);
+    setToast(message);
+  }, []);
+
   const detachActiveBill = useCallback(() => {
     setActiveBillId(null);
     setActiveOpenBill(null);
+    setDetachConfirmOpen(false);
   }, []);
+
+  const handleDetachRequest = useCallback(() => {
+    if (lines.length === 0) {
+      detachActiveBill();
+      return;
+    }
+    setDetachConfirmOpen(true);
+  }, [lines.length, detachActiveBill]);
+
+  const handleDetachKeepBill = useCallback(() => {
+    detachActiveBill();
+    clearCart();
+    notify("Open Bill dikembalikan ke daftar.");
+  }, [detachActiveBill, clearCart, notify]);
+
+  const handleDetachDeleteBill = useCallback(() => {
+    if (activeBillId) removeOpenBill(activeBillId);
+    detachActiveBill();
+    clearCart();
+    notify("Open Bill dihapus.");
+  }, [activeBillId, detachActiveBill, clearCart, notify]);
+
+  const showUndoToast = useCallback(
+    (
+      snapshot: { lines: CartLine[]; orderDiscount: LineDiscount | null; billId?: string | null },
+      message: string,
+    ) => {
+      setToastAction({
+        label: "Urungkan",
+        onClick: () => {
+          restoreCart(snapshot.lines, snapshot.orderDiscount);
+          // F13: kalau pesanan tadi bagian dari Open Bill, pasang kembali
+          // tautannya supaya Urungkan benar-benar membatalkan tindakan.
+          if (snapshot.billId) {
+            setActiveBillId(snapshot.billId);
+            setActiveOpenBill(snapshot.billId);
+          }
+          setToast(null);
+          setToastAction(null);
+        },
+      });
+      setToast(message);
+    },
+    [restoreCart],
+  );
+
+  const handleClearCart = () => {
+    const snapshotLines = lines.map((line) => {
+      const product = products.find((p) => p.id === line.product.id) ?? line.product;
+      return { ...line, product, qty: Math.min(line.qty, product.stock) };
+    });
+    showUndoToast(
+      { lines: snapshotLines, orderDiscount, billId: activeBillId },
+      "Pesanan dikosongkan.",
+    );
+    detachActiveBill();
+    clearCart();
+  };
+
+  const handleRemoveLine = (productId: string) => {
+    if (!lines.find((line) => line.product.id === productId)) return;
+    // Snapshot: entire current state so undo restores everything including the removed line.
+    showUndoToast({ lines: [...lines], orderDiscount }, `${lines.find((l) => l.product.id === productId)?.product.name ?? "Item"} dihapus dari pesanan.`);
+    removeLine(productId);
+  };
+
+  const handleDecrease = (productId: string) => {
+    const line = lines.find((l) => l.product.id === productId);
+    // "−" saat qty = 1 menghapus baris → beri kesempatan undo juga.
+    if (line && line.qty <= 1) {
+      showUndoToast({ lines: [...lines], orderDiscount }, `${line.product.name} dihapus dari pesanan.`);
+    }
+    decreaseQuantity(productId);
+  };
 
   useEffect(() => {
     if (!toast) return;
 
-    const timer = window.setTimeout(() => setToast(null), 3200);
+    const timer = window.setTimeout(() => {
+      setToast(null);
+      setToastAction(null);
+    }, toastAction ? 5000 : 3200);
     return () => window.clearTimeout(timer);
-  }, [toast]);
+  }, [toast, toastAction]);
+
+  // F12: OpenBillPage menandai barang yang tidak ikut saat bill dilanjutkan
+  // (stok sudah habis) — sampaikan ke kasir, jangan hilang diam-diam.
+  useEffect(() => {
+    let dropped: string | null = null;
+
+    try {
+      dropped = sessionStorage.getItem(RESUME_NOTICE_KEY);
+      if (dropped !== null) sessionStorage.removeItem(RESUME_NOTICE_KEY);
+    } catch {
+      dropped = null;
+    }
+
+    if (dropped) {
+      notify(
+        `${dropped} barang pada Open Bill ini sudah habis dan tidak dimasukkan ke pesanan.`,
+      );
+    }
+  }, [notify]);
 
   const discountLine = discountTargetId
     ? lines.find((line) => line.product.id === discountTargetId)
@@ -82,10 +206,10 @@ export default function KasirPage() {
 
   const categoryProducts = useMemo(
     () =>
-      mockProducts.filter(
+      products.filter(
         (product) => activeCategory === "all" || product.categoryId === activeCategory,
       ),
-    [activeCategory],
+    [activeCategory, products],
   );
 
   const visibleProducts = useMemo(() => {
@@ -95,9 +219,9 @@ export default function KasirPage() {
 
   const handleSaveOpenBill = (customerName: string) => {
     const bill: StoredOpenBill = {
-      id: createOpenBillId(),
+      id: activeBillId ?? createOpenBillId(),
       customerName,
-      createdAt: new Date().toISOString(),
+      createdAt: activeBill?.createdAt ?? new Date().toISOString(),
       items: lines.map((line) => ({
         productId: line.product.id,
         qty: line.qty,
@@ -108,21 +232,30 @@ export default function KasirPage() {
       itemCount,
     };
 
-    addOpenBill(bill);
+    if (activeBillId) {
+      updateOpenBill(activeBillId, bill);
+      notify(
+        customerName
+          ? `Open Bill untuk ${customerName} diperbarui.`
+          : "Open Bill diperbarui.",
+      );
+    } else {
+      addOpenBill(bill);
+      notify(
+        customerName ? `Open Bill untuk ${customerName} disimpan.` : "Open Bill disimpan.",
+      );
+    }
     detachActiveBill();
     clearCart();
     setSaveBillOpen(false);
-    setToast(
-      customerName ? `Open Bill untuk ${customerName} disimpan.` : "Open Bill disimpan.",
-    );
-  };
-
-  const handleClearCart = () => {
-    detachActiveBill();
-    clearCart();
   };
 
   const handlePaymentComplete = (result: PaymentResult) => {
+    // F7: kurangi stok lokal (persisted) sesuai qty terjual, tidak menyentuh sync queue.
+    lines.forEach((line) => {
+      decrementProductStock(line.product.id, line.qty);
+    });
+
     enqueueSyncItem("transaction", {
       method: result.method,
       methodLabel: result.methodLabel,
@@ -140,11 +273,16 @@ export default function KasirPage() {
       orderDiscount: orderDiscount ?? null,
     });
 
+    // Bila bill aktif ikut dibayar: tandai tuntas (hapus dari daftar open bill).
     if (activeBillId) {
       removeOpenBill(activeBillId);
-      detachActiveBill();
-      setToast("Open Bill selesai dibayar.");
+      setToast(
+        `Open Bill${activeBill?.customerName.trim() ? ` ${activeBill.customerName.trim()}` : ""} selesai dibayar.`,
+      );
     }
+    detachActiveBill();
+    setToastAction(null);
+    setProducts(loadInventoryProducts());
     clearCart();
   };
 
@@ -185,7 +323,7 @@ export default function KasirPage() {
           </div>
           <button
             type="button"
-            onClick={detachActiveBill}
+            onClick={handleDetachRequest}
             className="shrink-0 rounded-lg px-2 py-1 text-[12px] font-semibold text-warning underline underline-offset-2 hover:bg-warning/10"
           >
             Lepas
@@ -211,8 +349,8 @@ export default function KasirPage() {
           orderDiscountAmount={orderDiscountAmount}
           onClear={handleClearCart}
           onIncrease={increaseQuantity}
-          onDecrease={decreaseQuantity}
-          onRemove={removeLine}
+          onDecrease={handleDecrease}
+          onRemove={handleRemoveLine}
           onEditDiscount={setDiscountTargetId}
           onEditOrderDiscount={() => setOrderDiscountOpen(true)}
           onSaveBill={() => setSaveBillOpen(true)}
@@ -221,13 +359,13 @@ export default function KasirPage() {
       </div>
 
       <p className="text-center text-[12px] text-muted">
-        {categories.length - 1} kategori · {mockProducts.length} produk contoh · data disimpan di
+        {categories.length - 1} kategori · {products.length} produk · data disimpan di
         perangkat
       </p>
 
       {scannerOpen && (
         <BarcodeScanner
-          products={mockProducts}
+          products={products}
           getQuantity={getQuantity}
           onAdd={addProduct}
           onClose={closeScanner}
@@ -271,12 +409,25 @@ export default function KasirPage() {
         <SaveOpenBillModal
           total={total}
           itemCount={itemCount}
+          initialCustomerName={activeBill?.customerName ?? ""}
           onClose={() => setSaveBillOpen(false)}
           onSave={handleSaveOpenBill}
         />
       )}
 
-      {toast && <Toast message={toast} />}
+      {detachConfirmOpen && activeBill && (
+        <ConfirmDialog
+          title="Lepas Open Bill"
+          message={`"${activeBill.customerName.trim() || "Tanpa nama"}" (${activeBill.itemCount} item) masih berisi pesanan. Kembalikan ke daftar untuk menyimpannya, atau hapus untuk membuang tagihan ini.`}
+          choices={[
+            { label: "Kembalikan ke daftar", onClick: handleDetachKeepBill },
+            { label: "Hapus tagihan", onClick: handleDetachDeleteBill, variant: "danger" },
+          ]}
+          onClose={() => setDetachConfirmOpen(false)}
+        />
+      )}
+
+      {toast && <Toast message={toast} action={toastAction ?? undefined} />}
     </div>
   );
 }

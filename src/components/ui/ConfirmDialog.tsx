@@ -1,21 +1,47 @@
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { TriangleAlert, X } from "lucide-react";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
 
-type ConfirmDialogProps = {
-  title: string;
-  message: string;
-  confirmLabel?: string;
-  onConfirm: () => void;
-  onClose: () => void;
+type ChoiceOption = {
+  label: string;
+  onClick: () => void;
+  variant?: "default" | "danger";
 };
 
-export default function ConfirmDialog({
-  title,
-  message,
-  confirmLabel = "Hapus",
-  onConfirm,
-  onClose,
-}: ConfirmDialogProps) {
+type ConfirmDialogProps =
+  | {
+      title: string;
+      message: string;
+      choices: ChoiceOption[];
+      onClose: () => void;
+      icon?: ReactNode;
+    }
+  | {
+      title: string;
+      message: string;
+      confirmLabel?: string;
+      onConfirm: () => void;
+      onClose: () => void;
+      icon?: never;
+    };
+
+export default function ConfirmDialog(props: ConfirmDialogProps) {
+  const { title, message, onClose } = props;
+  const icon = "icon" in props ? props.icon : undefined;
+  const dialogRef = useFocusTrap<HTMLDivElement>();
+
+  // Backward-compat: choices array (new API)
+  const choices: ChoiceOption[] =
+    "choices" in props
+      ? props.choices
+      : [
+          {
+            label: props.confirmLabel ?? "Hapus",
+            onClick: props.onConfirm,
+            variant: "danger" as const,
+          },
+        ];
+
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -41,6 +67,7 @@ export default function ConfirmDialog({
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="confirm-title"
@@ -49,7 +76,7 @@ export default function ConfirmDialog({
         <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5">
           <div className="flex items-center gap-2.5">
             <span className="grid size-10 place-items-center rounded-lg bg-danger-soft text-danger">
-              <TriangleAlert className="size-5" />
+              {icon ?? <TriangleAlert className="size-5" />}
             </span>
             <h2 id="confirm-title" className="text-[14px] font-semibold">
               {title}
@@ -67,7 +94,7 @@ export default function ConfirmDialog({
 
         <p className="px-4 py-4 text-[12px] leading-relaxed text-muted">{message}</p>
 
-        <div className="flex items-center justify-end gap-2 border-t border-line px-4 py-3">
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-4 py-3">
           <button
             type="button"
             onClick={onClose}
@@ -75,13 +102,20 @@ export default function ConfirmDialog({
           >
             Batal
           </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-danger px-3.5 text-[11px] font-semibold text-white shadow-sm shadow-danger/20 transition-colors hover:bg-danger/90"
-          >
-            {confirmLabel}
-          </button>
+          {choices.map((choice, index) => (
+            <button
+              key={`${choice.label}-${index}`}
+              type="button"
+              onClick={choice.onClick}
+              className={
+                choice.variant === "danger"
+                  ? "inline-flex h-9 items-center gap-1.5 rounded-lg bg-danger px-3.5 text-[11px] font-semibold text-white shadow-sm shadow-danger/20 transition-colors hover:bg-danger/90"
+                  : "inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand px-3.5 text-[11px] font-semibold text-white shadow-sm shadow-brand/25 transition-colors hover:bg-brand-strong"
+              }
+            >
+              {choice.label}
+            </button>
+          ))}
         </div>
       </div>
     </div>

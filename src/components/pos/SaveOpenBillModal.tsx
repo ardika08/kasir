@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ReceiptText, User, X } from "lucide-react";
 import { formatNumber, formatRupiah } from "../../lib/format";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
 
 type SaveOpenBillModalProps = {
   total: number;
   itemCount: number;
   onSave: (customerName: string) => void;
   onClose: () => void;
+  /** Nama bill aktif saat menyimpan ulang Open Bill yang sedang dilanjutkan. */
+  initialCustomerName?: string;
 };
 
 export default function SaveOpenBillModal({
@@ -14,9 +17,11 @@ export default function SaveOpenBillModal({
   itemCount,
   onSave,
   onClose,
+  initialCustomerName = "",
 }: SaveOpenBillModalProps) {
-  const [customerName, setCustomerName] = useState("");
+  const [customerName, setCustomerName] = useState(initialCustomerName);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useFocusTrap<HTMLFormElement>();
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -49,6 +54,7 @@ export default function SaveOpenBillModal({
       }}
     >
       <form
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="open-bill-title"

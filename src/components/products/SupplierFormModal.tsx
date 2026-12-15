@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { Check, Phone, Truck, X } from "lucide-react";
 import type { Supplier } from "../../data/suppliers";
 import type { SupplierFormValues } from "../../hooks/useSuppliers";
@@ -78,6 +79,8 @@ export default function SupplierFormModal({
         : "border-line focus:border-brand focus:ring-brand/10",
     ].join(" ");
 
+  const dialogRef = useFocusTrap<HTMLFormElement>();
+
   return (
     <div
       className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4 backdrop-blur-sm"
@@ -87,6 +90,7 @@ export default function SupplierFormModal({
       }}
     >
       <form
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="supplier-form-title"

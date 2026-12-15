@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { Check, Ruler, X } from "lucide-react";
 import type { UnitOption } from "../../data/units";
 import type { UnitFormValues } from "../../hooks/useUnits";
@@ -95,6 +96,8 @@ export default function UnitFormModal({
         : "border-line focus:border-brand focus:ring-brand/10",
     ].join(" ");
 
+  const dialogRef = useFocusTrap<HTMLFormElement>();
+
   return (
     <div
       className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4 backdrop-blur-sm"
@@ -104,6 +107,7 @@ export default function UnitFormModal({
       }}
     >
       <form
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="unit-form-title"

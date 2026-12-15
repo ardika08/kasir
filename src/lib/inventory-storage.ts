@@ -59,3 +59,24 @@ export function saveInventoryProducts(products: InventoryProduct[]): void {
   const payload: StoredInventory = { version: 1, products };
   writeStorage(INVENTORY_STORAGE_KEY, payload);
 }
+
+/** Kurangi stok sejumlah qty (dukung desimal). Mengembalikan produk baru atau null bila tidak ditemukan. */
+export function decrementProductStock(productId: string, qty: number): InventoryProduct | null {
+  const products = loadInventoryProducts();
+  const amount = Math.abs(Number(qty) || 0);
+  if (amount <= 0) return null;
+
+  let updated: InventoryProduct | null = null;
+
+  const next = products.map((product) => {
+    if (product.id !== productId) return product;
+    const remaining = Math.max(0, product.stock - amount);
+    updated = { ...product, stock: remaining };
+    return updated;
+  });
+
+  if (!updated) return null;
+
+  saveInventoryProducts(next);
+  return updated;
+}

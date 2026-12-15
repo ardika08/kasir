@@ -59,6 +59,14 @@ export function addOpenBill(bill: StoredOpenBill): StoredOpenBill[] {
   return bills;
 }
 
+export function updateOpenBill(id: string, patch: Partial<StoredOpenBill>): StoredOpenBill[] {
+  const bills = loadOpenBills().map((bill) =>
+    bill.id === id ? { ...bill, ...patch } : bill,
+  );
+  saveOpenBills(bills);
+  return bills;
+}
+
 export function removeOpenBill(id: string): StoredOpenBill[] {
   const bills = loadOpenBills().filter((bill) => bill.id !== id);
   saveOpenBills(bills);

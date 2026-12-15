@@ -6,6 +6,7 @@ import {
   type LineDiscount,
 } from "../../lib/cart";
 import { formatRupiah } from "../../lib/format";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
 
 type DiscountDialogProps = {
   title: string;
@@ -22,6 +23,25 @@ type DiscountDialogProps = {
 
 const percentPresets = [5, 10, 20, 50];
 
+const DISCOUNT_TYPE_STORAGE_KEY = "kasirpro:discount-type:v1";
+
+function loadLastType(): DiscountType | null {
+  try {
+    const raw = window.localStorage.getItem(DISCOUNT_TYPE_STORAGE_KEY);
+    return raw === "percent" ? "percent" : raw === "nominal" ? "nominal" : null;
+  } catch {
+    return null;
+  }
+}
+
+function rememberType(type: DiscountType): void {
+  try {
+    window.localStorage.setItem(DISCOUNT_TYPE_STORAGE_KEY, type);
+  } catch {
+    // Penyimpanan diblokir (mode privat) — abaikan agar UI tetap jalan.
+  }
+}
+
 export default function DiscountDialog({
   title,
   subtitle,
@@ -34,10 +54,11 @@ export default function DiscountDialog({
   onSave,
   onClose,
 }: DiscountDialogProps) {
-  const [type, setType] = useState<DiscountType>(initialDiscount?.type ?? "nominal");
+  const [type, setType] = useState<DiscountType>(() => initialDiscount?.type ?? loadLastType() ?? "nominal");
   const [value, setValue] = useState(initialDiscount ? String(initialDiscount.value) : "");
 
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useFocusTrap<HTMLFormElement>();
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -77,6 +98,22 @@ export default function DiscountDialog({
       ? 0
       : calculateDiscountAmount(base, { type, value: numericValue });
 
+  // F6: bila nominal 1–100 & basis > 0, tampilkan saran "Maksud X%?"
+  const suggestPercent =
+    !error && type === "nominal" && isNumeric && numericValue >= 1 && numericValue <= 100 && base > 0
+      ? numericValue
+      : null;
+
+  // F9: kebalikan dari saran di atas — di mode Persen, nilai > 100 yang masih
+  // muat sebagai Rupiah hampir pasti maksudnya nominal (mis. "5000" = Rp5.000).
+  const suggestNominal =
+    type === "percent" &&
+    isNumeric &&
+    numericValue > 100 &&
+    numericValue <= base
+      ? numericValue
+      : null;
+
   const net = base - previewAmount;
   const hasExisting = Boolean(initialDiscount);
 
@@ -90,6 +127,7 @@ export default function DiscountDialog({
 
     if (error) return;
 
+    rememberType(type);
     onSave({ type, value: type === "nominal" ? Math.round(numericValue) : numericValue });
   };
 
@@ -102,6 +140,7 @@ export default function DiscountDialog({
       }}
     >
       <form
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="discount-title"
@@ -146,7 +185,7 @@ export default function DiscountDialog({
               type="button"
               onClick={() => {
                 setType("nominal");
-                setValue("");
+                rememberType("nominal");
                 window.setTimeout(() => inputRef.current?.focus(), 0);
               }}
               className={[
@@ -162,7 +201,7 @@ export default function DiscountDialog({
               type="button"
               onClick={() => {
                 setType("percent");
-                setValue("");
+                rememberType("percent");
                 window.setTimeout(() => inputRef.current?.focus(), 0);
               }}
               className={[
@@ -222,6 +261,41 @@ export default function DiscountDialog({
               {type === "percent"
                 ? "Maksimal 100% dari nilai di atas."
                 : `Maksimal ${formatRupiah(base)}.`}
+            </p>
+          )}
+
+          {suggestPercent !== null && (
+            <p className="mt-1.5 flex items-center gap-2 text-[12.5px] font-medium text-foreground">
+              <span>Maksud {suggestPercent}%?</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setValue(String(suggestPercent));
+                  setType("percent");
+                  rememberType("percent");
+                  inputRef.current?.focus();
+                }}
+                className="inline-flex min-h-11 items-center rounded-lg border border-brand/30 bg-brand-soft px-2.5 text-[12px] font-semibold text-brand transition-colors hover:bg-brand/10"
+              >
+                Ya, {suggestPercent}%
+              </button>
+            </p>
+          )}
+
+          {suggestNominal !== null && (
+            <p className="mt-1.5 flex items-center gap-2 text-[12.5px] font-medium text-foreground">
+              <span>Maksud {formatRupiah(suggestNominal)}?</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setType("nominal");
+                  rememberType("nominal");
+                  inputRef.current?.focus();
+                }}
+                className="inline-flex min-h-11 items-center rounded-lg border border-brand/30 bg-brand-soft px-2.5 text-[12px] font-semibold text-brand transition-colors hover:bg-brand/10"
+              >
+                Ya, {formatRupiah(suggestNominal)}
+              </button>
             </p>
           )}
 

@@ -1,4 +1,5 @@
-import { useEffect, useState, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
 import {
   ArrowLeft,
   ArrowRight,
@@ -92,6 +93,9 @@ export default function PaymentModal({
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [cashInput, setCashInput] = useState("");
   const [result, setResult] = useState<PaymentResult | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const dialogRef = useFocusTrap<HTMLDivElement>();
 
   useEffect(() => {
     setCashInput("");
@@ -124,7 +128,13 @@ export default function PaymentModal({
   const canComplete = method !== "cash" || cashReceived >= total;
 
   const completePayment = () => {
+    // Cegah double-submit: ref langsung berubah, jadi klik/Enter kedua yang
+    // masuk sebelum React render ulang tetap ditolak.
+    if (submittingRef.current) return;
     if (!canComplete) return;
+
+    submittingRef.current = true;
+    setSubmitting(true);
 
     const paymentResult: PaymentResult = {
       method,
@@ -149,6 +159,7 @@ export default function PaymentModal({
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="payment-title"
@@ -470,7 +481,7 @@ export default function PaymentModal({
                 <button
                   type="button"
                   onClick={completePayment}
-                  disabled={!canComplete}
+                  disabled={!canComplete || submitting}
                   className="ml-auto inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand px-4 text-[12.5px] font-semibold text-white shadow-lg shadow-brand/25 transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
                 >
                   <Check className="size-4" strokeWidth={2.5} />

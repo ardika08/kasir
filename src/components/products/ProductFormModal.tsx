@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { Check, ImagePlus, Package, Trash2, X } from "lucide-react";
 import type { InventoryProduct } from "../../data/inventory";
 import { categories } from "../../data/mock";
@@ -159,6 +160,8 @@ export default function ProductFormModal({
 
   const labelClass = "text-[11px] font-semibold text-muted";
 
+  const dialogRef = useFocusTrap<HTMLFormElement>();
+
   return (
     <div
       className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4 backdrop-blur-sm"
@@ -168,6 +171,7 @@ export default function ProductFormModal({
       }}
     >
       <form
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="product-form-title"

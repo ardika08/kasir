@@ -105,6 +105,12 @@ export function useCart(products: Product[]) {
     setLines((current) => current.filter((line) => line.product.id !== productId));
   };
 
+  /** Pulihkan seluruh isi keranjang (dipakai untuk undo kosongkan / hapus baris). */
+  const restoreCart = (nextLines: CartLine[], nextOrderDiscount: LineDiscount | null) => {
+    setLines(nextLines);
+    setOrderDiscount(nextOrderDiscount);
+  };
+
   const setLineDiscount = (productId: string, discount: LineDiscount | null) => {
     setLines((current) =>
       current.map((line) => {
@@ -134,6 +140,7 @@ export function useCart(products: Product[]) {
     increaseQuantity,
     decreaseQuantity,
     removeLine,
+    restoreCart,
     setLineDiscount,
     clearCart,
     orderDiscount,

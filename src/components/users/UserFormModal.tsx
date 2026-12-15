@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { Check, Mail, UserPlus, X } from "lucide-react";
 import type { UserRole } from "../../data/users";
 import { roleOptions } from "../../data/users";
@@ -99,6 +100,8 @@ export default function UserFormModal({
         : "border-line focus:border-brand focus:ring-brand/10",
     ].join(" ");
 
+  const dialogRef = useFocusTrap<HTMLDivElement>();
+
   return (
     <div
       className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4 backdrop-blur-sm"
@@ -108,6 +111,7 @@ export default function UserFormModal({
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="user-form-title"

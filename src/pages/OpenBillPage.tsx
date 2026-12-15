@@ -1,14 +1,17 @@
 import { useMemo, useState } from "react";
 import { ArrowRight, ReceiptText, Sparkles } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
-import { mockProducts } from "../data/mock";
 import { saveCart, type CartLine } from "../lib/cart";
 import { formatDateTime, formatNumber, formatRupiah, getInitials } from "../lib/format";
+import { loadInventoryProducts } from "../lib/inventory-storage";
 import {
   loadOpenBills,
   setActiveOpenBill,
   type StoredOpenBill,
 } from "../lib/open-bills";
+
+/** Nama bill yang barusan dilanjutkan & jumlah baris yang tidak bisa ikut. */
+export const RESUME_NOTICE_KEY = "kasirpro:open-bill:resume-notice";
 
 export default function OpenBillPage() {
   const navigate = useNavigate();
@@ -24,10 +27,18 @@ export default function OpenBillPage() {
   const totalItems = bills.reduce((total, bill) => total + bill.itemCount, 0);
 
   const resumeBill = (bill: StoredOpenBill) => {
-    const lines = bill.items.flatMap((item): CartLine[] => {
-      const product = mockProducts.find((candidate) => candidate.id === item.productId);
+    // F12: baca stok dari penyimpanan (bukan data statis), agar barang yang
+    // sudah habis tidak ikut terjual dua kali.
+    const products = loadInventoryProducts();
+    let droppedCount = 0;
 
-      if (!product || product.stock <= 0) return [];
+    const lines = bill.items.flatMap((item): CartLine[] => {
+      const product = products.find((candidate) => candidate.id === item.productId);
+
+      if (!product || product.stock <= 0) {
+        droppedCount += 1;
+        return [];
+      }
 
       return [
         {
@@ -41,6 +52,10 @@ export default function OpenBillPage() {
     if (lines.length === 0) {
       setResumeError(bill.id);
       return;
+    }
+
+    if (droppedCount > 0) {
+      sessionStorage.setItem(RESUME_NOTICE_KEY, String(droppedCount));
     }
 
     saveCart(lines, bill.orderDiscount);

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { MonitorSmartphone, Save, X } from "lucide-react";
 import {
   deviceTypeLabels,
@@ -68,6 +69,8 @@ export default function DeviceFormModal({
     onSubmit({ name: name.trim(), assignedUserName });
   };
 
+  const dialogRef = useFocusTrap<HTMLDivElement>();
+
   return (
     <div
       className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4 backdrop-blur-sm"
@@ -77,6 +80,7 @@ export default function DeviceFormModal({
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="device-form-title"

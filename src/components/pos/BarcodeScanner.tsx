@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { Link } from "react-router-dom";
 import {
   Barcode,
@@ -55,6 +56,7 @@ export default function BarcodeScanner({
   const inputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const lastDetection = useRef<{ value: string; at: number }>({ value: "", at: 0 });
+  const dialogRef = useFocusTrap<HTMLDivElement>();
 
   const scan = (rawValue: string) => {
     const value = rawValue.trim();
@@ -191,6 +193,7 @@ export default function BarcodeScanner({
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="scanner-title"
