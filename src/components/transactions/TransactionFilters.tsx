@@ -128,8 +128,8 @@ export default function TransactionFilters({
         })}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-0 flex-1 sm:min-w-[15rem]">
+      <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+        <div className="relative w-full min-w-0 sm:min-w-[15rem] sm:flex-1">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-muted" />
           <input
             type="search"
@@ -150,13 +150,13 @@ export default function TransactionFilters({
           )}
         </div>
 
-        <div ref={wrapperRef} className="relative">
+        <div ref={wrapperRef} className="relative w-full sm:w-auto">
           <button
             type="button"
             onClick={openPeriod}
             aria-expanded={open}
             aria-haspopup="dialog"
-            className="inline-flex h-11 max-w-[calc(100vw-2rem)] items-center gap-2 rounded-[6px] border border-line bg-surface px-3 text-[15px] font-medium text-foreground transition-colors hover:bg-surface-muted"
+            className="inline-flex h-11 w-full max-w-[calc(100vw-2rem)] items-center gap-2 rounded-[6px] border border-line bg-surface px-3 text-[15px] font-medium text-foreground transition-colors hover:bg-surface-muted sm:w-auto"
           >
             <CalendarDays className="size-[18px] shrink-0 text-brand" aria-hidden />
             <span className="truncate">{formatTransactionPeriod(period)}</span>

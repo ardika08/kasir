@@ -73,13 +73,15 @@ export default function OpenBillPage() {
           </p>
         </div>
 
-        <Link
-          to="/"
-          className="inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-4 text-[15px] font-bold text-on-brand transition-colors hover:bg-brand-strong"
-        >
-          <Plus className="size-[18px]" strokeWidth={2.4} aria-hidden />
-          Transaksi Baru
-        </Link>
+        {bills.length > 0 && (
+          <Link
+            to="/"
+            className="inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-4 text-[15px] font-bold text-on-brand transition-colors hover:bg-brand-strong"
+          >
+            <Plus className="size-[18px]" strokeWidth={2.4} aria-hidden />
+            Transaksi Baru
+          </Link>
+        )}
       </div>
 
       {bills.length > 0 && (

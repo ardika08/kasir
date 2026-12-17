@@ -1,4 +1,4 @@
-import { Minus, Package, Plus } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import { getCategoryName, type InventoryProduct } from "../../data/inventory";
 import { formatNumber, formatRupiah } from "../../lib/format";
 
@@ -11,9 +11,9 @@ type CatalogProductCardProps = {
 };
 
 /**
- * Satu sel produk di katalog buku kas: foto (bila ada) atau petak Paket netral,
- * lalu nama, status stok, dan harga bertinta biru. Sel dibatasi garis rambut
- * oleh grid induknya, tanpa kartu, bayangan, atau gradien.
+ * Satu sel produk di katalog buku kas: foto ringkas hanya bila tersedia,
+ * lalu kategori, nama, status stok, dan harga bertinta biru. Sel dibatasi garis
+ * rambut oleh grid induknya, tanpa kartu, bayangan, atau gradien.
  */
 export default function CatalogProductCard({
   product,
@@ -34,14 +34,12 @@ export default function CatalogProductCard({
       : `stok ${formatNumber(product.stock)}`;
 
   return (
-    <article className="flex min-h-40 flex-col bg-surface text-left transition-colors focus-within:outline-2 focus-within:outline-brand">
-      <div className="grid h-32 shrink-0 place-items-center overflow-hidden bg-surface-muted">
-        {product.imageUrl ? (
+    <article className="flex flex-col bg-surface text-left transition-colors focus-within:outline-2 focus-within:outline-brand">
+      {product.imageUrl && (
+        <div className="aspect-[4/3] shrink-0 overflow-hidden bg-surface-muted">
           <img src={product.imageUrl} alt={product.name} className="size-full object-cover" />
-        ) : (
-          <Package className="size-9 text-muted/70" aria-hidden />
-        )}
-      </div>
+        </div>
+      )}
 
       <div className="flex min-h-0 flex-1 flex-col gap-1 px-3 py-2.5">
         <p className="text-[12px] text-muted">{getCategoryName(product.categoryId)}</p>
