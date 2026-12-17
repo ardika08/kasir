@@ -87,21 +87,39 @@ function buildCashSuggestions(total: number): number[] {
   return [...candidates].filter((amount) => amount > total).sort((a, b) => a - b).slice(0, 4);
 }
 
+type ReceiptLine = {
+  name: string;
+  quantity: string;
+  unitPrice: string;
+  gross: string;
+  discount: string | null;
+};
+
+/** Satu sumber angka untuk WA dan struk: bruto − potongan − diskon pesanan = total. */
+function buildReceiptLines(lines: CartLine[]): ReceiptLine[] {
+  return lines.map((line) => {
+    const discount = lineDiscountAmount(line);
+    const gross = lineNet(line) + discount;
+    return {
+      name: line.product.name,
+      quantity: formatNumber(line.qty, 2),
+      unitPrice: formatRupiah(line.product.price),
+      gross: formatRupiah(gross),
+      discount: discount > 0 ? formatRupiah(discount) : null,
+    };
+  });
+}
+
 function buildWhatsAppText(
   lines: CartLine[],
   result: PaymentResult,
   orderDiscountAmount: number,
 ): string {
-  // Setiap baris memperlihatkan potongannya, dan diskon pesanan ikut ditulis,
-  // supaya angka-angka di struk benar-benar menjumlah ke Total.
-  const rows = lines.map((line) => {
-    const discount = lineDiscountAmount(line);
-    return [
-      line.product.name,
-      `  ${formatNumber(line.qty, 2)} × ${formatRupiah(line.product.price)} = ${formatRupiah(lineNet(line) + discount)}`,
-      ...(discount > 0 ? [`  Potongan −${formatRupiah(discount)}`] : []),
-    ].join("\n");
-  });
+  const rows = buildReceiptLines(lines).map((line) => [
+    line.name,
+    `  ${line.quantity} × ${line.unitPrice} = ${line.gross}`,
+    ...(line.discount ? [`  Potongan −${line.discount}`] : []),
+  ].join("\n"));
 
   return [
     `*${storeProfile.name}*`,
@@ -536,19 +554,19 @@ export default function PaymentModal({
           <p className="mt-1 border-b border-dashed border-black pb-1 text-center">
             {formatDateTime(result.paidAt)}
           </p>
-          {snapshot.lines.map((line) => (
-            <div key={line.product.id} className="mt-1">
-              <p>{line.product.name}</p>
+          {buildReceiptLines(snapshot.lines).map((line, index) => (
+            <div key={`${line.name}-${index}`} className="mt-1">
+              <p>{line.name}</p>
               <p className="flex justify-between">
                 <span>
-                  {formatNumber(line.qty, 2)} × {formatRupiah(line.product.price)}
+                  {line.quantity} × {line.unitPrice}
                 </span>
-                <span>{formatRupiah(lineNet(line))}</span>
+                <span>{line.gross}</span>
               </p>
-              {lineDiscountAmount(line) > 0 && (
+              {line.discount && (
                 <p className="flex justify-between">
                   <span>Potongan</span>
-                  <span>−{formatRupiah(lineDiscountAmount(line))}</span>
+                  <span>−{line.discount}</span>
                 </p>
               )}
             </div>

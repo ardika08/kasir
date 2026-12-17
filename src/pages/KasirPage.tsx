@@ -220,7 +220,14 @@ export default function KasirPage() {
       notify(`Stok ${product.name} tinggal ${formatNumber(product.stock, 2)} ${product.unit}, semuanya sudah di pesanan.`, "warning");
       return;
     }
+    const remaining = product.stock - getQuantity(product.id);
     addProduct(product, amount);
+    if (amount > remaining) {
+      notify(
+        `Stok ${product.name} tinggal ${formatNumber(product.stock, 2)} ${product.unit}; jumlah diatur ke ${formatNumber(product.stock, 2)}.`,
+        "warning",
+      );
+    }
   };
 
   // F12: OpenBillPage menandai barang yang tidak ikut saat bill dilanjutkan
@@ -370,6 +377,11 @@ export default function KasirPage() {
     onIncrease: increaseQuantity,
     onDecrease: handleDecrease,
     onSetQuantity: setQuantity,
+    onClamped: (name: string, stock: number, unit: string) =>
+      notify(
+        `Stok ${name} tinggal ${formatNumber(stock, 2)} ${unit}; jumlah diatur ke ${formatNumber(stock, 2)}.`,
+        "warning",
+      ),
     onEditDiscount: setDiscountTargetId,
     onEditOrderDiscount: () => setOrderDiscountOpen(true),
     onSaveBill: () => setSaveBillOpen(true),

@@ -58,7 +58,9 @@ export default function DiscountDialog({
   const [value, setValue] = useState(initialDiscount ? String(initialDiscount.value) : "");
 
   const inputRef = useRef<HTMLInputElement>(null);
+  const percentSuggestionRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useFocusTrap<HTMLFormElement>();
+  const [nominalConfirmationValue, setNominalConfirmationValue] = useState<string | null>(null);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -100,9 +102,10 @@ export default function DiscountDialog({
 
   // F6: bila nominal 1–100 & basis > 0, tampilkan saran "Maksud X%?"
   const suggestPercent =
-    !error && type === "nominal" && isNumeric && numericValue >= 1 && numericValue <= 100 && base > 0
+    !error && type === "nominal" && isNumeric && numericValue >= 1 && numericValue <= 100 && base > 100
       ? numericValue
       : null;
+  const needsNominalConfirmation = suggestPercent !== null && nominalConfirmationValue !== value;
 
   // F9: kebalikan dari saran di atas — di mode Persen, nilai > 100 yang masih
   // muat sebagai Rupiah hampir pasti maksudnya nominal (mis. "5000" = Rp5.000).
@@ -126,6 +129,12 @@ export default function DiscountDialog({
     }
 
     if (error) return;
+
+    if (suggestPercent !== null && nominalConfirmationValue !== value) {
+      setNominalConfirmationValue(value);
+      window.setTimeout(() => percentSuggestionRef.current?.focus(), 0);
+      return;
+    }
 
     rememberType(type);
     onSave({ type, value: type === "nominal" ? Math.round(numericValue) : numericValue });
@@ -186,6 +195,7 @@ export default function DiscountDialog({
               aria-checked={type === "nominal"}
               onClick={() => {
                 setType("nominal");
+                setNominalConfirmationValue(null);
                 rememberType("nominal");
                 window.setTimeout(() => inputRef.current?.focus(), 0);
               }}
@@ -204,6 +214,7 @@ export default function DiscountDialog({
               aria-checked={type === "percent"}
               onClick={() => {
                 setType("percent");
+                setNominalConfirmationValue(null);
                 rememberType("percent");
                 window.setTimeout(() => inputRef.current?.focus(), 0);
               }}
@@ -236,7 +247,10 @@ export default function DiscountDialog({
               max={type === "percent" ? 100 : base}
               step={type === "percent" ? 0.5 : 500}
               value={value}
-              onChange={(event) => setValue(event.target.value.replace(type === "percent" ? /[^\d.,]/g : /\D/g, ""))}
+              onChange={(event) => {
+                setNominalConfirmationValue(null);
+                setValue(event.target.value.replace(type === "percent" ? /[^\d.,]/g : /\D/g, ""));
+              }}
               placeholder={type === "percent" ? "10" : "5000"}
               className={[
                 "h-11 w-full rounded-[6px] border bg-surface-muted text-[14.5px] font-semibold tabular outline-none transition-colors focus:bg-surface focus:ring-3",
@@ -269,9 +283,20 @@ export default function DiscountDialog({
 
           {suggestPercent !== null && (
             <p className="mt-1.5 flex items-center gap-2 text-[12.5px] font-medium text-foreground">
-              <span>Maksud {suggestPercent}%?</span>
+              <span>
+                {!needsNominalConfirmation
+                  ? `Rp${suggestPercent} atau ${suggestPercent}%? Tekan Enter lagi untuk Rp${suggestPercent}, atau pilih Ya, ${suggestPercent}%.`
+                  : `Maksud ${suggestPercent}%?`}
+              </span>
               <button
+                ref={percentSuggestionRef}
                 type="button"
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && nominalConfirmationValue === value) {
+                    event.preventDefault();
+                    event.currentTarget.form?.requestSubmit();
+                  }
+                }}
                 onClick={() => {
                   setValue(String(suggestPercent));
                   setType("percent");

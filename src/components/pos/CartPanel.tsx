@@ -24,6 +24,7 @@ type CartPanelProps = {
   onIncrease: (productId: string) => void;
   onDecrease: (productId: string) => void;
   onSetQuantity: (productId: string, qty: number) => void;
+  onClamped?: (name: string, stock: number, unit: string) => void;
   onEditDiscount: (productId: string) => void;
   onEditOrderDiscount: () => void;
   onSaveBill: () => void;
@@ -45,6 +46,7 @@ function QtyInput({
   max,
   label,
   onCommit,
+  onClamped,
   inputRef,
 }: {
   qty: number;
@@ -52,6 +54,7 @@ function QtyInput({
   max: number;
   label: string;
   onCommit: (value: number) => void;
+  onClamped?: () => void;
   inputRef?: (node: HTMLInputElement | null) => void;
 }) {
   const decimal = allowsDecimalQty(unit);
@@ -63,6 +66,7 @@ function QtyInput({
   const commit = () => {
     const value = parseQtyInput(draft, unit);
     if (Number.isFinite(value) && value > 0) {
+      if (value > max) onClamped?.();
       onCommit(Math.min(value, max));
     } else {
       setDraft(display);
@@ -110,6 +114,7 @@ export default function CartPanel({
   onIncrease,
   onDecrease,
   onSetQuantity,
+  onClamped,
   onEditDiscount,
   onEditOrderDiscount,
   onSaveBill,
@@ -265,6 +270,7 @@ export default function CartPanel({
                         max={product.stock}
                         label={product.name}
                         onCommit={(value) => onSetQuantity(product.id, value)}
+                        onClamped={() => onClamped?.(product.name, product.stock, product.unit)}
                         inputRef={(node) => {
                           if (node) qtyRefs.current.set(product.id, node);
                           else qtyRefs.current.delete(product.id);
