@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { BadgePercent, Check, Trash2, X } from "lucide-react";
+import { Check, Trash2, X } from "lucide-react";
 import {
   calculateDiscountAmount,
   type DiscountType,
@@ -148,14 +148,11 @@ export default function DiscountDialog({
         className="w-full max-w-sm overflow-hidden rounded-[8px] border border-line bg-surface"
       >
         <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <BadgePercent className="size-5 shrink-0 text-brand" />
-            <div>
-              <h2 id="discount-title" className="text-[18px] font-bold leading-tight">
-                {title}
-              </h2>
-              <p className="text-[12.5px] text-muted">{subtitle}</p>
-            </div>
+          <div>
+            <h2 id="discount-title" className="text-[18px] font-bold leading-tight">
+              {title}
+            </h2>
+            <p className="text-[13px] text-muted">{subtitle}</p>
           </div>
           <button
             type="button"
@@ -168,13 +165,13 @@ export default function DiscountDialog({
         </div>
 
         <div className="p-4">
-          <div className="flex items-center gap-2.5 rounded-[6px] border border-line bg-surface-muted p-2.5">
-            <span className="grid size-10 shrink-0 place-items-center rounded-[6px] bg-surface text-xl">
+          <div className="flex items-center gap-2.5 border-y border-line py-2.5">
+            <span className="shrink-0 text-muted" aria-hidden>
               {targetIcon}
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-[14px] font-semibold">{targetLabel}</p>
-              <p className="text-[12.5px] text-muted tabular">{targetMeta}</p>
+              <p className="text-[13px] text-muted tabular">{targetMeta}</p>
             </div>
           </div>
 
@@ -233,13 +230,13 @@ export default function DiscountDialog({
             <input
               id="discount-value"
               ref={inputRef}
-              type="number"
-              inputMode="decimal"
+              type="text"
+              inputMode={type === "percent" ? "decimal" : "numeric"}
               min={0}
               max={type === "percent" ? 100 : base}
               step={type === "percent" ? 0.5 : 500}
               value={value}
-              onChange={(event) => setValue(event.target.value)}
+              onChange={(event) => setValue(event.target.value.replace(type === "percent" ? /[^\d.,]/g : /\D/g, ""))}
               placeholder={type === "percent" ? "10" : "5000"}
               className={[
                 "h-11 w-full rounded-[6px] border bg-surface-muted text-[14.5px] font-semibold tabular outline-none transition-colors focus:bg-surface focus:ring-3",

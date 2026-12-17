@@ -139,10 +139,12 @@ export default function PaymentModal({
   const [cashInput, setCashInput] = useState("");
   const [result, setResult] = useState<PaymentResult | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [strayEnterNotice, setStrayEnterNotice] = useState(false);
   const submittingRef = useRef(false);
   const dialogRef = useFocusTrap<HTMLDivElement>();
   const cashRef = useRef<HTMLInputElement>(null);
   const doneRef = useRef<HTMLButtonElement>(null);
+  const methodRefs = useRef<Partial<Record<PaymentMethod, HTMLButtonElement | null>>>({});
 
   const selected = paymentMethods.find((option) => option.id === method) ?? paymentMethods[0];
   const cashReceived = cashInput === "" ? 0 : Number(cashInput);
@@ -229,7 +231,11 @@ export default function PaymentModal({
     if (cashInput === "") {
       // Enter tanpa angka = uang pas, tapi hanya bila disengaja: Enter yang
       // datang sekejap setelah modal terbuka (sisa scanner) diabaikan.
-      if (performance.now() - openedAt.current < STRAY_ENTER_MS) return;
+      if (performance.now() - openedAt.current < STRAY_ENTER_MS) {
+        setStrayEnterNotice(true);
+        window.setTimeout(() => setStrayEnterNotice(false), 700);
+        return;
+      }
       completePayment(total);
       return;
     }
@@ -277,9 +283,11 @@ export default function PaymentModal({
 
               {result.method === "cash" ? (
                 <div className="mt-4">
-                  <p className="text-[16px] font-semibold text-muted">Kembalian</p>
+                  <p className="text-[16px] font-semibold text-muted">
+                    {result.change === 0 ? "Uang pas" : "Kembalian"}
+                  </p>
                   <p className="garis-dua garis-dua--draw mt-1 inline-block text-[3.25rem] font-bold leading-none tabular">
-                    {formatRupiah(result.change)}
+                    {formatRupiah(result.change === 0 ? result.cashReceived : result.change)}
                   </p>
                 </div>
               ) : (
@@ -335,7 +343,7 @@ export default function PaymentModal({
                 className="mt-2 flex h-14 w-full items-center justify-between rounded-[6px] bg-brand px-5 text-[18px] font-bold text-on-brand transition-colors hover:bg-brand-strong"
               >
                 Transaksi baru
-                <kbd className="rounded-[4px] border border-current/40 px-1.5 text-[12px] font-semibold opacity-80">
+                <kbd className="hidden rounded-[4px] border border-current/40 px-1.5 text-[12px] font-semibold opacity-80 sm:inline">
                   Enter
                 </kbd>
               </button>
@@ -373,7 +381,7 @@ export default function PaymentModal({
                       }}
                       placeholder={formatNumber(total)}
                       aria-describedby="cash-hint"
-                      className="h-14 w-full rounded-[6px] border-[1.5px] border-foreground/80 bg-surface pl-12 pr-3 text-[22px] font-bold tabular outline-none placeholder:font-semibold placeholder:text-muted focus:border-brand focus-visible:outline-none"
+                      className="h-14 w-full rounded-[6px] border-[1.5px] border-foreground/80 bg-surface pl-12 pr-3 text-[22px] font-bold tabular outline-none placeholder:font-normal placeholder:text-muted focus:border-brand focus-visible:outline-none"
                     />
                   </div>
 
@@ -413,7 +421,13 @@ export default function PaymentModal({
                   </p>
                   <div className="mt-4 flex min-h-[4.25rem] items-end justify-between gap-3">
                     {cashInput === "" ? (
-                      <p id="cash-hint" className="self-center text-[14px] text-muted">
+                      <p
+                        id="cash-hint"
+                        className={[
+                          "hidden self-center text-[14px] text-muted sm:block",
+                          strayEnterNotice ? "font-semibold text-foreground" : "",
+                        ].join(" ")}
+                      >
                         Tekan Enter untuk uang pas.
                       </p>
                     ) : change < 0 ? (
@@ -443,7 +457,7 @@ export default function PaymentModal({
                     className="mt-5 flex h-14 w-full items-center justify-between rounded-[6px] bg-brand px-5 text-[18px] font-bold text-on-brand transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-45"
                   >
                     {cashInput === "" ? `Bayar uang pas · ${formatRupiah(total)}` : "Bayar"}
-                    <kbd className="rounded-[4px] border border-current/40 px-1.5 text-[12px] font-semibold opacity-80">
+                    <kbd className="hidden rounded-[4px] border border-current/40 px-1.5 text-[12px] font-semibold opacity-80 sm:inline">
                       Enter
                     </kbd>
                   </button>
@@ -453,6 +467,7 @@ export default function PaymentModal({
                     onClick={() => {
                       setMethod("qris");
                       setNonCashOpen(true);
+                      window.setTimeout(() => methodRefs.current.qris?.focus(), 0);
                     }}
                     className="mt-2 h-11 w-full rounded-[6px] border border-line text-[15px] font-semibold transition-colors hover:bg-surface-muted"
                   >
@@ -479,6 +494,9 @@ export default function PaymentModal({
                       return (
                         <button
                           key={option.id}
+                          ref={(node) => {
+                            methodRefs.current[option.id] = node;
+                          }}
                           type="button"
                           aria-pressed={active}
                           onClick={() => setMethod(option.id)}

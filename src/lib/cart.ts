@@ -45,6 +45,22 @@ export function normalizeQty(qty: number, unit: string): number {
   return allowsDecimalQty(unit) ? Math.round(qty * 100) / 100 : Math.trunc(qty);
 }
 
+/** Baca qty ketikan: koma Indonesia, titik desimal tunggal, atau pemisah ribuan. */
+export function parseQtyInput(raw: string, unit: string): number {
+  const value = raw.trim();
+  if (!value) return 0;
+
+  const normalized = allowsDecimalQty(unit)
+    ? value.includes(",")
+      ? value.replace(/\./g, "").replace(",", ".")
+      : (value.match(/\./g)?.length ?? 0) === 1
+        ? value
+        : value.replace(/\./g, "")
+    : value.replace(/\D/g, "");
+
+  return normalizeQty(Number(normalized), unit);
+}
+
 export function lineGross(line: CartLine): number {
   // Qty pecahan (0,33 kg) bisa menghasilkan sen; Rupiah selalu dibulatkan.
   return Math.round(line.product.price * line.qty);

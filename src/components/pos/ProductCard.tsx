@@ -34,7 +34,7 @@ export default function ProductCard({ product, quantity, onAdd }: ProductCardPro
       onClick={() => onAdd(product)}
       aria-disabled={soldOut || atLimit}
       aria-label={`${product.name}, ${formatRupiah(product.price)}, ${stockLabel}${
-        inOrder ? `, ${quantity} di pesanan` : ""
+        inOrder ? `, ${formatNumber(quantity, 2)} di pesanan` : ""
       }`}
       className={[
         "relative flex min-h-24 flex-col justify-between gap-2 bg-surface px-3 py-2.5 text-left transition-colors",
@@ -62,7 +62,7 @@ export default function ProductCard({ product, quantity, onAdd }: ProductCardPro
             aria-hidden
             className="grid h-6 min-w-6 shrink-0 place-items-center rounded-[6px] bg-brand px-1.5 text-[13px] font-bold text-on-brand tabular"
           >
-            {quantity}
+            {formatNumber(quantity, 2)}
           </span>
         )}
       </span>
@@ -80,7 +80,7 @@ export default function ProductCard({ product, quantity, onAdd }: ProductCardPro
 
       {/* Kode & harga sebaris bila muat; di sel sempit harga turun ke baris sendiri. */}
       <span className="flex flex-wrap items-end justify-between gap-x-2">
-        <span className="whitespace-nowrap text-[12px] text-muted">{product.sku}</span>
+        <span className="whitespace-nowrap text-[13px] text-muted">{product.sku}</span>
         <span
           className={[
             "ml-auto shrink-0 text-[16px] font-bold tabular",

@@ -1,4 +1,4 @@
-import { CheckCircle2, RotateCcw, TriangleAlert } from "lucide-react";
+import { CheckCircle2, Info, RotateCcw, TriangleAlert } from "lucide-react";
 
 export type ToastAction = {
   label: string;
@@ -7,12 +7,12 @@ export type ToastAction = {
 
 type ToastProps = {
   message: string;
-  tone?: "success" | "error";
+  tone?: "success" | "warning" | "neutral" | "error";
   action?: ToastAction;
 };
 
 export default function Toast({ message, tone = "success", action }: ToastProps) {
-  const Icon = tone === "error" ? TriangleAlert : CheckCircle2;
+  const Icon = tone === "success" ? CheckCircle2 : tone === "neutral" ? Info : TriangleAlert;
 
   return (
     <div
@@ -22,7 +22,7 @@ export default function Toast({ message, tone = "success", action }: ToastProps)
     >
       <Icon
         aria-hidden
-        className={["size-[18px] shrink-0", tone === "error" ? "opacity-100" : "opacity-80"].join(" ")}
+        className={["size-[18px] shrink-0", tone === "success" ? "opacity-80" : "opacity-100"].join(" ")}
       />
       <span className="min-w-0">{message}</span>
       {action && (

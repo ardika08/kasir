@@ -3,6 +3,7 @@ import { ScanBarcode, Search, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { Product } from "../../data/mock";
 import { formatNumber, formatRupiah } from "../../lib/format";
+import { parseQtyInput } from "../../lib/cart";
 import { searchProducts } from "../../lib/search";
 import HighlightedText from "./HighlightedText";
 
@@ -25,10 +26,10 @@ export function isDialogOpen(): boolean {
  * Mengembalikan jumlah (1 bila tidak ada) dan kata kunci tanpa pengali.
  */
 export function parseQuantityQuery(raw: string): { amount: number; keyword: string } {
-  const match = raw.match(/^\s*(\d+(?:[.,]\d+)?)\s*[*xX×]\s*(.*)$/);
+  const match = raw.match(/^\s*([\d.,]+)\s*[*xX×]\s*(.*)$/);
   if (!match) return { amount: 1, keyword: raw.trim() };
-  const amount = Number(match[1].replace(",", "."));
-  return { amount: Number.isFinite(amount) && amount > 0 ? amount : 1, keyword: match[2].trim() };
+  const amount = parseQtyInput(match[1], "kg");
+  return { amount: amount > 0 ? amount : 1, keyword: match[2].trim() };
 }
 
 function isTypingTarget(target: EventTarget | null): boolean {

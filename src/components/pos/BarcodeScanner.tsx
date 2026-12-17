@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   Keyboard,
   PlusCircle,
-  ScanBarcode,
   TriangleAlert,
   X,
 } from "lucide-react";
@@ -208,14 +207,11 @@ export default function BarcodeScanner({
         className="scrollbar-thin max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-[8px] border border-line bg-surface"
       >
         <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <ScanBarcode className="size-5 shrink-0 text-brand" />
-            <div>
-              <h2 id="scanner-title" className="text-[18px] font-bold leading-tight">
-                Scan Barcode
-              </h2>
-              <p className="text-[13px] text-muted">Barang langsung masuk pesanan.</p>
-            </div>
+          <div>
+            <h2 id="scanner-title" className="text-[18px] font-bold leading-tight">
+              Scan Barcode
+            </h2>
+            <p className="text-[13px] text-muted">Barang langsung masuk pesanan.</p>
           </div>
           <button
             type="button"
@@ -294,10 +290,10 @@ export default function BarcodeScanner({
                   inputMode="text"
                   autoComplete="off"
                   placeholder="Scan atau ketik barcode…"
-                  className="h-11 w-full rounded-[6px] border border-line bg-surface-muted pl-9 pr-3 text-[14.5px] font-semibold tracking-wide outline-none transition-colors placeholder:font-normal placeholder:tracking-normal placeholder:text-muted focus:border-brand focus:bg-surface focus:ring-3 focus:ring-brand/15"
+                  className="h-11 w-full rounded-[6px] border border-line bg-surface-muted pl-9 pr-3 text-[14.5px] font-semibold tracking-wide outline-none transition-colors placeholder:font-normal placeholder:tracking-normal placeholder:text-muted focus:border-brand focus:bg-surface"
                 />
               </div>
-              <p className="mt-1.5 text-[12px] leading-relaxed text-muted">
+              <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
                 Arahkan alat scanner ke kolom ini. Tekan{" "}
                 <kbd className="rounded border border-line bg-surface px-1 font-semibold">
                   Enter
@@ -336,7 +332,7 @@ export default function BarcodeScanner({
             </form>
           ) : (
             <div className="mt-3">
-              <div className="relative overflow-hidden rounded-[6px] border border-line bg-slate-950">
+              <div className="relative overflow-hidden rounded-[6px] border border-line bg-foreground">
                 <video
                   ref={videoRef}
                   muted
@@ -345,12 +341,12 @@ export default function BarcodeScanner({
                 />
                 <div className="pointer-events-none absolute inset-0 grid place-items-center">
                   <div className="relative h-24 w-3/4 rounded-[6px] border border-white/30">
-                    <span className="absolute inset-x-3 top-1/2 h-px bg-brand/90 shadow-[0_0_12px_2px_rgba(31,65,187,0.65)]" />
+                    <span className="absolute inset-x-3 top-1/2 h-px bg-surface/80" />
                   </div>
                 </div>
 
                 {cameraStatus !== "active" && (
-                  <div className="absolute inset-0 grid place-items-center bg-slate-950/75 p-4 text-center">
+                  <div className="absolute inset-0 grid place-items-center bg-foreground/75 p-4 text-center">
                     <div>
                       {cameraStatus === "unsupported" ? (
                         <CameraOff className="mx-auto size-6 text-white/70" />

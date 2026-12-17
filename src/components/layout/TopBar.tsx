@@ -103,7 +103,7 @@ export default function TopBar({ theme, onToggleTheme }: TopBarProps) {
             aria-expanded={menuOpen}
             aria-label={`Menu pengguna ${currentUser.name}`}
             title={currentUser.name}
-            className="grid size-10 place-items-center rounded-[6px] bg-brand text-[14px] font-bold text-on-brand transition-colors hover:bg-brand-strong"
+            className="grid size-11 place-items-center rounded-[6px] bg-brand text-[14px] font-bold text-on-brand transition-colors hover:bg-brand-strong"
           >
             {getInitials(currentUser.name)}
           </button>

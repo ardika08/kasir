@@ -65,14 +65,11 @@ export default function SaveOpenBillModal({
         className="w-full max-w-sm overflow-hidden rounded-[8px] border border-line bg-surface"
       >
         <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <ReceiptText className="size-5 shrink-0 text-brand" />
-            <div>
-              <h2 id="open-bill-title" className="text-[18px] font-bold leading-tight">
-                {actionLabel}
-              </h2>
-              <p className="text-[13px] text-muted">Lanjutkan tagihan ini kapan saja.</p>
-            </div>
+          <div>
+            <h2 id="open-bill-title" className="text-[18px] font-bold leading-tight">
+              {actionLabel}
+            </h2>
+            <p className="text-[13px] text-muted">Lanjutkan tagihan ini kapan saja.</p>
           </div>
           <button
             type="button"
@@ -97,7 +94,7 @@ export default function SaveOpenBillModal({
               onChange={(event) => setCustomerName(event.target.value)}
               maxLength={60}
               placeholder="Contoh: Bu Sari"
-              className="h-11 w-full rounded-[6px] border border-line bg-surface-muted pl-9 pr-3 text-[14.5px] outline-none transition-colors placeholder:text-muted focus:border-brand focus:bg-surface focus:ring-3 focus:ring-brand/15"
+              className="h-11 w-full rounded-[6px] border border-line bg-surface-muted pl-9 pr-3 text-[14.5px] outline-none transition-colors placeholder:text-muted focus:border-brand focus:bg-surface"
             />
           </div>
           <p className="mt-1.5 text-[13px] leading-relaxed text-muted">

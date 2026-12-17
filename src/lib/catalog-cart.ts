@@ -1,4 +1,5 @@
 import type { InventoryProduct } from "../data/inventory";
+import { normalizeQty } from "./cart";
 import { readStorage, writeStorage } from "./storage";
 
 export const CATALOG_CART_STORAGE_KEY = "kasirpro:catalog-cart:v1";
@@ -30,14 +31,14 @@ export function loadCatalogCart(products: InventoryProduct[]): CatalogCartLine[]
 
   return stored.items.flatMap((item): CatalogCartLine[] => {
     const product = productMap.get(item.productId);
-    const qty = Math.trunc(Number(item.qty));
+    const qty = product ? normalizeQty(Number(item.qty), product.unit) : 0;
 
     if (
       !product ||
       product.isActive === false ||
       product.stock <= 0 ||
       !Number.isFinite(qty) ||
-      qty < 1
+      qty <= 0
     ) {
       return [];
     }

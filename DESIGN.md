@@ -254,13 +254,13 @@ Rata. Kedalaman diwujudkan oleh garis rambut dan basuhan warna, bukan bayangan. 
 *Satu baris buku kas per produk.* Tombol penuh, latar lembar folio, nama 15px/600 di kiri atas, SKU 13px tinta pudar di kiri bawah, harga 16px/700 tinta biru di kanan bawah. Garis rambut dari grid induk. Hover: folio pudar; aktif: basuhan biru. Sudah di pesanan: latar basuhan biru + badge qty tinta biru 24px. Stok menipis/habis: teks status 13px/600 kuning/merah; habis juga memudarkan harga (tanpa coretan, agar tidak tertukar dengan tanda diskon) dan menonaktifkan sel. Fokus: outline 2px tinta biru ke dalam (offset −2px).
 
 ### Bilah Cari + Scan
-Tinggi 48px, border 1.5px tinta hitam 80%, berubah tinta biru saat fokus. Ikon cari di kiri, `kbd` F2 di kanan, tombol **Scan** dibalik (latar tinta hitam, teks folio, 40px, sudut 4px) di dalam bilah. Hasil pencarian: daftar bergaris rambut, opsi aktif berbasuh biru, harga tinta biru, catatan papan ketik di kaki.
+Tinggi 48px, border 1.5px tinta hitam 80%, berubah tinta biru saat fokus. Ikon cari di kiri, `kbd` F2 di kanan, tombol **Scan** outlined 44px dengan `kbd` F3 di dalam bilah. Hasil pencarian: daftar bergaris rambut, opsi aktif berbasuh biru, harga tinta biru, catatan papan ketik di kaki.
 
 ### Tab Kategori
 Tinggi 44px, teks 15px, jumlah 13px tinta pudar. Aktif: tebal, tinta biru, garis bawah 3px tinta biru. Bergaris bawah di atas grid, bukan pil. Sakelar "Ada stok" mengikuti pola yang sama dengan kotak centang 18px.
 
 ### Baris Pesanan
-Daftar bergaris rambut. Nama 15px/600, "harga × qty satuan" 13px tabular, potongan dalam hijau lunas; nominal bersih 16px/700 di kanan (kotor dicoret bila ada diskon). Di bawahnya: **stepper 44px** (− / qty 16px bold / +) dalam border garis buku kas 6px; tombol − berubah menjadi ikon tempat sampah dengan hover merah saat qty 1. Tombol Diskon 44px teks, hijau bila aktif.
+Daftar bergaris rambut. Nama 15px/600, "harga × qty satuan" 13px tabular, potongan dalam hijau lunas; nominal bersih 16px/700 di kanan (kotor dicoret bila ada diskon). Di bawahnya: **stepper 44px** (− / qty 16px bold / +) dalam border garis buku kas 6px; qty bisa diketik langsung dan menerima koma atau titik untuk satuan pecahan. Tombol − berubah menjadi ikon tempat sampah dengan hover merah saat qty 1. Tombol Diskon 44px teks, hijau bila aktif.
 
 ### Panel Pesanan
 Header (Pesanan 18px + ringkasan barang/produk), pita Open Bill berbasuh biru bila sedang melanjutkan bill, daftar baris, lalu kaki: Subtotal/Diskon bila ada, tombol baris "Diskon pesanan" 44px, **Total bergaris dua**, tombol Bayar 56px selebar panel dengan nominal dan `kbd` F9, tombol sekunder "Simpan ke Open Bill" 44px.
@@ -272,7 +272,7 @@ Latar tinta biru, teks putih 18px/700, tinggi 56px, sudut 6px, label kiri dan `k
 Tetap di atas navigasi HP (atau di dasar layar pada 768–1023px), garis atas 2px tinta hitam, latar lembar folio. Kiri: tombol ringkasan "N barang" + total 22px tabular yang membuka lembar Pesanan; kanan: tombol Bayar 56px.
 
 ### Sheet Pembayaran
-Terbuka langsung di langkah **Tunai**, input uang sudah difokus. Dari bawah di HP (sudut atas 10px), dialog tengah 448px sudut 8px di ≥640px. Urutan: Total belanja 2rem → grup metode 4 segmen (radiogroup, 48px, segmen aktif tinta biru) → tombol **Uang pas** 56px bergaris 1.5px tinta biru → input "Uang diterima" 56px, 24px bold, prefiks Rp → tiga saran pecahan 44px → area kembalian (garis dua) atau "Uang kurang" merah → tombol Bayar 56px dengan `kbd` Enter. Enter tanpa angka = uang pas. Esc pertama menghapus uang yang diketik. Setelah lunas: "Transaksi tercatat" hijau, **Kembalian 3.25rem bergaris dua yang tergambar sekali**, rincian bergaris rambut, Cetak struk / Kirim WA (48px, bergaris), lalu "Transaksi baru" 56px tinta biru dengan fokus otomatis.
+Terbuka langsung di langkah **Tunai**, input uang sudah difokus. Dari bawah di HP (sudut atas 10px), dialog tengah 448px sudut 8px di ≥640px. Urutan: Total belanja 2rem → input "Uang diterima" 56px, 24px bold, prefiks Rp → saran Rp50.000/Rp100.000 dan chip `000` 44px → area kembalian (garis dua) atau "Uang kurang" → satu tombol **Bayar uang pas · Rp…** 56px dengan `kbd` Enter → "Bayar non-tunai" membuka metode QRIS, Transfer, Kartu. Enter tanpa angka = uang pas; petunjuk dan `kbd` disembunyikan di bawah `sm`. Esc pertama menghapus uang yang diketik. Setelah lunas: "Transaksi tercatat" hijau, **Uang pas + nominal diterima** atau **Kembalian 3.25rem bergaris dua yang tergambar sekali**, rincian bergaris rambut, Cetak struk / Kirim WA (48px, bergaris), lalu "Transaksi baru" 56px tinta biru dengan fokus otomatis.
 
 ### Navigasi
 - **Sidebar:** lembar folio, garis kanan, logo huruf "K" dalam kotak tinta biru 36px, item 44px sudut 6px; aktif = basuhan biru + tinta biru tebal, ikon stroke 2.3 (diam 1.8).
@@ -280,7 +280,7 @@ Terbuka langsung di langkah **Tunai**, input uang sudah difokus. Dari bawah di H
 - **Bar atas:** 64px, nama toko 16px bold + alamat 13px, satu indikator sync berlabel (Offline kuning / N belum terkirim biru / Tersinkron dengan ikon hijau), sakelar tema 44px, inisial pengguna 40px tinta biru.
 
 ### Fokus dan Dialog
-Fokus global: outline 2px tinta biru, offset 2px. Input besar mengganti outline dengan border tinta biru. Semua dialog dan lembar mengunci fokus (`useFocusTrap`, bertumpuk: hanya yang teratas yang mengunci) dan mengembalikan fokus ke pembuka.
+Fokus global: outline 2px tinta biru, offset 2px. Input besar mengganti outline dengan border tinta biru; dialog memakai fokus border-only tanpa halo `ring-3`. Semua dialog dan lembar mengunci fokus (`useFocusTrap`, bertumpuk: hanya yang teratas yang mengunci), fokus awal jatuh ke pilihan aman, lalu kembali ke pembuka. Header dialog tanpa ikon dekoratif biru atau ikon dalam tile; meta minimal 13px dan ikon peringatan netral kecuali aksi destruktif.
 
 ### Struk Cetak
 `window.print` dengan CSS khusus: halaman 80mm (atau 58mm), margin 4mm, hitam di atas putih, 11px, pemisah garis putus-putus; semua selain `.print-receipt` disembunyikan.

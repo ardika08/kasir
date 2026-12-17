@@ -1,5 +1,5 @@
-import { useEffect, type ReactNode } from "react";
-import { TriangleAlert, X } from "lucide-react";
+import { useEffect, useRef, type ReactNode } from "react";
+import { Info, X } from "lucide-react";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 
 type ChoiceOption = {
@@ -29,6 +29,7 @@ export default function ConfirmDialog(props: ConfirmDialogProps) {
   const { title, message, onClose } = props;
   const icon = "icon" in props ? props.icon : undefined;
   const dialogRef = useFocusTrap<HTMLDivElement>();
+  const safeChoiceRef = useRef<HTMLButtonElement>(null);
 
   // Backward-compat: choices array (new API)
   const choices: ChoiceOption[] =
@@ -41,6 +42,10 @@ export default function ConfirmDialog(props: ConfirmDialogProps) {
             variant: "danger" as const,
           },
         ];
+
+  useEffect(() => {
+    window.setTimeout(() => safeChoiceRef.current?.focus(), 0);
+  }, []);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -75,9 +80,9 @@ export default function ConfirmDialog(props: ConfirmDialogProps) {
       >
         <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5">
           <div className="flex items-center gap-2.5">
-            <span className="text-danger">
-              {icon ?? <TriangleAlert className="size-5" />}
-            </span>
+            {(icon ?? <Info className="size-5 text-muted" />) && (
+              <span className="text-muted">{icon ?? <Info className="size-5" />}</span>
+            )}
             <h2 id="confirm-title" className="text-[18px] font-bold leading-tight">
               {title}
             </h2>
@@ -96,6 +101,7 @@ export default function ConfirmDialog(props: ConfirmDialogProps) {
 
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-4 py-3">
           <button
+            ref={choices.some((choice) => choice.variant !== "danger") ? undefined : safeChoiceRef}
             type="button"
             onClick={onClose}
             className="h-11 rounded-[6px] border border-line px-3.5 text-[14px] font-medium text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
@@ -105,6 +111,7 @@ export default function ConfirmDialog(props: ConfirmDialogProps) {
           {choices.map((choice, index) => (
             <button
               key={`${choice.label}-${index}`}
+              ref={choice.variant !== "danger" && !choices.slice(0, index).some((item) => item.variant !== "danger") ? safeChoiceRef : undefined}
               type="button"
               onClick={choice.onClick}
               className={

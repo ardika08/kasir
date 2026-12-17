@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { ArrowRight, Plus } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
-import { saveCart, type CartLine } from "../lib/cart";
+import { normalizeQty, saveCart, type CartLine } from "../lib/cart";
 import { formatDateTime, formatNumber, formatRupiah } from "../lib/format";
 import { loadInventoryProducts } from "../lib/inventory-storage";
 import {
@@ -40,10 +40,16 @@ export default function OpenBillPage() {
         return [];
       }
 
+      const qty = Math.min(normalizeQty(item.qty, product.unit), product.stock);
+      if (qty <= 0) {
+        droppedCount += 1;
+        return [];
+      }
+
       return [
         {
           product,
-          qty: Math.min(Math.max(item.qty, 1), product.stock),
+          qty,
           ...(item.discount ? { discount: item.discount } : {}),
         },
       ];

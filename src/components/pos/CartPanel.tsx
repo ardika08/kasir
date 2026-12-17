@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Minus, Plus, ReceiptText, Tag, Trash2, X } from "lucide-react";
 import {
   allowsDecimalQty,
   lineDiscountAmount,
+  parseQtyInput,
   lineGross,
   lineNet,
   type CartLine,
@@ -30,6 +31,7 @@ type CartPanelProps = {
   /** "panel" = kolom kanan tablet/desktop, "sheet" = lembar bawah di HP. */
   variant?: "panel" | "sheet";
   onCloseSheet?: () => void;
+  onLineRemoved?: (productId: string) => void;
 };
 
 /**
@@ -43,12 +45,14 @@ function QtyInput({
   max,
   label,
   onCommit,
+  inputRef,
 }: {
   qty: number;
   unit: string;
   max: number;
   label: string;
   onCommit: (value: number) => void;
+  inputRef?: (node: HTMLInputElement | null) => void;
 }) {
   const decimal = allowsDecimalQty(unit);
   const display = formatNumber(qty, decimal ? 2 : 0);
@@ -57,7 +61,7 @@ function QtyInput({
   useEffect(() => setDraft(display), [display]);
 
   const commit = () => {
-    const value = Number(draft.replace(/\./g, "").replace(",", "."));
+    const value = parseQtyInput(draft, unit);
     if (Number.isFinite(value) && value > 0) {
       onCommit(Math.min(value, max));
     } else {
@@ -67,6 +71,7 @@ function QtyInput({
 
   return (
     <input
+      ref={inputRef}
       type="text"
       inputMode={decimal ? "decimal" : "numeric"}
       value={draft}
@@ -111,9 +116,21 @@ export default function CartPanel({
   onPay,
   variant = "panel",
   onCloseSheet,
+  onLineRemoved,
 }: CartPanelProps) {
+  const qtyRefs = useRef(new Map<string, HTMLInputElement>());
   const empty = lines.length === 0;
   const hasDiscount = discountTotal > 0 || orderDiscountAmount > 0;
+
+  const removeLine = (productId: string) => {
+    const index = lines.findIndex((line) => line.product.id === productId);
+    onDecrease(productId);
+    window.setTimeout(() => {
+      const next = lines[index + 1] ?? lines[index - 1];
+      if (next) qtyRefs.current.get(next.product.id)?.focus();
+      else onLineRemoved?.(productId);
+    }, 0);
+  };
 
   return (
     <aside
@@ -226,7 +243,7 @@ export default function CartPanel({
                     <div className="inline-flex items-center rounded-[6px] border border-line">
                       <button
                         type="button"
-                        onClick={() => onDecrease(product.id)}
+                        onClick={() => (lastOne ? removeLine(product.id) : onDecrease(product.id))}
                         className={[
                           iconButton,
                           lastOne ? "hover:bg-danger-soft hover:text-danger" : "",
@@ -248,6 +265,10 @@ export default function CartPanel({
                         max={product.stock}
                         label={product.name}
                         onCommit={(value) => onSetQuantity(product.id, value)}
+                        inputRef={(node) => {
+                          if (node) qtyRefs.current.set(product.id, node);
+                          else qtyRefs.current.delete(product.id);
+                        }}
                       />
                       <button
                         type="button"
