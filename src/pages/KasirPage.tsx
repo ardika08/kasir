@@ -374,7 +374,15 @@ export default function KasirPage() {
     activeBillName,
     onLeaveBill: handleDetachRequest,
     onClear: handleClearCart,
-    onIncrease: increaseQuantity,
+    onIncrease: (productId: string) => {
+      const clamped = increaseQuantity(productId);
+      if (clamped) {
+        notify(
+          `Stok ${clamped.name} tinggal ${formatNumber(clamped.stock, 2)} ${clamped.unit}; jumlah diatur ke batas stok.`,
+          "warning",
+        );
+      }
+    },
     onDecrease: handleDecrease,
     onSetQuantity: setQuantity,
     onClamped: (name: string, stock: number, unit: string) =>

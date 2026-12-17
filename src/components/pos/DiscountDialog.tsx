@@ -58,7 +58,6 @@ export default function DiscountDialog({
   const [value, setValue] = useState(initialDiscount ? String(initialDiscount.value) : "");
 
   const inputRef = useRef<HTMLInputElement>(null);
-  const percentSuggestionRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useFocusTrap<HTMLFormElement>();
   const [nominalConfirmationValue, setNominalConfirmationValue] = useState<string | null>(null);
 
@@ -80,8 +79,11 @@ export default function DiscountDialog({
     };
   }, [onClose]);
 
-  const numericValue = value.trim() === "" ? 0 : Number(value);
-  const isNumeric = Number.isFinite(numericValue);
+  // Persen boleh memakai koma Indonesia ("2,5"); nominal tetap bilangan bulat.
+  const normalizedInput = value.trim().replace(",", ".");
+  const numericValue = normalizedInput === "" ? 0 : Number(normalizedInput);
+  const isNumeric =
+    normalizedInput !== "" && Number.isFinite(numericValue) && !/[eE+-]/.test(normalizedInput);
 
   let error: string | null = null;
 
@@ -131,13 +133,22 @@ export default function DiscountDialog({
     if (error) return;
 
     if (suggestPercent !== null && nominalConfirmationValue !== value) {
+      // Fokus tetap di input: Enter kedua = memang mau Rp kecil; pilihan
+      // [Rp] / [%] di bawah hanya bereaksi saat diklik/diaktifkan sendiri.
       setNominalConfirmationValue(value);
-      window.setTimeout(() => percentSuggestionRef.current?.focus(), 0);
       return;
     }
 
     rememberType(type);
     onSave({ type, value: type === "nominal" ? Math.round(numericValue) : numericValue });
+  };
+
+  const applyPercentSuggestion = (percentValue: number) => {
+    setValue(String(percentValue));
+    setType("percent");
+    rememberType("percent");
+    setNominalConfirmationValue(null);
+    inputRef.current?.focus();
   };
 
   return (
@@ -282,32 +293,32 @@ export default function DiscountDialog({
           )}
 
           {suggestPercent !== null && (
-            <p className="mt-1.5 flex items-center gap-2 text-[12.5px] font-medium text-foreground">
-              <span>
-                {!needsNominalConfirmation
-                  ? `Rp${suggestPercent} atau ${suggestPercent}%? Tekan Enter lagi untuk Rp${suggestPercent}, atau pilih Ya, ${suggestPercent}%.`
-                  : `Maksud ${suggestPercent}%?`}
-              </span>
-              <button
-                ref={percentSuggestionRef}
-                type="button"
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && nominalConfirmationValue === value) {
-                    event.preventDefault();
-                    event.currentTarget.form?.requestSubmit();
-                  }
-                }}
-                onClick={() => {
-                  setValue(String(suggestPercent));
-                  setType("percent");
-                  rememberType("percent");
-                  inputRef.current?.focus();
-                }}
-                className="inline-flex min-h-11 items-center rounded-[6px] border border-brand/30 bg-brand-soft px-2.5 text-[14px] font-semibold text-brand transition-colors hover:bg-brand/10"
-              >
-                Ya, {suggestPercent}%
-              </button>
-            </p>
+            <div className="mt-2 text-[13px] font-medium text-foreground">
+              <p>
+                {needsNominalConfirmation
+                  ? `Maksud ${suggestPercent}%?`
+                  : `Rp${suggestPercent} atau ${suggestPercent}%? Tekan Enter lagi untuk Rp${suggestPercent}.`}
+              </p>
+              <div className="mt-1.5 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    rememberType("nominal");
+                    onSave({ type: "nominal", value: Math.round(suggestPercent) });
+                  }}
+                  className="inline-flex h-11 items-center justify-center rounded-[6px] border border-line px-3 text-[14px] font-semibold text-foreground transition-colors hover:bg-surface-muted"
+                >
+                  Tetap Rp{suggestPercent}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyPercentSuggestion(suggestPercent)}
+                  className="inline-flex h-11 items-center justify-center rounded-[6px] border border-brand/30 bg-brand-soft px-3 text-[14px] font-semibold text-brand transition-colors hover:bg-brand/10"
+                >
+                  Ya, {suggestPercent}%
+                </button>
+              </div>
+            </div>
           )}
 
           {suggestNominal !== null && (

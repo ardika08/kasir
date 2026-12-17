@@ -98,13 +98,20 @@ export function useCart(products: Product[]) {
   };
 
   const increaseQuantity = (productId: string) => {
+    const target = lines.find((line) => line.product.id === productId);
+    const willClamp = Boolean(target && target.qty < target.product.stock && target.qty + 1 > target.product.stock);
     setLines((current) =>
       current.map((line) => {
         if (line.product.id !== productId) return line;
         if (line.qty >= line.product.stock) return line;
-        return clampLineDiscount({ ...line, qty: line.qty + 1 });
+        // Qty pecahan (mis. 23,5 kg dari stok 24) tidak boleh lewat stok saat +1.
+        const next = Math.min(normalizeQty(line.qty + 1, line.product.unit), line.product.stock);
+        return clampLineDiscount({ ...line, qty: next });
       }),
     );
+    return willClamp && target
+      ? { name: target.product.name, stock: target.product.stock, unit: target.product.unit }
+      : null;
   };
 
   const decreaseQuantity = (productId: string) => {
