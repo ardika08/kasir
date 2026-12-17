@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ComponentType, type FormEvent } from 
 import { Banknote, Check, CreditCard, Landmark, MessageCircle, Printer, QrCode, X } from "lucide-react";
 import ReceiptWatermark from "../receipt/ReceiptWatermark";
 import { storeProfile } from "../../data/mock";
+import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { lineDiscountAmount, lineNet, type CartLine } from "../../lib/cart";
 import { formatDateTime, formatNumber, formatRupiah } from "../../lib/format";
@@ -65,26 +66,42 @@ type PaymentModalProps = {
   orderDiscountAmount: number;
   onComplete: (result: PaymentResult) => void;
   onClose: () => void;
+  /** Ketikan/scan pertama di layar sukses: tutup & teruskan ke pencarian. */
+  onNextSale?: (firstChar: string) => void;
 };
+
+/** Enter "nyasar" (sisa scanner, ketuk ganda) yang datang secepat ini setelah modal terbuka diabaikan. */
+const STRAY_ENTER_MS = 400;
 
 /** Saran uang yang benar-benar dipegang pembeli: pecahan Rupiah yang umum. */
 function buildCashSuggestions(total: number): number[] {
   if (total <= 0) return [];
 
-  const candidates = new Set<number>();
-  [5000, 10000, 20000, 50000, 100000].forEach((note) => {
-    const rounded = Math.ceil(total / note) * note;
-    if (rounded > total) candidates.add(rounded);
-  });
+  const candidates = new Set<number>([
+    Math.ceil(total / 5000) * 5000,
+    Math.ceil(total / 50000) * 50000,
+    Math.ceil(total / 100000) * 100000,
+  ]);
 
-  return [...candidates].sort((a, b) => a - b).slice(0, 3);
+  candidates.delete(total);
+  return [...candidates].filter((amount) => amount > total).sort((a, b) => a - b).slice(0, 4);
 }
 
-function buildWhatsAppText(lines: CartLine[], result: PaymentResult): string {
-  const rows = lines.map(
-    (line) =>
-      `${line.product.name}\n  ${formatNumber(line.qty)} × ${formatRupiah(line.product.price)} = ${formatRupiah(lineNet(line))}`,
-  );
+function buildWhatsAppText(
+  lines: CartLine[],
+  result: PaymentResult,
+  orderDiscountAmount: number,
+): string {
+  // Setiap baris memperlihatkan potongannya, dan diskon pesanan ikut ditulis,
+  // supaya angka-angka di struk benar-benar menjumlah ke Total.
+  const rows = lines.map((line) => {
+    const discount = lineDiscountAmount(line);
+    return [
+      line.product.name,
+      `  ${formatNumber(line.qty, 2)} × ${formatRupiah(line.product.price)} = ${formatRupiah(lineNet(line) + discount)}`,
+      ...(discount > 0 ? [`  Potongan −${formatRupiah(discount)}`] : []),
+    ].join("\n");
+  });
 
   return [
     `*${storeProfile.name}*`,
@@ -93,6 +110,7 @@ function buildWhatsAppText(lines: CartLine[], result: PaymentResult): string {
     "",
     ...rows,
     "",
+    ...(orderDiscountAmount > 0 ? [`Diskon pesanan: −${formatRupiah(orderDiscountAmount)}`] : []),
     `Total: ${formatRupiah(result.total)}`,
     `Bayar (${result.methodLabel}): ${formatRupiah(result.cashReceived)}`,
     ...(result.method === "cash" ? [`Kembalian: ${formatRupiah(result.change)}`] : []),
@@ -110,11 +128,14 @@ export default function PaymentModal({
   orderDiscountAmount,
   onComplete,
   onClose,
+  onNextSale,
 }: PaymentModalProps) {
+  const openedAt = useRef(performance.now());
   // Simpan isi pesanan saat modal dibuka: setelah lunas keranjang dikosongkan,
   // tapi struk tetap butuh barangnya.
   const [snapshot] = useState(() => ({ lines, subtotal, discountTotal, orderDiscountAmount, itemCount }));
   const [method, setMethod] = useState<PaymentMethod>("cash");
+  const [nonCashOpen, setNonCashOpen] = useState(false);
   const [cashInput, setCashInput] = useState("");
   const [result, setResult] = useState<PaymentResult | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -129,6 +150,15 @@ export default function PaymentModal({
   const cashSuggestions = buildCashSuggestions(total);
   const dirty = cashInput !== "" && result === null;
 
+  // Dibacakan setelah kasir berhenti mengetik, bukan di setiap digit.
+  const cashAnnouncement = useDebouncedValue(
+    cashInput === ""
+      ? ""
+      : change < 0
+        ? `Uang kurang ${formatRupiah(Math.abs(change))}`
+        : `Kembalian ${formatRupiah(change)}`,
+  );
+
   useEffect(() => {
     if (result) doneRef.current?.focus();
   }, [result]);
@@ -138,6 +168,22 @@ export default function PaymentModal({
     document.body.style.overflow = "hidden";
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      // Layar lunas: huruf/angka pertama milik pembeli berikutnya (biasanya
+      // scan barcode) — jangan tertelan tombol "Transaksi baru".
+      if (
+        result &&
+        onNextSale &&
+        event.key.length === 1 &&
+        event.key !== " " &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey
+      ) {
+        event.preventDefault();
+        onNextSale(event.key);
+        return;
+      }
+
       if (event.key !== "Escape") return;
       // Esc pertama menghapus uang yang sudah diketik, bukan langsung menutup.
       if (dirty) {
@@ -155,7 +201,7 @@ export default function PaymentModal({
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [onClose, dirty]);
+  }, [onClose, dirty, result, onNextSale]);
 
   const completePayment = (received: number) => {
     // Ref langsung berubah, jadi klik/Enter kedua sebelum render ulang ditolak.
@@ -180,8 +226,14 @@ export default function PaymentModal({
 
   const handleCashSubmit = (event: FormEvent) => {
     event.preventDefault();
-    // Enter tanpa angka = pembeli membayar uang pas.
-    completePayment(cashInput === "" ? total : cashReceived);
+    if (cashInput === "") {
+      // Enter tanpa angka = uang pas, tapi hanya bila disengaja: Enter yang
+      // datang sekejap setelah modal terbuka (sisa scanner) diabaikan.
+      if (performance.now() - openedAt.current < STRAY_ENTER_MS) return;
+      completePayment(total);
+      return;
+    }
+    completePayment(cashReceived);
   };
 
   const receiptWidthClass = storeProfile.receiptWidth === "58mm" ? "receipt-58mm" : "receipt-80mm";
@@ -266,7 +318,7 @@ export default function PaymentModal({
                   Cetak struk
                 </button>
                 <a
-                  href={`https://wa.me/?text=${encodeURIComponent(buildWhatsAppText(snapshot.lines, result))}`}
+                  href={`https://wa.me/?text=${encodeURIComponent(buildWhatsAppText(snapshot.lines, result, snapshot.orderDiscountAmount))}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex h-12 items-center justify-center gap-2 rounded-[6px] border border-line text-[15px] font-semibold transition-colors hover:bg-surface-muted"
@@ -293,60 +345,14 @@ export default function PaymentModal({
               <div className="flex items-end justify-between gap-3">
                 <div>
                   <p className="text-[15px] font-semibold text-muted">Total belanja</p>
-                  <p className="text-[22px] font-bold leading-tight tabular">{formatRupiah(total)}</p>
+                  <p className="text-[calc(1rem*2)] font-bold leading-tight tabular">{formatRupiah(total)}</p>
                 </div>
                 <p className="pb-1.5 text-[14px] text-muted tabular">{formatNumber(itemCount)} barang</p>
               </div>
 
-              <div
-                className="mt-4 grid grid-cols-4 rounded-[6px] border border-line p-1"
-                role="radiogroup"
-                aria-label="Cara bayar"
-              >
-                {paymentMethods.map((option) => {
-                  const Icon = option.icon;
-                  const active = option.id === method;
-                  return (
-                    <button
-                      key={option.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      onClick={() => {
-                        setMethod(option.id);
-                        setCashInput("");
-                        if (option.id === "cash") window.setTimeout(() => cashRef.current?.focus(), 0);
-                      }}
-                      className={[
-                        "flex h-12 flex-col items-center justify-center gap-0.5 rounded-[4px] text-[13px] font-semibold transition-colors",
-                        active
-                          ? "bg-brand text-on-brand"
-                          : "text-muted hover:bg-surface-muted hover:text-foreground",
-                      ].join(" ")}
-                    >
-                      <Icon className="size-[18px]" aria-hidden />
-                      {option.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {method === "cash" ? (
-                <form onSubmit={handleCashSubmit} className="mt-4">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCashInput(String(total));
-                      completePayment(total);
-                    }}
-                    disabled={submitting}
-                    className="flex h-14 w-full items-center justify-between rounded-[6px] border-[1.5px] border-brand px-4 text-[18px] font-bold text-brand transition-colors hover:bg-brand-soft disabled:opacity-50"
-                  >
-                    <span>Uang pas</span>
-                    <span className="tabular">{formatRupiah(total)}</span>
-                  </button>
-
-                  <label htmlFor="cash-received" className="mt-4 block text-[15px] font-semibold">
+              {method === "cash" && !nonCashOpen ? (
+                <form onSubmit={handleCashSubmit} className="mt-5">
+                  <label htmlFor="cash-received" className="block text-[15px] font-semibold">
                     Uang diterima
                   </label>
                   <div className="relative mt-1.5">
@@ -371,7 +377,7 @@ export default function PaymentModal({
                     />
                   </div>
 
-                  <div className="mt-2 grid grid-cols-3 gap-2">
+                  <div className="mt-2 flex flex-wrap gap-2">
                     {cashSuggestions.map((amount) => (
                       <button
                         key={amount}
@@ -381,7 +387,7 @@ export default function PaymentModal({
                           cashRef.current?.focus();
                         }}
                         className={[
-                          "h-11 rounded-[6px] border text-[15px] font-semibold tabular transition-colors",
+                          "h-11 rounded-[6px] border px-3 text-[15px] font-semibold tabular transition-colors",
                           cashReceived === amount
                             ? "border-brand bg-brand-soft text-brand"
                             : "border-line hover:bg-surface-muted",
@@ -390,12 +396,25 @@ export default function PaymentModal({
                         {formatRupiah(amount)}
                       </button>
                     ))}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (cashInput !== "") setCashInput(`${cashInput}000`.slice(0, 12));
+                        cashRef.current?.focus();
+                      }}
+                      className="h-11 rounded-[6px] border border-line px-3 text-[15px] font-semibold tabular transition-colors hover:bg-surface-muted"
+                    >
+                      000
+                    </button>
                   </div>
 
-                  <div className="mt-4 flex min-h-[4.25rem] items-end justify-between gap-3" aria-live="polite">
+                  <p className="sr-only" aria-live="polite">
+                    {cashAnnouncement}
+                  </p>
+                  <div className="mt-4 flex min-h-[4.25rem] items-end justify-between gap-3">
                     {cashInput === "" ? (
-                      <p id="cash-hint" className="pb-1 text-[14px] text-muted">
-                        Ketik uang dari pembeli, atau tekan Enter untuk uang pas.
+                      <p id="cash-hint" className="self-center text-[14px] text-muted">
+                        Tekan Enter untuk uang pas.
                       </p>
                     ) : change < 0 ? (
                       <>
@@ -423,15 +442,58 @@ export default function PaymentModal({
                     disabled={submitting || (cashInput !== "" && change < 0)}
                     className="mt-5 flex h-14 w-full items-center justify-between rounded-[6px] bg-brand px-5 text-[18px] font-bold text-on-brand transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-45"
                   >
-                    {cashInput === "" ? "Bayar uang pas" : "Bayar"}
+                    {cashInput === "" ? `Bayar uang pas · ${formatRupiah(total)}` : "Bayar"}
                     <kbd className="rounded-[4px] border border-current/40 px-1.5 text-[12px] font-semibold opacity-80">
                       Enter
                     </kbd>
                   </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMethod("qris");
+                      setNonCashOpen(true);
+                    }}
+                    className="mt-2 h-11 w-full rounded-[6px] border border-line text-[15px] font-semibold transition-colors hover:bg-surface-muted"
+                  >
+                    Bayar non-tunai
+                  </button>
                 </form>
               ) : (
                 <div className="mt-5">
-                  <p className="text-[15px] leading-relaxed text-muted">{selected.confirmHint}</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMethod("cash");
+                      setNonCashOpen(false);
+                      window.setTimeout(() => cashRef.current?.focus(), 0);
+                    }}
+                    className="h-11 w-full rounded-[6px] border border-line text-[15px] font-semibold transition-colors hover:bg-surface-muted"
+                  >
+                    Kembali ke Tunai
+                  </button>
+                  <div className="mt-2 grid grid-cols-3 gap-2" aria-label="Pilih pembayaran non-tunai">
+                    {paymentMethods.filter((option) => option.id !== "cash").map((option) => {
+                      const Icon = option.icon;
+                      const active = option.id === method;
+                      return (
+                        <button
+                          key={option.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setMethod(option.id)}
+                          className={[
+                            "flex h-11 items-center justify-center gap-1.5 rounded-[6px] border text-[14px] font-semibold transition-colors",
+                            active ? "border-brand bg-brand-soft text-brand" : "border-line hover:bg-surface-muted",
+                          ].join(" ")}
+                        >
+                          <Icon className="size-4" aria-hidden />
+                          {option.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="mt-4 text-[15px] leading-relaxed text-muted">{selected.confirmHint}</p>
                   <button
                     type="button"
                     onClick={() => completePayment(total)}
@@ -461,7 +523,7 @@ export default function PaymentModal({
               <p>{line.product.name}</p>
               <p className="flex justify-between">
                 <span>
-                  {formatNumber(line.qty)} × {formatRupiah(line.product.price)}
+                  {formatNumber(line.qty, 2)} × {formatRupiah(line.product.price)}
                 </span>
                 <span>{formatRupiah(lineNet(line))}</span>
               </p>

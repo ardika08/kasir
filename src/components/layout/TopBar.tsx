@@ -127,10 +127,12 @@ export default function TopBar({ theme, onToggleTheme }: TopBarProps) {
                 </p>
               </div>
 
+              {/* Pratinjau peran hanya untuk pemilik: kasir tidak boleh bisa
+                  "menjadi" pemilik dan membuka menu yang tidak menjadi haknya. */}
+              {currentUser.role === "owner" && (
+              <>
               <div className="px-3.5 pb-1 pt-2.5">
-                <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-muted">
-                  Pratinjau tampilan
-                </p>
+                <p className="text-[13px] font-semibold text-muted">Pratinjau tampilan per peran</p>
               </div>
 
               <div className="px-2 pb-2">
@@ -171,6 +173,8 @@ export default function TopBar({ theme, onToggleTheme }: TopBarProps) {
               <p className="border-t border-line bg-surface-muted px-3.5 py-2 text-[12px] leading-relaxed text-muted">
                 Menu dan halaman menyesuaikan peran yang dipilih.
               </p>
+              </>
+              )}
             </div>
           )}
         </div>

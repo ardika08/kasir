@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Check, PackageSearch } from "lucide-react";
 import { categories, type Product } from "../../data/mock";
+import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import ProductCard from "./ProductCard";
 import ProductSearch from "./ProductSearch";
 
@@ -15,7 +16,7 @@ type ProductGridProps = {
   activeCategory: string;
   onCategoryChange: (value: string) => void;
   getQuantity: (productId: string) => number;
-  onAdd: (product: Product) => void;
+  onAdd: (product: Product, amount?: number) => void;
   onScan: () => void;
   /** Dinaikkan dari luar (Esc / dialog tertutup) untuk mengembalikan fokus ke pencarian. */
   searchFocusSignal?: number;
@@ -38,6 +39,8 @@ export default function ProductGrid({
   const displayedProducts = inStockOnly
     ? products.filter((product) => product.stock > 0)
     : products;
+  // Dibacakan setelah ketikan berhenti, bukan di setiap huruf pencarian.
+  const announcedCount = useDebouncedValue(`Menampilkan ${displayedProducts.length} produk`);
 
   return (
     <section aria-label="Pilih produk" className="flex min-w-0 flex-col">
@@ -107,7 +110,7 @@ export default function ProductGrid({
       </div>
 
       <p className="sr-only" aria-live="polite">
-        Menampilkan {displayedProducts.length} produk
+        {announcedCount}
       </p>
 
       {displayedProducts.length === 0 ? (

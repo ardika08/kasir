@@ -34,8 +34,20 @@ export type CartState = {
   orderDiscount: LineDiscount | null;
 };
 
+/** Satuan timbang/takar boleh dijual pecahan (mis. 0,5 kg telur). */
+export function allowsDecimalQty(unit: string): boolean {
+  return ["kg", "liter", "l", "ons", "gram", "g"].includes(unit.trim().toLowerCase());
+}
+
+/** Rapikan qty: pecahan 2 desimal untuk satuan timbang, bilangan bulat untuk lainnya. */
+export function normalizeQty(qty: number, unit: string): number {
+  if (!Number.isFinite(qty)) return 0;
+  return allowsDecimalQty(unit) ? Math.round(qty * 100) / 100 : Math.trunc(qty);
+}
+
 export function lineGross(line: CartLine): number {
-  return line.product.price * line.qty;
+  // Qty pecahan (0,33 kg) bisa menghasilkan sen; Rupiah selalu dibulatkan.
+  return Math.round(line.product.price * line.qty);
 }
 
 export function calculateDiscountAmount(gross: number, discount?: LineDiscount | null): number {
@@ -70,8 +82,12 @@ export function cartTotal(lines: CartLine[]): number {
   return cartSubtotal(lines) - cartDiscountTotal(lines);
 }
 
+/** Jumlah barang: satuan timbang (0,5 kg telur) dihitung 1 barang, bukan pecahan. */
 export function cartItemCount(lines: CartLine[]): number {
-  return lines.reduce((total, line) => total + line.qty, 0);
+  return lines.reduce(
+    (total, line) => total + (allowsDecimalQty(line.product.unit) ? 1 : line.qty),
+    0,
+  );
 }
 
 export function calculateOrderDiscountAmount(
@@ -118,9 +134,9 @@ export function loadCartState(products: Product[]): CartState {
 
   const lines = stored.items.flatMap((item): CartLine[] => {
     const product = productMap.get(item.productId);
-    const parsedQty = Math.trunc(Number(item.qty));
+    const parsedQty = product ? normalizeQty(Number(item.qty), product.unit) : 0;
 
-    if (!product || product.stock <= 0 || !Number.isFinite(parsedQty) || parsedQty < 1) {
+    if (!product || product.stock <= 0 || !Number.isFinite(parsedQty) || parsedQty <= 0) {
       return [];
     }
 

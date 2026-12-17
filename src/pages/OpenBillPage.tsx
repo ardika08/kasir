@@ -103,7 +103,7 @@ export default function OpenBillPage() {
           </div>
           <div className="min-w-0 px-4 py-3.5">
             <p className="text-[12px] font-bold text-muted">Status</p>
-            <p className="mt-1 truncate text-[22px] font-bold leading-tight text-warning">
+            <p className="mt-1 text-[16px] font-bold leading-tight text-warning sm:text-[22px]">
               Belum dibayar
             </p>
           </div>
@@ -146,7 +146,7 @@ export default function OpenBillPage() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[15px] font-semibold">{displayName}</p>
                     <p className="mt-0.5 text-[13px] text-muted">
-                      {formatNumber(bill.itemCount)} item · {formatDateTime(bill.createdAt)}
+                      {formatNumber(bill.itemCount)} barang · {formatDateTime(bill.createdAt)}
                     </p>
                     {resumeError === bill.id && (
                       <p className="mt-0.5 text-[13px] font-semibold text-danger">

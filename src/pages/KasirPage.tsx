@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { ChevronUp } from "lucide-react";
 import CartPanel from "../components/pos/CartPanel";
 import ProductGrid from "../components/pos/ProductGrid";
-import { isDialogOpen } from "../components/pos/ProductSearch";
+import { isDialogOpen, parseQuantityQuery } from "../components/pos/ProductSearch";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { formatNumber, formatRupiah } from "../lib/format";
 import BarcodeScanner from "../components/pos/BarcodeScanner";
@@ -54,6 +54,7 @@ export default function KasirPage() {
     addProduct,
     increaseQuantity,
     decreaseQuantity,
+    setQuantity,
     restoreCart,
     setLineDiscount,
     clearCart,
@@ -66,6 +67,13 @@ export default function KasirPage() {
     total,
     itemCount,
   } = useCart(products);
+
+  // Produk nonaktif tidak dijual di kasir (tetap dipakai useCart agar isi
+  // keranjang lama tidak hilang).
+  const sellableProducts = useMemo(
+    () => products.filter((product) => product.isActive !== false),
+    [products],
+  );
 
   const closeScanner = useCallback(() => setScannerOpen(false), []);
   const closeOrderDiscount = useCallback(() => setOrderDiscountOpen(false), []);
@@ -161,9 +169,37 @@ export default function KasirPage() {
     const timer = window.setTimeout(() => {
       setToast(null);
       setToastAction(null);
-    }, toastAction ? 5000 : 3200);
+    }, toastAction ? 8000 : 3200);
     return () => window.clearTimeout(timer);
   }, [toast, toastAction]);
+
+  // Ctrl/⌘+Z menjalankan Urungkan selama toast-nya masih tampil (kecuali saat
+  // sedang mengetik, agar undo teks bawaan browser tetap jalan).
+  useEffect(() => {
+    if (!toastAction) return;
+    const handleUndo = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "z") return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
+      event.preventDefault();
+      toastAction.onClick();
+    };
+    window.addEventListener("keydown", handleUndo);
+    return () => window.removeEventListener("keydown", handleUndo);
+  }, [toastAction]);
+
+  /** Tambah dari grid/scan/cari; jelaskan bila tidak bisa (stok habis / sudah maks). */
+  const handleAdd = (product: InventoryProduct | CartLine["product"], amount = 1) => {
+    if (product.stock <= 0) {
+      notify(`${product.name} stoknya habis.`);
+      return;
+    }
+    if (getQuantity(product.id) >= product.stock) {
+      notify(`Stok ${product.name} tinggal ${formatNumber(product.stock, 2)} ${product.unit}, semuanya sudah di pesanan.`);
+      return;
+    }
+    addProduct(product, amount);
+  };
 
   // F12: OpenBillPage menandai barang yang tidak ikut saat bill dilanjutkan
   // (stok sudah habis) — sampaikan ke kasir, jangan hilang diam-diam.
@@ -220,14 +256,15 @@ export default function KasirPage() {
 
   const categoryProducts = useMemo(
     () =>
-      products.filter(
+      sellableProducts.filter(
         (product) => activeCategory === "all" || product.categoryId === activeCategory,
       ),
-    [activeCategory, products],
+    [activeCategory, sellableProducts],
   );
 
   const visibleProducts = useMemo(() => {
-    const keyword = normalizeKeyword(query);
+    // Pengali ("24*kopi") bukan bagian kata kunci.
+    const keyword = normalizeKeyword(parseQuantityQuery(query).keyword);
     return categoryProducts.filter((product) => matchesKeyword(product, keyword));
   }, [categoryProducts, query]);
 
@@ -314,6 +351,7 @@ export default function KasirPage() {
     onClear: handleClearCart,
     onIncrease: increaseQuantity,
     onDecrease: handleDecrease,
+    onSetQuantity: setQuantity,
     onEditDiscount: setDiscountTargetId,
     onEditOrderDiscount: () => setOrderDiscountOpen(true),
     onSaveBill: () => setSaveBillOpen(true),
@@ -329,15 +367,15 @@ export default function KasirPage() {
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
         <ProductGrid
-          allProducts={products}
+          allProducts={sellableProducts}
           products={visibleProducts}
-          searchSuggestions={categoryProducts}
+          searchSuggestions={sellableProducts}
           query={query}
           onQueryChange={setQuery}
           activeCategory={activeCategory}
           onCategoryChange={setActiveCategory}
           getQuantity={getQuantity}
-          onAdd={addProduct}
+          onAdd={handleAdd}
           onScan={() => setScannerOpen(true)}
           searchFocusSignal={searchFocusSignal}
         />
@@ -386,7 +424,7 @@ export default function KasirPage() {
 
       {scannerOpen && (
         <BarcodeScanner
-          products={products}
+          products={sellableProducts}
           getQuantity={getQuantity}
           onAdd={addProduct}
           onClose={closeScanner}
@@ -429,6 +467,13 @@ export default function KasirPage() {
           onClose={() => {
             setPaymentOpen(false);
             // Kembali ke pencarian: siap scan pembeli berikutnya.
+            setSearchFocusSignal((current) => current + 1);
+          }}
+          onNextSale={(firstChar) => {
+            // Ketikan/scan pertama pembeli berikutnya di layar sukses: jangan
+            // hilang — tutup layar dan mulai pencarian dengan huruf itu.
+            setPaymentOpen(false);
+            setQuery(firstChar);
             setSearchFocusSignal((current) => current + 1);
           }}
         />

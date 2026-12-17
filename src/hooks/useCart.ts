@@ -8,6 +8,7 @@ import {
   cartTotal,
   loadCartState,
   lineGross,
+  normalizeQty,
   saveCart,
   type CartLine,
   type LineDiscount,
@@ -59,14 +60,17 @@ export function useCart(products: Product[]) {
   const getQuantity = (productId: string) =>
     lines.find((line) => line.product.id === productId)?.qty ?? 0;
 
-  const addProduct = (product: Product) => {
+  /** Tambah produk; `amount` > 1 dari pengali pencarian (mis. "24*kopi"). Dibatasi stok. */
+  const addProduct = (product: Product, amount = 1) => {
     if (product.stock <= 0) return;
+    const step = normalizeQty(amount, product.unit);
+    if (step <= 0) return;
 
     setLines((current) => {
       const existing = current.find((line) => line.product.id === product.id);
 
       if (!existing) {
-        return [...current, { product, qty: 1 }];
+        return [...current, { product, qty: Math.min(step, product.stock) }];
       }
 
       if (existing.qty >= product.stock) {
@@ -75,10 +79,22 @@ export function useCart(products: Product[]) {
 
       return current.map((line) =>
         line.product.id === product.id
-          ? clampLineDiscount({ ...line, qty: line.qty + 1 })
+          ? clampLineDiscount({ ...line, qty: Math.min(line.qty + step, product.stock) })
           : line,
       );
     });
+  };
+
+  /** Set qty langsung dari input; 0 atau kosong tidak menghapus (pakai tombol hapus). */
+  const setQuantity = (productId: string, qty: number) => {
+    setLines((current) =>
+      current.map((line) => {
+        if (line.product.id !== productId) return line;
+        const next = normalizeQty(qty, line.product.unit);
+        if (next <= 0) return line;
+        return clampLineDiscount({ ...line, qty: Math.min(next, line.product.stock) });
+      }),
+    );
   };
 
   const increaseQuantity = (productId: string) => {
@@ -139,6 +155,7 @@ export function useCart(products: Product[]) {
     addProduct,
     increaseQuantity,
     decreaseQuantity,
+    setQuantity,
     removeLine,
     restoreCart,
     setLineDiscount,

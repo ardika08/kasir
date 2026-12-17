@@ -15,7 +15,7 @@ export default function DiscountModal({ line, onSave, onClose }: DiscountModalPr
   return (
     <DiscountDialog
       title="Diskon Barang"
-      subtitle="Atur potongan untuk item ini saja."
+      subtitle="Atur potongan untuk barang ini saja."
       targetIcon={<Package className="size-5 text-brand" />}
       targetLabel={line.product.name}
       targetMeta={`${line.qty} ${line.product.unit} × ${formatRupiah(line.product.price)} = ${formatRupiah(gross)}`}

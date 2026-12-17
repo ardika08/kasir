@@ -29,8 +29,10 @@ export default function ProductCard({ product, quantity, onAdd }: ProductCardPro
   return (
     <button
       type="button"
+      // Tetap fokus-able & bisa diketuk: halaman menjelaskan kenapa tidak bertambah
+      // (stok habis / maks. stok), bukan diam saja.
       onClick={() => onAdd(product)}
-      disabled={soldOut || atLimit}
+      aria-disabled={soldOut || atLimit}
       aria-label={`${product.name}, ${formatRupiah(product.price)}, ${stockLabel}${
         inOrder ? `, ${quantity} di pesanan` : ""
       }`}

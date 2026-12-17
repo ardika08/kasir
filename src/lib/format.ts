@@ -21,8 +21,18 @@ export function formatRupiah(value: number): string {
   return rupiahFormatter.format(value).replace(/\u00a0/g, "");
 }
 
-export function formatNumber(value: number): string {
-  return numberFormatter.format(value);
+const decimalFormatters = new Map<number, Intl.NumberFormat>();
+
+/** Angka format Indonesia; `maxFractionDigits` > 0 untuk qty pecahan (0,5 kg). */
+export function formatNumber(value: number, maxFractionDigits = 0): string {
+  if (maxFractionDigits <= 0) return numberFormatter.format(value);
+
+  let formatter = decimalFormatters.get(maxFractionDigits);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat("id-ID", { maximumFractionDigits: maxFractionDigits });
+    decimalFormatters.set(maxFractionDigits, formatter);
+  }
+  return formatter.format(value);
 }
 
 export function formatDateTime(isoDate: string): string {

@@ -40,6 +40,9 @@ export default function SaveOpenBillModal({
     };
   }, [onClose]);
 
+  const isUpdating = initialCustomerName.trim().length > 0;
+  const actionLabel = isUpdating ? "Perbarui Open Bill" : "Simpan ke Open Bill";
+
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     onSave(customerName.trim());
@@ -63,14 +66,12 @@ export default function SaveOpenBillModal({
       >
         <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5">
           <div className="flex items-center gap-2.5">
-            <span className="grid size-10 place-items-center rounded-[6px] bg-brand-soft text-brand">
-              <ReceiptText className="size-5" />
-            </span>
+            <ReceiptText className="size-5 shrink-0 text-brand" />
             <div>
-              <h2 id="open-bill-title" className="text-[14.5px] font-semibold leading-tight">
-                Simpan Open Bill
+              <h2 id="open-bill-title" className="text-[18px] font-bold leading-tight">
+                {actionLabel}
               </h2>
-              <p className="text-[12.5px] text-muted">Lanjutkan tagihan ini kapan saja.</p>
+              <p className="text-[13px] text-muted">Lanjutkan tagihan ini kapan saja.</p>
             </div>
           </div>
           <button
@@ -99,18 +100,18 @@ export default function SaveOpenBillModal({
               className="h-11 w-full rounded-[6px] border border-line bg-surface-muted pl-9 pr-3 text-[14.5px] outline-none transition-colors placeholder:text-muted focus:border-brand focus:bg-surface focus:ring-3 focus:ring-brand/15"
             />
           </div>
-          <p className="mt-1.5 text-[12px] leading-relaxed text-muted">
+          <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
             Nama membantu menemukan tagihan ini di daftar Open Bill. Boleh dikosongkan.
           </p>
 
-          <div className="mt-3.5 space-y-1.5 rounded-[6px] border border-dashed border-line bg-surface-muted/60 p-3 text-[13px]">
-            <div className="flex items-center justify-between text-muted">
-              <span>Jumlah item</span>
+          <div className="mt-3.5 divide-y divide-line border-y border-line text-[13px]">
+            <div className="flex items-center justify-between py-2 text-muted">
+              <span>Jumlah barang</span>
               <span className="font-semibold text-foreground tabular">
-                {formatNumber(itemCount)} item
+                {formatNumber(itemCount)} barang
               </span>
             </div>
-            <div className="flex items-center justify-between border-t border-dashed border-line pt-1.5">
+            <div className="flex items-center justify-between py-2">
               <span className="font-semibold">Total tagihan</span>
               <span className="text-[14.5px] font-semibold text-brand tabular">
                 {formatRupiah(total)}
@@ -118,7 +119,7 @@ export default function SaveOpenBillModal({
             </div>
           </div>
 
-          <p className="mt-2 text-[12px] text-muted">
+          <p className="mt-2 text-[13px] text-muted">
             Tagihan tersimpan di perangkat dan tetap bisa dibuka saat offline.
           </p>
         </div>
@@ -136,7 +137,7 @@ export default function SaveOpenBillModal({
             className="inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-4 text-[14px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
           >
             <ReceiptText className="size-3.5" />
-            Simpan Bill
+            {actionLabel}
           </button>
         </div>
       </form>

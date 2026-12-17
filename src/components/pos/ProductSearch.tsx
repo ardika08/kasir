@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { ScanBarcode, Search, X } from "lucide-react";
+import { Link } from "react-router-dom";
 import type { Product } from "../../data/mock";
 import { formatNumber, formatRupiah } from "../../lib/format";
 import { searchProducts } from "../../lib/search";
@@ -9,7 +10,7 @@ type ProductSearchProps = {
   products: Product[];
   query: string;
   onQueryChange: (value: string) => void;
-  onAdd: (product: Product) => void;
+  onAdd: (product: Product, amount?: number) => void;
   onScan: () => void;
   getQuantity: (productId: string) => number;
   focusSignal?: number;
@@ -17,6 +18,27 @@ type ProductSearchProps = {
 
 export function isDialogOpen(): boolean {
   return typeof document !== "undefined" && document.querySelector('[aria-modal="true"]') !== null;
+}
+
+/**
+ * Pengali di depan kata kunci: "24*kopi", "24x kopi", "0,5*telur".
+ * Mengembalikan jumlah (1 bila tidak ada) dan kata kunci tanpa pengali.
+ */
+export function parseQuantityQuery(raw: string): { amount: number; keyword: string } {
+  const match = raw.match(/^\s*(\d+(?:[.,]\d+)?)\s*[*xX×]\s*(.*)$/);
+  if (!match) return { amount: 1, keyword: raw.trim() };
+  const amount = Number(match[1].replace(",", "."));
+  return { amount: Number.isFinite(amount) && amount > 0 ? amount : 1, keyword: match[2].trim() };
+}
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return (
+    target.isContentEditable ||
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement ||
+    target instanceof HTMLSelectElement
+  );
 }
 
 export default function ProductSearch({
@@ -34,7 +56,7 @@ export default function ProductSearch({
   const [activeIndex, setActiveIndex] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const keyword = query.trim();
+  const { amount, keyword } = parseQuantityQuery(query);
   const results = useMemo(() => searchProducts(products, keyword, 8), [products, keyword]);
   const showPanel = open && keyword.length > 0;
 
@@ -74,16 +96,31 @@ export default function ProductSearch({
     return () => window.removeEventListener("keydown", handleShortcut);
   }, [query]);
 
+  // Scanner USB "mengetik" barcode + Enter. Kalau fokus sedang tidak di kolom
+  // isian dan tidak ada dialog, arahkan ketikan itu ke pencarian agar scan
+  // tidak pernah hilang (mis. fokus tertinggal di tombol setelah transaksi).
+  useEffect(() => {
+    const handleStrayKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key.length !== 1 || event.key === " ") return;
+      if (isDialogOpen() || isTypingTarget(event.target)) return;
+      inputRef.current?.focus();
+    };
+
+    window.addEventListener("keydown", handleStrayKey, true);
+    return () => window.removeEventListener("keydown", handleStrayKey, true);
+  }, []);
+
   const addAndReset = (product: Product) => {
     if (product.stock <= 0) {
       setNotice(`${product.name} stoknya habis, tidak ditambahkan.`);
       return;
     }
     if (getQuantity(product.id) >= product.stock) {
-      setNotice(`Stok ${product.name} tinggal ${formatNumber(product.stock)}, sudah semua di pesanan.`);
+      setNotice(`Stok ${product.name} tinggal ${formatNumber(product.stock, 2)}, sudah semua di pesanan.`);
       return;
     }
-    onAdd(product);
+    onAdd(product, amount);
     // Siap untuk scan/ketik berikutnya tanpa menyentuh mouse.
     onQueryChange("");
     setOpen(false);
@@ -171,11 +208,12 @@ export default function ProductSearch({
         <button
           type="button"
           onClick={onScan}
-          className="mr-1 inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[4px] bg-foreground px-3 text-[14px] font-bold text-background transition-opacity hover:opacity-90"
+          className="mr-1 inline-flex h-11 shrink-0 items-center gap-1.5 rounded-[4px] border-[1.5px] border-foreground/80 px-3 text-[14px] font-bold text-foreground transition-colors hover:bg-surface-muted"
           aria-label="Scan barcode (F3)"
         >
           <ScanBarcode className="size-[18px]" aria-hidden />
           Scan
+          <kbd className="hidden rounded-[4px] border border-current/40 px-1 text-[12px] font-semibold sm:inline">F3</kbd>
         </button>
       </div>
 
@@ -193,8 +231,14 @@ export default function ProductSearch({
               <p className="mx-auto mt-1 max-w-xs text-[14px] leading-relaxed text-muted">
                 Tidak ada yang cocok dengan{" "}
                 <span className="font-semibold text-foreground">“{keyword}”</span>. Periksa ejaan,
-                atau tambahkan produknya lewat menu Produk.
+                atau tambahkan produk baru.
               </p>
+              <Link
+                to="/produk"
+                className="mt-3 inline-flex h-11 items-center rounded-[6px] border border-line px-4 text-[15px] font-semibold text-brand transition-colors hover:bg-surface-muted"
+              >
+                Tambah produk di menu Produk
+              </Link>
             </div>
           ) : (
             <>
@@ -243,7 +287,7 @@ export default function ProductSearch({
                           <span
                             className={[
                               "block text-[15px] font-bold tabular",
-                              soldOut ? "text-muted line-through" : "text-brand",
+                              soldOut ? "text-muted" : "text-brand",
                             ].join(" ")}
                           >
                             {formatRupiah(product.price)}
@@ -252,7 +296,7 @@ export default function ProductSearch({
                             <span className="block text-[13px] font-semibold text-danger">Stok habis</span>
                           ) : quantity > 0 ? (
                             <span className="block text-[13px] font-semibold text-brand">
-                              {quantity} di pesanan
+                              {formatNumber(quantity, 2)} di pesanan
                             </span>
                           ) : null}
                         </span>
@@ -263,7 +307,9 @@ export default function ProductSearch({
               </ul>
 
               <p className="hidden border-t border-line px-3 py-1.5 text-[13px] text-muted sm:block">
-                {results.length} hasil · ↑ ↓ pilih · Enter tambah · Esc bersihkan
+                {results.length} hasil
+                {amount !== 1 ? ` · Enter tambah ${formatNumber(amount, 2)} sekaligus` : " · ↑ ↓ pilih · Enter tambah"}
+                {" · Esc bersihkan"}
               </p>
             </>
           )}

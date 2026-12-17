@@ -1,5 +1,7 @@
+import { useEffect, useState } from "react";
 import { Minus, Plus, ReceiptText, Tag, Trash2, X } from "lucide-react";
 import {
+  allowsDecimalQty,
   lineDiscountAmount,
   lineGross,
   lineNet,
@@ -20,6 +22,7 @@ type CartPanelProps = {
   onClear: () => void;
   onIncrease: (productId: string) => void;
   onDecrease: (productId: string) => void;
+  onSetQuantity: (productId: string, qty: number) => void;
   onEditDiscount: (productId: string) => void;
   onEditOrderDiscount: () => void;
   onSaveBill: () => void;
@@ -28,6 +31,63 @@ type CartPanelProps = {
   variant?: "panel" | "sheet";
   onCloseSheet?: () => void;
 };
+
+/**
+ * Jumlah yang bisa diketik langsung (menjual 24 botol tanpa 23 kali ketuk +).
+ * Satuan timbang menerima pecahan dengan koma atau titik. Nilai disimpan saat
+ * Enter/keluar fokus; Esc membatalkan ketikan.
+ */
+function QtyInput({
+  qty,
+  unit,
+  max,
+  label,
+  onCommit,
+}: {
+  qty: number;
+  unit: string;
+  max: number;
+  label: string;
+  onCommit: (value: number) => void;
+}) {
+  const decimal = allowsDecimalQty(unit);
+  const display = formatNumber(qty, decimal ? 2 : 0);
+  const [draft, setDraft] = useState(display);
+
+  useEffect(() => setDraft(display), [display]);
+
+  const commit = () => {
+    const value = Number(draft.replace(/\./g, "").replace(",", "."));
+    if (Number.isFinite(value) && value > 0) {
+      onCommit(Math.min(value, max));
+    } else {
+      setDraft(display);
+    }
+  };
+
+  return (
+    <input
+      type="text"
+      inputMode={decimal ? "decimal" : "numeric"}
+      value={draft}
+      onFocus={(event) => event.target.select()}
+      onChange={(event) => setDraft(event.target.value.replace(decimal ? /[^\d.,]/g : /\D/g, ""))}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          event.currentTarget.blur();
+        } else if (event.key === "Escape") {
+          event.stopPropagation();
+          setDraft(display);
+          event.currentTarget.blur();
+        }
+      }}
+      aria-label={`Jumlah ${label} (${unit}), maksimal ${formatNumber(max, decimal ? 2 : 0)}`}
+      className="h-11 w-12 bg-transparent text-center text-[16px] font-bold tabular outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand"
+    />
+  );
+}
 
 const iconButton =
   "grid size-11 shrink-0 place-items-center rounded-[6px] text-muted transition-colors hover:bg-surface-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
@@ -44,6 +104,7 @@ export default function CartPanel({
   onClear,
   onIncrease,
   onDecrease,
+  onSetQuantity,
   onEditDiscount,
   onEditOrderDiscount,
   onSaveBill,
@@ -141,7 +202,7 @@ export default function CartPanel({
                     <div className="min-w-0">
                       <p className="text-[15px] font-semibold leading-snug">{product.name}</p>
                       <p className="text-[13px] text-muted tabular">
-                        {formatRupiah(product.price)} × {formatNumber(qty)} {product.unit}
+                        {formatRupiah(product.price)} × {formatNumber(qty, 2)} {product.unit}
                       </p>
                       {itemDiscount > 0 && (
                         <p className="text-[13px] font-semibold text-success tabular">
@@ -181,9 +242,13 @@ export default function CartPanel({
                           <Minus className="size-[18px]" strokeWidth={2.4} />
                         )}
                       </button>
-                      <span className="min-w-9 text-center text-[16px] font-bold tabular">
-                        {formatNumber(qty)}
-                      </span>
+                      <QtyInput
+                        qty={qty}
+                        unit={product.unit}
+                        max={product.stock}
+                        label={product.name}
+                        onCommit={(value) => onSetQuantity(product.id, value)}
+                      />
                       <button
                         type="button"
                         onClick={() => onIncrease(product.id)}

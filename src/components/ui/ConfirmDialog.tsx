@@ -75,10 +75,10 @@ export default function ConfirmDialog(props: ConfirmDialogProps) {
       >
         <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5">
           <div className="flex items-center gap-2.5">
-            <span className="grid size-10 place-items-center rounded-[6px] bg-danger-soft text-danger">
+            <span className="text-danger">
               {icon ?? <TriangleAlert className="size-5" />}
             </span>
-            <h2 id="confirm-title" className="text-[14px] font-semibold">
+            <h2 id="confirm-title" className="text-[18px] font-bold leading-tight">
               {title}
             </h2>
           </div>
@@ -92,7 +92,7 @@ export default function ConfirmDialog(props: ConfirmDialogProps) {
           </button>
         </div>
 
-        <p className="px-4 py-4 text-[12px] leading-relaxed text-muted">{message}</p>
+        <p className="px-4 py-4 text-[15px] leading-relaxed text-foreground">{message}</p>
 
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-4 py-3">
           <button
@@ -109,7 +109,7 @@ export default function ConfirmDialog(props: ConfirmDialogProps) {
               onClick={choice.onClick}
               className={
                 choice.variant === "danger"
-                  ? "inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-danger px-3.5 text-[14px] font-semibold text-white shadow-sm shadow-danger/20 transition-colors hover:bg-danger/90"
+                  ? "inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-danger px-3.5 text-[14px] font-semibold text-white transition-colors hover:bg-danger/90"
                   : "inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-3.5 text-[14px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
               }
             >

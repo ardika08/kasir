@@ -18,6 +18,7 @@ import { formatNumber, formatRupiah } from "../../lib/format";
 type ScanFeedback =
   | { kind: "success"; product: Product }
   | { kind: "soldout"; product: Product }
+  | { kind: "limit"; product: Product }
   | { kind: "notfound"; code: string }
   | { kind: "empty" }
   | null;
@@ -79,6 +80,13 @@ export default function BarcodeScanner({
 
     if (product.stock <= 0) {
       setFeedback({ kind: "soldout", product });
+      setCode("");
+      return;
+    }
+
+    // Jangan pernah melapor "ditambahkan" kalau barangnya tidak benar-benar masuk.
+    if (getQuantity(product.id) >= product.stock) {
+      setFeedback({ kind: "limit", product });
       setCode("");
       return;
     }
@@ -201,14 +209,12 @@ export default function BarcodeScanner({
       >
         <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5">
           <div className="flex items-center gap-2.5">
-            <span className="grid size-10 place-items-center rounded-[6px] bg-brand-soft text-brand">
-              <ScanBarcode className="size-5" />
-            </span>
+            <ScanBarcode className="size-5 shrink-0 text-brand" />
             <div>
-              <h2 id="scanner-title" className="text-[14.5px] font-semibold leading-tight">
+              <h2 id="scanner-title" className="text-[18px] font-bold leading-tight">
                 Scan Barcode
               </h2>
-              <p className="text-[12.5px] text-muted">Barang langsung masuk keranjang.</p>
+              <p className="text-[13px] text-muted">Barang langsung masuk pesanan.</p>
             </div>
           </div>
           <button
@@ -222,9 +228,15 @@ export default function BarcodeScanner({
         </div>
 
         <div className="p-4">
-          <div className="grid grid-cols-2 gap-1 rounded-[6px] border border-line bg-surface-muted p-1">
+          <div
+            className="grid grid-cols-2 gap-1 rounded-[6px] border border-line bg-surface-muted p-1"
+            role="radiogroup"
+            aria-label="Cara memindai"
+          >
             <button
               type="button"
+              role="radio"
+              aria-checked={mode === "manual"}
               onClick={() => {
                 setMode("manual");
                 setCameraOn(false);
@@ -232,9 +244,9 @@ export default function BarcodeScanner({
                 window.setTimeout(() => inputRef.current?.focus(), 0);
               }}
               className={[
-                "inline-flex h-8 items-center justify-center gap-1.5 rounded-[6px] text-[14px] font-semibold transition-colors",
+                "inline-flex h-11 items-center justify-center gap-1.5 rounded-[6px] text-[14px] font-semibold transition-colors",
                 mode === "manual"
-                  ? "bg-surface text-brand shadow-sm"
+                  ? "bg-brand text-on-brand"
                   : "text-muted hover:text-foreground",
               ].join(" ")}
             >
@@ -243,11 +255,13 @@ export default function BarcodeScanner({
             </button>
             <button
               type="button"
+              role="radio"
+              aria-checked={mode === "camera"}
               onClick={() => setMode("camera")}
               className={[
-                "inline-flex h-8 items-center justify-center gap-1.5 rounded-[6px] text-[14px] font-semibold transition-colors",
+                "inline-flex h-11 items-center justify-center gap-1.5 rounded-[6px] text-[14px] font-semibold transition-colors",
                 mode === "camera"
-                  ? "bg-surface text-brand shadow-sm"
+                  ? "bg-brand text-on-brand"
                   : "text-muted hover:text-foreground",
               ].join(" ")}
             >
@@ -293,17 +307,17 @@ export default function BarcodeScanner({
 
               <button
                 type="submit"
-                className="mt-2.5 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-[6px] bg-brand text-[14px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
+                className="mt-2.5 inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-[6px] bg-brand text-[14px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
               >
                 <PlusCircle className="size-4" />
-                Tambah ke keranjang
+                Tambah ke pesanan
               </button>
 
-              <div className="mt-4 rounded-[6px] border border-dashed border-line bg-surface-muted/60 p-2.5">
-                <p className="text-[14px] font-semibold uppercase tracking-wide text-muted">
-                  Barcode contoh (data tiruan)
+              <div className="mt-4 border-y border-line py-3">
+                <p className="text-[14px] font-semibold text-muted">
+                  Contoh untuk mencoba (data contoh)
                 </p>
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                <div className="mt-2 flex flex-wrap gap-2">
                   {sampleProducts.map((product) => (
                     <button
                       key={product.id}
@@ -312,7 +326,7 @@ export default function BarcodeScanner({
                         setCode(product.barcode);
                         scan(product.barcode);
                       }}
-                      className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2 py-1 text-[12px] font-medium text-muted transition-colors hover:border-brand/40 hover:text-brand"
+                      className="inline-flex h-11 items-center gap-1 rounded-[6px] border border-line bg-surface px-3 text-[14px] font-medium text-muted transition-colors hover:border-brand/40 hover:text-brand"
                     >
                       {product.barcode}
                     </button>
@@ -387,7 +401,7 @@ export default function BarcodeScanner({
                   <p className="truncate text-[14px] font-semibold text-success">
                     {feedback.product.name} ditambahkan
                   </p>
-                  <p className="text-[12px] text-success/80">
+                  <p className="text-[13px] text-success">
                     {formatRupiah(feedback.product.price)} ·{" "}
                     {formatNumber(getQuantity(feedback.product.id))} {feedback.product.unit} di
                     pesanan
@@ -401,9 +415,22 @@ export default function BarcodeScanner({
                 <TriangleAlert className="mt-0.5 size-5 shrink-0 text-warning" />
                 <div>
                   <p className="text-[14px] font-semibold text-warning">Stok habis</p>
-                  <p className="mt-0.5 text-[12px] leading-relaxed text-warning/90">
+                  <p className="mt-0.5 text-[13px] leading-relaxed text-warning">
                     {feedback.product.name} tidak bisa ditambahkan. Perbarui stok lewat menu
                     Produk.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {feedback?.kind === "limit" && (
+              <div className="flex items-start gap-2.5 rounded-[6px] border border-warning/30 bg-warning-soft p-2.5">
+                <TriangleAlert className="mt-0.5 size-5 shrink-0 text-warning" />
+                <div>
+                  <p className="text-[14px] font-semibold text-warning">Maks. stok, tidak ditambahkan</p>
+                  <p className="mt-0.5 text-[13px] leading-relaxed text-warning">
+                    Stok {feedback.product.name} tinggal {formatNumber(feedback.product.stock)}{" "}
+                    {feedback.product.unit}, semuanya sudah di pesanan.
                   </p>
                 </div>
               </div>
@@ -414,7 +441,7 @@ export default function BarcodeScanner({
                 <TriangleAlert className="mt-0.5 size-5 shrink-0 text-danger" />
                 <div className="min-w-0">
                   <p className="text-[14px] font-semibold text-danger">Produk tidak ditemukan</p>
-                  <p className="mt-0.5 text-[12px] leading-relaxed text-danger/90">
+                  <p className="mt-0.5 text-[13px] leading-relaxed text-danger">
                     Barcode <span className="font-semibold">{feedback.code}</span> belum terdaftar.
                     Pastikan produk sudah ditambahkan lebih dulu.
                   </p>
@@ -430,7 +457,7 @@ export default function BarcodeScanner({
             )}
 
             {feedback?.kind === "empty" && (
-              <div className="rounded-[6px] border border-line bg-surface-muted px-3 py-2 text-center text-[12.5px] font-medium text-muted">
+              <div className="rounded-[6px] border border-line bg-surface-muted px-3 py-2 text-center text-[13px] font-medium text-muted">
                 Masukkan atau scan barcode terlebih dahulu.
               </div>
             )}

@@ -149,11 +149,9 @@ export default function DiscountDialog({
       >
         <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5">
           <div className="flex items-center gap-2.5">
-            <span className="grid size-10 place-items-center rounded-[6px] bg-brand-soft text-brand">
-              <BadgePercent className="size-5" />
-            </span>
+            <BadgePercent className="size-5 shrink-0 text-brand" />
             <div>
-              <h2 id="discount-title" className="text-[14.5px] font-semibold leading-tight">
+              <h2 id="discount-title" className="text-[18px] font-bold leading-tight">
                 {title}
               </h2>
               <p className="text-[12.5px] text-muted">{subtitle}</p>
@@ -180,18 +178,24 @@ export default function DiscountDialog({
             </div>
           </div>
 
-          <div className="mt-3 grid grid-cols-2 gap-1 rounded-[6px] border border-line bg-surface-muted p-1">
+          <div
+            className="mt-3 grid grid-cols-2 gap-1 rounded-[6px] border border-line bg-surface-muted p-1"
+            role="radiogroup"
+            aria-label="Jenis diskon"
+          >
             <button
               type="button"
+              role="radio"
+              aria-checked={type === "nominal"}
               onClick={() => {
                 setType("nominal");
                 rememberType("nominal");
                 window.setTimeout(() => inputRef.current?.focus(), 0);
               }}
               className={[
-                "h-8 rounded-[6px] text-[14px] font-semibold transition-colors",
+                "h-11 rounded-[6px] text-[14px] font-semibold transition-colors",
                 type === "nominal"
-                  ? "bg-surface text-brand shadow-sm"
+                  ? "bg-brand text-on-brand"
                   : "text-muted hover:text-foreground",
               ].join(" ")}
             >
@@ -199,15 +203,17 @@ export default function DiscountDialog({
             </button>
             <button
               type="button"
+              role="radio"
+              aria-checked={type === "percent"}
               onClick={() => {
                 setType("percent");
                 rememberType("percent");
                 window.setTimeout(() => inputRef.current?.focus(), 0);
               }}
               className={[
-                "h-8 rounded-[6px] text-[14px] font-semibold transition-colors",
+                "h-11 rounded-[6px] text-[14px] font-semibold transition-colors",
                 type === "percent"
-                  ? "bg-surface text-brand shadow-sm"
+                  ? "bg-brand text-on-brand"
                   : "text-muted hover:text-foreground",
               ].join(" ")}
             >
@@ -309,7 +315,7 @@ export default function DiscountDialog({
                     setValue(String(preset));
                     inputRef.current?.focus();
                   }}
-                  className="rounded-full border border-line bg-surface px-2.5 py-1 text-[14px] font-semibold text-muted transition-colors hover:border-brand/40 hover:text-brand"
+                  className="inline-flex h-11 min-w-11 items-center justify-center rounded-[6px] border border-line bg-surface px-2.5 text-[14px] font-semibold text-muted transition-colors hover:border-brand/40 hover:text-brand"
                 >
                   {preset}%
                 </button>
@@ -317,14 +323,14 @@ export default function DiscountDialog({
             </div>
           )}
 
-          <div className="mt-3.5 space-y-1.5 rounded-[6px] border border-dashed border-line bg-surface-muted/60 p-3 text-[13px]">
-            <div className="flex items-center justify-between text-muted">
+          <div className="mt-3.5 divide-y divide-line border-y border-line text-[13px]">
+            <div className="flex items-center justify-between py-2 text-muted">
               <span>Potongan</span>
               <span className="font-semibold text-success tabular">
                 {previewAmount > 0 ? `−${formatRupiah(previewAmount)}` : "—"}
               </span>
             </div>
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between py-2">
               <span className="font-semibold">{netLabel}</span>
               <span className="text-[14.5px] font-semibold text-brand tabular">{formatRupiah(net)}</span>
             </div>
@@ -336,7 +342,7 @@ export default function DiscountDialog({
             <button
               type="button"
               onClick={() => onSave(null)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-[6px] px-2.5 text-[14px] font-semibold text-danger transition-colors hover:bg-danger-soft"
+              className="inline-flex h-11 items-center gap-1.5 rounded-[6px] px-2.5 text-[14px] font-semibold text-danger transition-colors hover:bg-danger-soft"
             >
               <Trash2 className="size-3.5" />
               Hapus
