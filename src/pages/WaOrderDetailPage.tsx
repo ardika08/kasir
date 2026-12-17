@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import {
   ArrowLeft,
-  ArrowRight,
   CheckCircle2,
   MessageCircle,
   Package,
@@ -45,25 +44,23 @@ export default function WaOrderDetailPage() {
       <div className="flex flex-col gap-4">
         <Link
           to="/wa-order"
-          className="inline-flex w-fit items-center gap-1.5 text-[12px] font-medium text-muted transition-colors hover:text-brand"
+          className="inline-flex w-fit items-center gap-1.5 text-[14px] font-medium text-muted transition-colors hover:text-brand"
         >
-          <ArrowLeft className="size-3.5" />
+          <ArrowLeft className="size-4" />
           Pesanan Masuk
         </Link>
 
-        <div className="rounded-2xl border border-line bg-surface px-6 py-16 text-center card-shadow">
-          <span className="mx-auto grid size-12 place-items-center rounded-xl bg-surface-muted text-muted">
-            <Package className="size-6" />
-          </span>
-          <p className="mt-3 text-[13px] font-medium">Pesanan tidak ditemukan</p>
-          <p className="mx-auto mt-1 max-w-sm text-[11.5px] leading-relaxed text-muted">
+        <div className="border border-line bg-surface px-6 py-16 text-center">
+          <Package className="mx-auto size-6 text-muted" aria-hidden />
+          <p className="mt-3 text-[16px] font-semibold">Pesanan tidak ditemukan</p>
+          <p className="mx-auto mt-1 max-w-sm text-[14px] leading-relaxed text-muted">
             Pesanan ini mungkin sudah dihapus atau tautannya tidak valid.
           </p>
           <Link
             to="/wa-order"
-            className="mt-5 inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand px-3.5 text-[11.5px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
+            className="mt-5 inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-4 text-[15px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
           >
-            <ArrowLeft className="size-3.5" />
+            <ArrowLeft className="size-4" aria-hidden />
             Kembali ke Pesanan
           </Link>
         </div>
@@ -111,21 +108,21 @@ export default function WaOrderDetailPage() {
     <div className="flex flex-col gap-4">
       <Link
         to="/wa-order"
-        className="inline-flex w-fit items-center gap-1.5 text-[12px] font-medium text-muted transition-colors hover:text-brand"
+        className="inline-flex w-fit items-center gap-1.5 text-[14px] font-medium text-muted transition-colors hover:text-brand"
       >
-        <ArrowLeft className="size-3.5" />
+        <ArrowLeft className="size-4" />
         Pesanan Masuk
       </Link>
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-[22px] font-semibold tracking-tight md:text-[26px]">
+            <h1 className="text-[22px] font-bold leading-tight tracking-tight">
               Detail Pesanan
             </h1>
             <OrderStatusBadge status={order.status} />
           </div>
-          <p className="mt-1 text-[12px] text-muted md:text-[13px]">
+          <p className="mt-1 text-[13px] text-muted">
             <span className="font-semibold text-foreground">{order.buyerName}</span>
             <span className="mx-1.5 text-line">·</span>
             Diterima {formatDateTime(order.createdAt)}
@@ -134,94 +131,74 @@ export default function WaOrderDetailPage() {
 
         <Link
           to="/wa-order"
-          className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-line bg-surface px-3.5 text-[12px] font-medium text-foreground card-shadow transition-colors hover:border-brand/30 hover:text-brand"
+          className="inline-flex h-11 items-center gap-1.5 rounded-[6px] border border-line px-4 text-[14px] font-semibold text-foreground transition-colors hover:bg-surface-muted"
         >
-          <ArrowLeft className="size-4" />
+          <ArrowLeft className="size-4" aria-hidden />
           Kembali
         </Link>
       </div>
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-4">
-          <section
-            aria-label="Rincian pesanan"
-            className="overflow-hidden rounded-2xl border border-line bg-surface card-shadow"
-          >
-            <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3.5">
+          <section aria-label="Rincian pesanan" className="border border-line bg-surface">
+            <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
               <div>
-                <h2 className="text-[13.5px] font-semibold">Rincian Pesanan</h2>
-                <p className="text-[11px] text-muted">
+                <h2 className="text-[16px] font-bold leading-tight">Rincian Pesanan</h2>
+                <p className="mt-0.5 text-[13px] text-muted">
                   {formatNumber(itemCount)} item · {order.items.length} produk
                 </p>
               </div>
-              <span className="grid size-8 place-items-center rounded-lg bg-brand-soft text-brand">
-                <Package className="size-4" />
-              </span>
+              <Package className="size-5 text-brand" aria-hidden />
             </div>
 
             <ul className="divide-y divide-line">
               {order.items.map((item) => (
-                <li key={`${order.id}-${item.productId}`} className="px-4 py-3.5">
-                  <div className="flex items-start gap-3">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="truncate text-[12.5px] font-medium">{item.name}</p>
-                          <p className="mt-0.5 text-[10.5px] text-muted">
-                            {item.qty} {item.unit} × {formatRupiah(item.unitPrice)}
-                          </p>
-                        </div>
-                        <p className="shrink-0 text-[12.5px] font-semibold tabular">
-                          {formatRupiah(item.subtotal)}
-                        </p>
-                      </div>
-                    </div>
+                <li
+                  key={`${order.id}-${item.productId}`}
+                  className="flex items-start justify-between gap-3 px-4 py-2.5"
+                >
+                  <div className="min-w-0">
+                    <p className="text-[15px] font-semibold leading-snug">{item.name}</p>
+                    <p className="mt-0.5 text-[13px] text-muted tabular">
+                      {item.qty} {item.unit} × {formatRupiah(item.unitPrice)}
+                    </p>
                   </div>
+                  <p className="shrink-0 text-[15px] font-bold tabular">
+                    {formatRupiah(item.subtotal)}
+                  </p>
                 </li>
               ))}
             </ul>
 
-            <div className="flex items-center justify-between border-t border-line bg-surface-muted/50 px-4 py-3.5">
-              <span className="text-[12px] font-medium text-muted">Total Pesanan</span>
-              <span className="text-[20px] font-semibold leading-none text-brand tabular">
+            <div className="flex items-end justify-between gap-3 border-t border-line px-4 pt-2 pb-6">
+              <span className="pb-2 text-[16px] font-semibold">Total Pesanan</span>
+              <span className="garis-dua text-[22px] font-bold leading-none tabular">
                 {formatRupiah(order.total)}
               </span>
             </div>
           </section>
 
-          <section
-            aria-label="Catatan pesanan"
-            className="rounded-2xl border border-line bg-surface p-4 card-shadow"
-          >
-            <div className="flex items-center gap-2">
-              <span className="grid size-8 place-items-center rounded-lg bg-surface-muted text-muted">
-                <StickyNote className="size-4" />
-              </span>
-              <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted">
-                Catatan Pembeli
-              </p>
-            </div>
-            <p className="mt-2.5 text-[12px] leading-relaxed text-foreground">
+          <section aria-label="Catatan pesanan" className="border border-line bg-surface px-4 py-3">
+            <h2 className="flex items-center gap-1.5 text-[13px] font-semibold">
+              <StickyNote className="size-4 text-muted" aria-hidden />
+              Catatan Pembeli
+            </h2>
+            <p className="mt-2 text-[14px] leading-relaxed text-foreground">
               {order.notes || "Tidak ada catatan untuk pesanan ini."}
             </p>
           </section>
         </div>
 
         <div className="flex flex-col gap-4">
-          <section
-            aria-label="Data pembeli"
-            className="rounded-2xl border border-line bg-surface p-4 card-shadow"
-          >
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted">
-              Data Pembeli
-            </p>
+          <section aria-label="Data pembeli" className="border border-line bg-surface px-4 py-3">
+            <h2 className="text-[13px] font-semibold">Data Pembeli</h2>
             <div className="mt-3 flex items-center gap-2.5">
-              <span className="grid size-10 place-items-center rounded-lg bg-brand-soft text-[12px] font-semibold text-brand">
+              <span className="grid size-10 shrink-0 place-items-center rounded-[6px] bg-brand-soft text-[13px] font-bold text-brand">
                 {getInitials(order.buyerName)}
               </span>
               <div className="min-w-0">
-                <p className="truncate text-[13px] font-semibold">{order.buyerName}</p>
-                <p className="text-[11px] text-muted">{order.buyerPhone}</p>
+                <p className="truncate text-[15px] font-semibold">{order.buyerName}</p>
+                <p className="text-[13px] tabular text-muted">{order.buyerPhone}</p>
               </div>
             </div>
 
@@ -229,42 +206,38 @@ export default function WaOrderDetailPage() {
               href={`https://wa.me/${waNumber}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-3 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-line bg-surface text-[11.5px] font-medium text-foreground transition-colors hover:border-brand/30 hover:text-brand"
+              className="mt-3 inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-[6px] border border-line bg-surface text-[14px] font-semibold text-foreground transition-colors hover:bg-surface-muted"
             >
-              <MessageCircle className="size-3.5" />
+              <MessageCircle className="size-4" aria-hidden />
               Hubungi Pembeli
             </a>
           </section>
 
-          <section
-            aria-label="Aksi pesanan"
-            className="rounded-2xl border border-line bg-surface p-4 card-shadow"
-          >
+          <section aria-label="Aksi pesanan" className="border border-line bg-surface px-4 py-3">
             <div className="flex items-center justify-between gap-3">
-              <span className="text-[11.5px] text-muted">Total dibayar</span>
-              <span className="text-[20px] font-semibold leading-none text-brand tabular">
+              <span className="text-[13px] text-muted">Total dibayar</span>
+              <span className="text-[18px] font-bold leading-tight tabular">
                 {formatRupiah(order.total)}
               </span>
             </div>
 
             {isCompleted ? (
-              <div className="mt-4 flex h-11 items-center justify-center gap-1.5 rounded-lg bg-success-soft text-[12.5px] font-semibold text-success">
-                <CheckCircle2 className="size-4" />
+              <div className="mt-4 flex h-11 items-center justify-center gap-1.5 rounded-[6px] border border-success/30 bg-success-soft text-[14px] font-semibold text-success">
+                <CheckCircle2 className="size-4" aria-hidden />
                 Pesanan sudah diproses
               </div>
             ) : (
               <button
                 type="button"
                 onClick={processOrder}
-                className="mt-4 inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-brand px-4 text-[12.5px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
+                className="mt-4 inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-[6px] bg-brand px-4 text-[15px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
               >
-                <ShoppingCart className="size-4" />
+                <ShoppingCart className="size-4" aria-hidden />
                 Proses ke Kasir
-                <ArrowRight className="size-4" />
               </button>
             )}
 
-            <p className="mt-2 text-center text-[10px] leading-relaxed text-muted">
+            <p className="mt-2 text-center text-[13px] leading-relaxed text-muted">
               {isCompleted
                 ? "Item pesanan sudah dimasukkan ke keranjang kasir."
                 : "Item pesanan masuk ke keranjang kasir dan pesanan ditandai selesai."}

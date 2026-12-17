@@ -74,39 +74,36 @@ export default function LaporanPage() {
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-[24px] font-semibold tracking-tight md:text-[28px]">Laporan</h1>
-          <p className="mt-0.5 text-[13px] text-muted md:text-[14px]">
+          <h1 className="text-[22px] font-bold leading-tight tracking-tight">Laporan</h1>
+          <p className="mt-1 max-w-md text-[14px] text-muted">
             Kondisi penjualan toko dalam sekali lihat.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <PeriodPicker value={range} onChange={setRange} />
-          <button
-            type="button"
-            onClick={handleExport}
-            disabled={exporting}
-            className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand px-3.5 text-[13px] font-semibold text-on-brand transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-70 disabled:shadow-none"
-          >
-            {exporting ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : (
-              <Download className="size-4" strokeWidth={2.2} />
-            )}
-            <span className="hidden sm:inline">{exporting ? "Menyiapkan…" : "Ekspor"}</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={handleExport}
+          disabled={exporting}
+          className="inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-4 text-[15px] font-semibold text-on-brand transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          {exporting ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <Download className="size-4" strokeWidth={2.2} />
+          )}
+          <span className="hidden sm:inline">{exporting ? "Menyiapkan…" : "Ekspor"}</span>
+        </button>
       </div>
 
       {!online && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-warning/30 bg-warning-soft px-3.5 py-2.5">
+        <div className="flex items-start gap-2.5 rounded-[6px] border border-warning/55 bg-warning-soft px-3.5 py-3">
           <WifiOff className="mt-0.5 size-4 shrink-0 text-warning" />
           <div>
-            <p className="text-[13px] font-semibold text-warning">Mode offline</p>
-            <p className="mt-0.5 text-[12px] leading-relaxed text-warning/90">
+            <p className="text-[14px] font-semibold text-warning">Mode offline</p>
+            <p className="mt-0.5 text-[13px] leading-relaxed text-warning/90">
               Laporan tetap tampil lengkap dari data di perangkat
               {pendingCount > 0
                 ? ` · ${pendingCount} transaksi menunggu sinkronisasi.`
@@ -116,14 +113,18 @@ export default function LaporanPage() {
         </div>
       )}
 
-      <TodaySummary summary={summary} />
+      <div className="flex flex-col gap-5">
+        <PeriodPicker value={range} onChange={setRange} />
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
-        <TrendChart range={range} />
-        <TopProducts range={range} />
+        <TodaySummary summary={summary} />
+
+        <div className="flex flex-col gap-5 xl:grid xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] xl:gap-10">
+          <TrendChart range={range} />
+          <TopProducts range={range} />
+        </div>
       </div>
 
-      <p className="text-center text-[12.5px] text-muted">
+      <p className="text-center text-[12px] text-muted">
         Angka pada halaman ini memakai data tiruan dan tidak dihitung sebagai omzet nyata.
       </p>
 

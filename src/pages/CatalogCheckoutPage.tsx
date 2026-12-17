@@ -7,7 +7,6 @@ import {
   MessageCircle,
   Send,
   ShoppingBag,
-  Store,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import WhatsAppMessagePreview from "../components/catalog/WhatsAppMessagePreview";
@@ -181,27 +180,27 @@ export default function CatalogCheckoutPage() {
     return (
       <div className="min-h-dvh bg-background">
         <div className="mx-auto w-full max-w-2xl px-4 py-6 sm:px-6">
-          <div className="rounded-2xl border border-line bg-surface p-6 text-center card-shadow sm:p-8">
+          <div className="border border-line bg-surface p-6 text-center sm:p-8">
             <span className="mx-auto grid size-16 place-items-center rounded-full bg-success-soft text-success">
               <CheckCircle2 className="size-8" />
             </span>
-            <h1 className="mt-4 text-[22px] font-semibold tracking-tight">
+            <h1 className="mt-4 text-[22px] font-bold tracking-tight">
               Pesanan sudah dikirim
             </h1>
-            <p className="mx-auto mt-1 max-w-md text-[12px] leading-relaxed text-muted">
+            <p className="mx-auto mt-1 max-w-md text-[14px] leading-relaxed text-muted">
               Pesanan atas nama {sent.buyerName} sudah diteruskan ke WhatsApp {storeProfile.name}.
               Pemilik toko akan menghubungi nomor {sent.buyerPhone}.
             </p>
 
-            <div className="mt-5 rounded-xl border border-line bg-surface-muted/60 p-4 text-left">
-              <div className="flex items-center justify-between gap-3 text-[12px] text-muted">
+            <div className="mt-5 border border-line bg-surface p-4 text-left">
+              <div className="flex items-center justify-between gap-3 text-[13px] text-muted">
                 <span>{itemCountLabel(sent.items)}</span>
-                <span className="text-[16px] font-semibold text-brand tabular">
+                <span className="garis-dua text-[22px] font-bold leading-none tabular">
                   {formatRupiah(sent.total)}
                 </span>
               </div>
               {sent.parts.length > 1 && (
-                <p className="mt-2 text-[10.5px] text-muted">
+                <p className="mt-2 text-[13px] text-muted">
                   Pesan dipecah menjadi {sent.parts.length} bagian karena terlalu panjang.
                 </p>
               )}
@@ -211,16 +210,16 @@ export default function CatalogCheckoutPage() {
               <button
                 type="button"
                 onClick={copyParts}
-                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-4 text-[12px] font-medium text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
+                className="inline-flex h-11 items-center justify-center gap-1.5 rounded-[6px] border border-line bg-surface px-4 text-[14px] font-semibold text-foreground transition-colors hover:bg-surface-muted"
               >
                 <Copy className="size-4" />
                 Salin pesan
               </button>
               <Link
                 to="/katalog"
-                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-brand px-4 text-[12px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
+                className="inline-flex h-14 items-center justify-center gap-2 rounded-[6px] bg-brand px-5 text-[15px] font-bold text-on-brand transition-colors hover:bg-brand-strong"
               >
-                <ShoppingBag className="size-4" />
+                <ShoppingBag className="size-[18px]" strokeWidth={2.2} />
                 Kembali ke katalog
               </Link>
             </div>
@@ -236,12 +235,9 @@ export default function CatalogCheckoutPage() {
     return (
       <div className="min-h-dvh bg-background">
         <div className="mx-auto w-full max-w-2xl px-4 py-6 sm:px-6">
-          <div className="rounded-2xl border border-line bg-surface px-6 py-14 text-center card-shadow">
-            <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-surface-muted text-muted">
-              <Store className="size-7" />
-            </span>
-            <p className="mt-3 text-[14px] font-semibold">Katalog sedang tutup</p>
-            <p className="mx-auto mt-1 max-w-sm text-[11.5px] leading-relaxed text-muted">
+          <div className="border border-line bg-surface px-6 py-14 text-center">
+            <p className="text-[16px] font-semibold">Katalog sedang tutup</p>
+            <p className="mx-auto mt-1 max-w-sm text-[14px] leading-relaxed text-muted">
               Toko belum menerima pesanan online saat ini. Hubungi toko melalui WhatsApp
               untuk memesan langsung.
             </p>
@@ -252,9 +248,9 @@ export default function CatalogCheckoutPage() {
               )}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-5 inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand px-4 text-[12px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
+              className="mt-5 inline-flex h-14 items-center gap-2 rounded-[6px] bg-brand px-5 text-[15px] font-bold text-on-brand transition-colors hover:bg-brand-strong"
             >
-              <MessageCircle className="size-4" />
+              <MessageCircle className="size-[18px]" strokeWidth={2.2} />
               Hubungi Toko
             </a>
           </div>
@@ -269,23 +265,20 @@ export default function CatalogCheckoutPage() {
         <div className="mx-auto w-full max-w-2xl px-4 py-6 sm:px-6">
           <Link
             to="/katalog"
-            className="inline-flex items-center gap-1.5 text-[12px] font-medium text-muted hover:text-brand"
+            className="inline-flex h-11 items-center gap-1.5 text-[14px] font-semibold text-muted hover:text-brand"
           >
-            <ArrowLeft className="size-3.5" />
+            <ArrowLeft className="size-4" />
             Katalog
           </Link>
 
-          <div className="mt-5 rounded-2xl border border-dashed border-line bg-surface px-6 py-16 text-center card-shadow">
-            <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-surface-muted text-muted">
-              <ShoppingBag className="size-7" />
-            </span>
-            <p className="mt-3 text-[13px] font-medium">Belum ada pesanan</p>
-            <p className="mx-auto mt-1 max-w-sm text-[11.5px] leading-relaxed text-muted">
+          <div className="mt-5 grid place-items-center border border-dashed border-line bg-surface px-6 py-16 text-center">
+            <p className="text-[16px] font-semibold">Belum ada pesanan</p>
+            <p className="mx-auto mt-1 max-w-sm text-[14px] leading-relaxed text-muted">
               Pilih produk di katalog terlebih dahulu sebelum mengisi data pembeli.
             </p>
             <Link
               to="/katalog"
-              className="mt-5 inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand px-4 text-[12px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
+              className="mt-5 inline-flex h-14 items-center gap-2 rounded-[6px] bg-brand px-5 text-[15px] font-bold text-on-brand transition-colors hover:bg-brand-strong"
             >
               Buka katalog
             </Link>
@@ -300,17 +293,15 @@ export default function CatalogCheckoutPage() {
       <div className="mx-auto w-full max-w-4xl px-4 py-4 sm:px-6 sm:py-6">
         <Link
           to="/katalog/keranjang"
-          className="inline-flex items-center gap-1.5 text-[12px] font-medium text-muted transition-colors hover:text-brand"
+          className="inline-flex h-11 items-center gap-1.5 text-[14px] font-semibold text-muted transition-colors hover:text-brand"
         >
-          <ArrowLeft className="size-3.5" />
+          <ArrowLeft className="size-4" />
           Keranjang
         </Link>
 
-        <div className="mt-4">
-          <h1 className="text-[22px] font-semibold tracking-tight sm:text-[26px]">
-            Data Pesanan
-          </h1>
-          <p className="mt-0.5 text-[12px] text-muted">
+        <div className="mt-2 border-b border-line pb-4">
+          <h1 className="text-[22px] font-bold tracking-tight">Data Pesanan</h1>
+          <p className="mt-0.5 text-[13px] text-muted">
             Lengkapi data pembeli lalu kirim pesanan ke WhatsApp toko.
           </p>
         </div>
@@ -319,12 +310,10 @@ export default function CatalogCheckoutPage() {
           onSubmit={handleSubmit}
           className="mt-5 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]"
         >
-          <section className="rounded-2xl border border-line bg-surface p-4 card-shadow sm:p-5">
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted">
-              Data Pembeli
-            </p>
+          <section className="border border-line bg-surface p-4 sm:p-5">
+            <h2 className="text-[16px] font-bold">Data Pembeli</h2>
 
-            <label htmlFor="buyer-name" className="mt-3 block text-[11px] font-semibold text-muted">
+            <label htmlFor="buyer-name" className="mt-4 block text-[13px] font-semibold text-muted">
               Nama pembeli
             </label>
             <input
@@ -333,17 +322,17 @@ export default function CatalogCheckoutPage() {
               onChange={(event) => setBuyerName(event.target.value)}
               maxLength={100}
               placeholder="Contoh: Bu Sari"
-              className={`mt-1 h-10 w-full rounded-lg border bg-surface-muted px-3 text-[12.5px] outline-none transition-colors focus:bg-surface focus:ring-2 ${
+              className={`mt-1 h-11 w-full rounded-[6px] border bg-surface px-3 text-[15px] outline-none transition-colors focus:border-brand ${
                 errors.buyerName
-                  ? "border-danger focus:border-danger focus:ring-danger/10"
-                  : "border-line focus:border-brand focus:ring-brand/10"
+                  ? "border-danger"
+                  : "border-line"
               }`}
             />
             {errors.buyerName && (
-              <p className="mt-1 text-[10.5px] font-medium text-danger">{errors.buyerName}</p>
+              <p className="mt-1 text-[13px] font-semibold text-danger">{errors.buyerName}</p>
             )}
 
-            <label htmlFor="buyer-phone" className="mt-3 block text-[11px] font-semibold text-muted">
+            <label htmlFor="buyer-phone" className="mt-3 block text-[13px] font-semibold text-muted">
               Nomor WhatsApp
             </label>
             <input
@@ -354,17 +343,17 @@ export default function CatalogCheckoutPage() {
               onChange={(event) => setBuyerPhone(event.target.value)}
               maxLength={20}
               placeholder="Contoh: 0812-3456-7890"
-              className={`mt-1 h-10 w-full rounded-lg border bg-surface-muted px-3 text-[12.5px] outline-none transition-colors focus:bg-surface focus:ring-2 ${
+              className={`mt-1 h-11 w-full rounded-[6px] border bg-surface px-3 text-[15px] outline-none transition-colors focus:border-brand ${
                 errors.buyerPhone
-                  ? "border-danger focus:border-danger focus:ring-danger/10"
-                  : "border-line focus:border-brand focus:ring-brand/10"
+                  ? "border-danger"
+                  : "border-line"
               }`}
             />
             {errors.buyerPhone && (
-              <p className="mt-1 text-[10.5px] font-medium text-danger">{errors.buyerPhone}</p>
+              <p className="mt-1 text-[13px] font-semibold text-danger">{errors.buyerPhone}</p>
             )}
 
-            <label htmlFor="order-notes" className="mt-3 block text-[11px] font-semibold text-muted">
+            <label htmlFor="order-notes" className="mt-3 block text-[13px] font-semibold text-muted">
               Catatan <span className="font-normal">(opsional)</span>
             </label>
             <textarea
@@ -374,25 +363,23 @@ export default function CatalogCheckoutPage() {
               rows={3}
               maxLength={300}
               placeholder="Contoh: Tanpa gula, ambil sore."
-              className="mt-1 w-full resize-none rounded-lg border border-line bg-surface-muted px-3 py-2 text-[12.5px] outline-none transition-colors placeholder:text-muted focus:border-brand focus:bg-surface focus:ring-2 focus:ring-brand/10"
+              className="mt-1 w-full resize-none rounded-[6px] border border-line bg-surface px-3 py-2 text-[15px] outline-none transition-colors placeholder:text-muted focus:border-brand"
             />
 
-            <div className="mt-3 flex items-center gap-1.5 text-[10px] text-muted">
-              <Lock className="size-3" />
+            <div className="mt-3 flex items-center gap-1.5 text-[13px] text-muted">
+              <Lock className="size-3.5" />
               Pesanan dikirim melalui WhatsApp toko.
             </div>
           </section>
 
-          <aside className="rounded-2xl border border-line bg-surface p-4 card-shadow">
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted">
-              Ringkasan Pesanan
-            </p>
+          <aside className="border border-line bg-surface p-4">
+            <h2 className="text-[16px] font-bold">Ringkasan Pesanan</h2>
 
             <ul className="mt-3 space-y-2">
               {lines.map(({ product, qty }) => (
-                <li key={product.id} className="flex items-start justify-between gap-2 text-[11.5px]">
+                <li key={product.id} className="flex items-start justify-between gap-2 text-[13px]">
                   <span className="min-w-0 text-muted">
-                    <span className="block truncate font-medium text-foreground">
+                    <span className="block truncate font-semibold text-foreground">
                       {product.name}
                     </span>
                     {qty} × {formatRupiah(product.price)}
@@ -404,22 +391,22 @@ export default function CatalogCheckoutPage() {
               ))}
             </ul>
 
-            <div className="mt-3 flex items-center justify-between border-t border-dashed border-line pt-2.5 text-[13px]">
-              <span className="font-semibold">Total ({itemCount} item)</span>
-              <span className="text-[22px] font-semibold leading-none text-brand tabular">
+            <div className="mt-3 flex items-end justify-between border-t border-line pt-3">
+              <span className="text-[16px] font-semibold">Total ({itemCount} item)</span>
+              <span className="garis-dua text-[clamp(2rem,3.4vw,2.5rem)] font-bold leading-none tabular">
                 {formatRupiah(subtotal)}
               </span>
             </div>
 
             <button
               type="submit"
-              className="mt-4 inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-brand px-4 text-[12.5px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
+              className="mt-4 inline-flex h-14 w-full items-center justify-center gap-2 rounded-[6px] bg-brand px-5 text-[16px] font-bold text-on-brand transition-colors hover:bg-brand-strong"
             >
-              <Send className="size-4" />
+              <Send className="size-[18px]" strokeWidth={2.2} />
               Kirim Pesanan via WhatsApp
             </button>
 
-            <p className="mt-2 text-center text-[10px] leading-relaxed text-muted">
+            <p className="mt-2 text-center text-[12px] leading-relaxed text-muted">
               Total dihitung otomatis sebelum pesanan dikirim.
             </p>
           </aside>

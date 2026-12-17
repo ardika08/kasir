@@ -1,15 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import {
-  ArrowUpRight,
-  ChevronRight,
-  Clock3,
-  Inbox,
-  Info,
-  MessageCircle,
-  Settings2,
-  ShoppingBag,
-  Wallet,
-} from "lucide-react";
+import { useMemo, useState } from "react";
+import { ChevronRight, Info, MessageCircle, Settings2, ShoppingBag } from "lucide-react";
 import { Link } from "react-router-dom";
 import CatalogSettingsModal from "../components/wa-order/CatalogSettingsModal";
 import OrderStatusBadge from "../components/wa-order/OrderStatusBadge";
@@ -34,13 +24,6 @@ export default function WaOrderPage() {
   const [status, setStatus] = useState<StatusFilter>("all");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!toast) return;
-
-    const timer = window.setTimeout(() => setToast(null), 3200);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
 
   const handleSaveSettings = (next: CatalogSettings) => {
     setSettings(next);
@@ -88,86 +71,66 @@ export default function WaOrderPage() {
       label: "Pesanan Baru",
       value: formatNumber(newOrders),
       helper: "menunggu diproses",
-      icon: MessageCircle,
-      iconClass: "bg-warning-soft text-warning",
+      figure: false,
     },
     {
       key: "total",
       label: "Total Pesanan",
       value: formatNumber(orders.length),
       helper: "dari katalog online",
-      icon: ShoppingBag,
-      iconClass: "bg-brand-soft text-brand",
+      figure: false,
     },
     {
       key: "value",
       label: "Nilai Pesanan",
       value: formatRupiah(orderValue),
       helper: "tidak termasuk batal",
-      icon: Wallet,
-      iconClass: "bg-success-soft text-success",
+      figure: true,
     },
   ];
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-[22px] font-semibold tracking-tight md:text-[26px]">
+          <h1 className="text-[22px] font-bold leading-tight tracking-tight">
             Pesanan Masuk
           </h1>
-          <div className="mt-0.5 flex flex-wrap items-center gap-2">
-            <p className="text-[12px] text-muted md:text-[13px]">
-              Pesanan dari katalog online langsung masuk ke daftar ini.
-            </p>
-            <span
-              className={[
-                "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold",
-                isActive
-                  ? "bg-success-soft text-success"
-                  : "bg-warning-soft text-warning",
-              ].join(" ")}
-            >
-              <span
-                className={`size-1.5 rounded-full ${isActive ? "bg-success" : "bg-warning"}`}
-                aria-hidden="true"
-              />
-              Katalog {isActive ? "aktif" : "nonaktif"}
-            </span>
-          </div>
+          <p className="mt-1 max-w-md text-[13px] text-muted">
+            Pesanan dari katalog online langsung masuk ke daftar ini.
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
-            className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-line bg-surface px-3.5 text-[12px] font-semibold text-muted shadow-sm transition-colors hover:bg-surface-muted hover:text-foreground"
+            className="inline-flex h-11 items-center gap-1.5 rounded-[6px] border border-line bg-surface px-3.5 text-[14px] font-semibold text-foreground transition-colors hover:bg-surface-muted"
           >
             <Settings2 className="size-4" />
             Pengaturan
           </button>
           <Link
             to="/katalog"
-            className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-line bg-surface px-4 text-[12px] font-semibold text-muted shadow-sm transition-colors hover:bg-surface-muted hover:text-foreground"
+            className="inline-flex h-11 items-center gap-1.5 rounded-[6px] border border-line bg-surface px-3.5 text-[14px] font-semibold text-foreground transition-colors hover:bg-surface-muted"
           >
-            <ArrowUpRight className="size-4" />
+            <ShoppingBag className="size-4" />
             Lihat Katalog
           </Link>
         </div>
       </div>
 
       {!isActive && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-warning/20 bg-warning-soft px-3 py-2.5">
-          <p className="flex items-start gap-2 text-[11px] leading-relaxed text-warning">
-            <Info className="mt-0.5 size-3.5 shrink-0" />
+        <div className="flex flex-wrap items-start justify-between gap-2.5 rounded-[6px] border border-warning/55 bg-warning-soft px-3.5 py-3">
+          <p className="flex items-start gap-2.5 text-[13px] leading-relaxed text-warning">
+            <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
             Katalog sedang nonaktif. Pembeli akan melihat halaman katalog tutup.
           </p>
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
-            className="inline-flex h-7 items-center gap-1 rounded-md bg-warning px-2 text-[10.5px] font-semibold text-white transition-opacity hover:opacity-90"
+            className="h-11 shrink-0 rounded-[6px] border border-warning/55 bg-warning px-3.5 text-[14px] font-semibold text-white transition-colors hover:bg-warning/90"
           >
-            <Settings2 className="size-3" />
             Buka pengaturan
           </button>
         </div>
@@ -175,39 +138,26 @@ export default function WaOrderPage() {
 
       <section
         aria-label="Ringkasan pesanan"
-        className="grid grid-cols-3 gap-2.5 lg:gap-3"
+        className="grid grid-cols-3 divide-x divide-line border-y border-line"
       >
-        {stats.map((stat) => {
-          const Icon = stat.icon;
-
-          return (
-            <div
-              key={stat.key}
-              className="rounded-2xl border border-line bg-surface p-2.5 card-shadow sm:p-3.5 lg:p-4"
+        {stats.map((stat) => (
+          <div key={stat.key} className="min-w-0 px-3 py-3">
+            <p className="text-[13px] font-semibold text-muted">{stat.label}</p>
+            <p
+              className={[
+                "mt-1 truncate text-[22px] font-bold leading-tight tabular",
+                stat.figure ? "text-brand" : "text-foreground",
+              ].join(" ")}
             >
-              <div className="flex items-start justify-between gap-2">
-                <p className="pt-0.5 text-[9px] font-semibold uppercase tracking-[0.06em] text-muted sm:text-[10px] lg:text-[10.5px]">
-                  {stat.label}
-                </p>
-                <span
-                  className={`grid size-6 shrink-0 place-items-center rounded-md sm:size-8 sm:rounded-lg lg:size-9 ${stat.iconClass}`}
-                >
-                  <Icon className="size-3 sm:size-4" />
-                </span>
-              </div>
-              <p className="mt-1.5 truncate text-[15px] font-semibold leading-none tracking-tight tabular sm:text-[22px] lg:text-[26px]">
-                {stat.value}
-              </p>
-              <p className="mt-1 truncate text-[9px] text-muted sm:text-[10.5px]">
-                {stat.helper}
-              </p>
-            </div>
-          );
-        })}
+              {stat.value}
+            </p>
+            <p className="mt-0.5 truncate text-[13px] text-muted">{stat.helper}</p>
+          </div>
+        ))}
       </section>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex items-center gap-1 overflow-x-auto border-b border-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {statusTabs.map((tab) => {
             const count = tab.value === "all" ? orders.length : counts[tab.value];
             const active = status === tab.value;
@@ -219,41 +169,34 @@ export default function WaOrderPage() {
                 onClick={() => setStatus(tab.value)}
                 aria-pressed={active}
                 className={[
-                  "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-medium transition-colors",
+                  "-mb-px inline-flex h-11 shrink-0 items-center gap-1.5 border-b-[3px] px-3 text-[15px] transition-colors",
                   active
-                    ? "border-brand bg-brand-soft text-brand"
-                    : "border-line bg-surface text-muted hover:bg-surface-muted hover:text-foreground",
+                    ? "border-brand font-bold text-brand"
+                    : "border-transparent font-medium text-muted hover:text-foreground",
                 ].join(" ")}
               >
                 {tab.label}
-                <span
-                  className={[
-                    "rounded px-1 text-[10px] font-semibold tabular",
-                    active ? "bg-brand/10 text-brand" : "bg-surface-muted text-muted",
-                  ].join(" ")}
-                >
-                  {count}
+                <span className="text-[13px] font-medium text-muted tabular">
+                  {formatNumber(count)}
                 </span>
               </button>
             );
           })}
         </div>
 
-        <p className="inline-flex items-center gap-1 text-[11px] text-muted">
-          <Clock3 className="size-3.5" />
+        <p className="inline-flex items-center gap-1.5 text-[13px] text-muted">
+          <MessageCircle className="size-4" aria-hidden />
           Diurutkan dari pesanan terbaru
         </p>
       </div>
 
       {filtered.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-line bg-surface px-6 py-16 text-center card-shadow">
-          <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-surface-muted text-muted">
-            <Inbox className="size-7" />
-          </span>
-          <p className="mt-3 text-[13px] font-medium">
+        <div className="border border-line bg-surface px-6 py-16 text-center">
+          <ShoppingBag className="mx-auto size-6 text-muted" aria-hidden />
+          <p className="mt-3 text-[16px] font-semibold">
             {orders.length === 0 ? "Belum ada pesanan masuk" : "Tidak ada pesanan di tab ini"}
           </p>
-          <p className="mx-auto mt-1 max-w-sm text-[11.5px] leading-relaxed text-muted">
+          <p className="mx-auto mt-1 max-w-sm text-[14px] leading-relaxed text-muted">
             {orders.length === 0
               ? "Bagikan link katalog ke pembeli. Pesanan yang dikirim akan muncul otomatis di sini."
               : "Coba pilih tab lain untuk melihat pesanan dengan status berbeda."}
@@ -261,19 +204,19 @@ export default function WaOrderPage() {
           {orders.length === 0 && (
             <Link
               to="/katalog"
-              className="mt-5 inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand px-4 text-[12px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
+              className="mt-5 inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-4 text-[15px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
             >
-              <ShoppingBag className="size-4" />
+              <ShoppingBag className="size-4" aria-hidden />
               Buka katalog
             </Link>
           )}
         </div>
       ) : (
-        <section aria-label="Daftar pesanan masuk" className="flex flex-col gap-2.5">
+        <ul className="divide-y divide-line border-y border-line">
           {filtered.map((order) => (
-            <OrderCard key={order.id} order={order} />
+            <OrderRow key={order.id} order={order} />
           ))}
-        </section>
+        </ul>
       )}
 
       {settingsOpen && (
@@ -289,71 +232,38 @@ export default function WaOrderPage() {
   );
 }
 
-function OrderCard({ order }: { order: CatalogOrder }) {
+function OrderRow({ order }: { order: CatalogOrder }) {
   return (
-    <article className="rounded-2xl border border-line bg-surface p-4 card-shadow">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-2.5">
-          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-soft text-[11px] font-semibold text-brand">
-            {getInitials(order.buyerName)}
+    <li>
+      <Link
+        to={`/wa-order/${order.id}`}
+        className="flex min-h-[44px] items-center gap-3 px-4 py-2.5 transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-brand"
+      >
+        <span className="grid size-8 shrink-0 place-items-center rounded-[6px] bg-brand-soft text-[12px] font-bold text-brand">
+          {getInitials(order.buyerName)}
+        </span>
+
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center justify-between gap-2">
+            <span className="truncate text-[15px] font-semibold">{order.buyerName}</span>
+            <OrderStatusBadge status={order.status} />
           </span>
-          <div className="min-w-0">
-            <p className="truncate text-[13px] font-semibold">{order.buyerName}</p>
-            <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[10.5px] text-muted">
-              <span>{order.buyerPhone}</span>
-              <span aria-hidden="true">·</span>
-              <span>{formatDateTime(order.createdAt)}</span>
-            </p>
-          </div>
-        </div>
-
-        <OrderStatusBadge status={order.status} />
-      </div>
-
-      <ul className="mt-3 space-y-1 rounded-xl bg-surface-muted/70 px-3 py-2.5">
-        {order.items.map((item) => (
-          <li
-            key={`${order.id}-${item.productId}`}
-            className="flex items-start justify-between gap-3 text-[11.5px]"
-          >
-            <span className="min-w-0 text-muted">
-              <span className="font-medium text-foreground">{item.name}</span>
-              <span className="text-muted">
-                {" "}
-                × {item.qty} {item.unit}
-              </span>
+          <span className="mt-0.5 flex items-center gap-x-1.5 text-[13px] text-muted">
+            <span className="tabular">{formatDateTime(order.createdAt)}</span>
+            <span className="size-1.5 rounded-full bg-line" aria-hidden />
+            <span className="tabular">
+              {formatNumber(order.items.reduce((sum, item) => sum + item.qty, 0))} item
             </span>
-            <span className="shrink-0 font-medium tabular">{formatRupiah(item.subtotal)}</span>
-          </li>
-        ))}
-      </ul>
+          </span>
+        </span>
 
-      <div className="mt-3 flex flex-wrap items-end justify-between gap-2">
-        <p className="min-w-0 text-[10.5px] leading-relaxed text-muted">
-          {order.notes ? (
-            <>
-              <span className="font-medium text-foreground">Catatan:</span> {order.notes}
-            </>
-          ) : (
-            "Tanpa catatan"
-          )}
-        </p>
-        <div className="flex items-center gap-3">
-          <div className="text-right">
-            <p className="text-[10px] uppercase tracking-[0.06em] text-muted">Total</p>
-            <p className="text-[16px] font-semibold leading-tight text-brand tabular">
-              {formatRupiah(order.total)}
-            </p>
-          </div>
-          <Link
-            to={`/wa-order/${order.id}`}
-            className="inline-flex h-8 items-center gap-0.5 rounded-lg border border-line bg-surface px-2.5 text-[11px] font-medium text-muted transition-colors hover:border-brand/30 hover:text-brand"
-          >
-            Detail
-            <ChevronRight className="size-3.5" />
-          </Link>
-        </div>
-      </div>
-    </article>
+        <span className="flex shrink-0 items-center gap-1">
+          <span className="text-right text-[15px] font-bold tabular">
+            {formatRupiah(order.total)}
+          </span>
+          <ChevronRight className="size-4 text-muted/60" aria-hidden />
+        </span>
+      </Link>
+    </li>
   );
 }

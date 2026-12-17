@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
-import { Check, Mail, UserPlus, X } from "lucide-react";
+import { Check, UserPlus, X } from "lucide-react";
 import type { UserRole } from "../../data/users";
 import { roleOptions } from "../../data/users";
 
@@ -94,57 +94,55 @@ export default function UserFormModal({
 
   const inputClass = (hasError: boolean) =>
     [
-      "mt-1 h-10 w-full rounded-lg border bg-surface-muted px-3 text-[12.5px] outline-none transition-colors focus:bg-surface focus:ring-2",
-      hasError
-        ? "border-danger focus:border-danger focus:ring-danger/10"
-        : "border-line focus:border-brand focus:ring-brand/10",
+      "mt-1.5 h-11 w-full rounded-[6px] border bg-surface px-3 text-[15px] outline-none transition-colors placeholder:text-muted focus-visible:outline-none",
+      hasError ? "border-danger focus:border-danger" : "border-line focus:border-brand",
     ].join(" ");
 
-  const dialogRef = useFocusTrap<HTMLDivElement>();
+  const labelClass = "text-[13px] font-semibold";
+  const fieldError = (message?: string) =>
+    message ? <p className="mt-1.5 text-[13px] font-medium text-danger">{message}</p> : null;
+
+  const dialogRef = useFocusTrap<HTMLFormElement>();
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-4"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div
+      <form
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="user-form-title"
-        className="max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-line bg-surface shadow-2xl"
+        onSubmit={handleSubmit}
+        className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-[8px] border border-line bg-surface"
       >
         <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <span className="grid size-10 place-items-center rounded-lg bg-brand-soft text-brand">
-              <UserPlus className="size-5" />
-            </span>
-            <div>
-              <h2 id="user-form-title" className="text-[14px] font-semibold">
-                Tambah Pengguna Baru
-              </h2>
-              <p className="text-[11px] text-muted">
-                Undang staf dan tentukan perannya di toko.
-              </p>
-            </div>
+          <div>
+            <h2 id="user-form-title" className="text-[18px] font-bold leading-tight">
+              Tambah Pengguna Baru
+            </h2>
+            <p className="mt-0.5 text-[13px] text-muted">
+              Undang staf dan tentukan perannya di toko.
+            </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="grid size-8 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
+            className="grid size-11 shrink-0 place-items-center rounded-[6px] text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
             aria-label="Tutup form pengguna"
           >
-            <X className="size-4" />
+            <X className="size-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit}>
-          <div className="space-y-3 px-4 py-4">
+        <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto p-5">
+          <div className="space-y-4">
             <div>
-              <label htmlFor="user-name" className="text-[11px] font-semibold text-muted">
+              <label htmlFor="user-name" className={labelClass}>
                 Nama lengkap
               </label>
               <input
@@ -153,21 +151,17 @@ export default function UserFormModal({
                 value={name}
                 onChange={(event) => {
                   setName(event.target.value);
-                  if (errors.name) {
-                    setErrors((current) => ({ ...current, name: undefined }));
-                  }
+                  if (errors.name) setErrors((current) => ({ ...current, name: undefined }));
                 }}
                 maxLength={80}
                 placeholder="Contoh: Siti Rahma"
                 className={inputClass(Boolean(errors.name))}
               />
-              {errors.name && (
-                <p className="mt-1 text-[10.5px] font-medium text-danger">{errors.name}</p>
-              )}
+              {fieldError(errors.name)}
             </div>
 
             <div>
-              <label htmlFor="user-email" className="text-[11px] font-semibold text-muted">
+              <label htmlFor="user-email" className={labelClass}>
                 Email
               </label>
               <input
@@ -176,21 +170,17 @@ export default function UserFormModal({
                 value={email}
                 onChange={(event) => {
                   setEmail(event.target.value);
-                  if (errors.email) {
-                    setErrors((current) => ({ ...current, email: undefined }));
-                  }
+                  if (errors.email) setErrors((current) => ({ ...current, email: undefined }));
                 }}
                 maxLength={120}
                 placeholder="nama@tokoku.id"
                 className={inputClass(Boolean(errors.email))}
               />
-              {errors.email && (
-                <p className="mt-1 text-[10.5px] font-medium text-danger">{errors.email}</p>
-              )}
+              {fieldError(errors.email)}
             </div>
 
             <div>
-              <label htmlFor="user-phone" className="text-[11px] font-semibold text-muted">
+              <label htmlFor="user-phone" className={labelClass}>
                 Nomor WhatsApp
               </label>
               <input
@@ -200,25 +190,22 @@ export default function UserFormModal({
                 value={phone}
                 onChange={(event) => {
                   setPhone(event.target.value);
-                  if (errors.phone) {
-                    setErrors((current) => ({ ...current, phone: undefined }));
-                  }
+                  if (errors.phone) setErrors((current) => ({ ...current, phone: undefined }));
                 }}
                 maxLength={20}
                 placeholder="Contoh: 0812-3456-7890"
                 className={inputClass(Boolean(errors.phone))}
               />
-              {errors.phone && (
-                <p className="mt-1 text-[10.5px] font-medium text-danger">{errors.phone}</p>
-              )}
+              {fieldError(errors.phone)}
             </div>
 
             <div>
-              <p className="text-[11px] font-semibold text-muted">Peran & akses</p>
+              <p id="user-role-label" className={labelClass}>
+                Peran &amp; akses
+              </p>
               <div className="mt-1.5 space-y-1.5">
                 {assignableRoles.map((option) => {
                   const selected = role === option.value;
-
                   return (
                     <button
                       key={option.value}
@@ -226,29 +213,21 @@ export default function UserFormModal({
                       aria-pressed={selected}
                       onClick={() => setRole(option.value)}
                       className={[
-                        "flex w-full items-start gap-2.5 rounded-xl border p-2.5 text-left transition-colors",
-                        selected
-                          ? "border-brand bg-brand-soft/60"
-                          : "border-line bg-surface hover:border-brand/30",
+                        "flex w-full items-start gap-2.5 rounded-[6px] border p-3 text-left transition-colors",
+                        selected ? "border-brand bg-brand-soft/60" : "border-line bg-surface hover:border-brand/30",
                       ].join(" ")}
                     >
                       <span
                         className={[
-                          "mt-0.5 grid size-6 shrink-0 place-items-center rounded-md",
-                          selected
-                            ? "bg-brand text-on-brand"
-                            : "bg-surface-muted text-muted",
+                          "mt-0.5 grid size-5 shrink-0 place-items-center rounded-[4px]",
+                          selected ? "bg-brand text-on-brand" : "border border-line text-muted",
                         ].join(" ")}
                       >
-                        {selected ? (
-                          <Check className="size-3.5" strokeWidth={3} />
-                        ) : (
-                          <Mail className="size-3.5" />
-                        )}
+                        {selected && <Check className="size-3.5" strokeWidth={3} />}
                       </span>
                       <span className="min-w-0">
-                        <span className="block text-[12px] font-semibold">{option.label}</span>
-                        <span className="block text-[10.5px] leading-relaxed text-muted">
+                        <span className="block text-[15px] font-semibold">{option.label}</span>
+                        <span className="block text-[13px] leading-relaxed text-muted">
                           {option.description}
                         </span>
                       </span>
@@ -258,30 +237,31 @@ export default function UserFormModal({
               </div>
             </div>
 
-            <p className="rounded-lg bg-surface-muted px-3 py-2 text-[10.5px] leading-relaxed text-muted">
+            <p className="rounded-[6px] border border-line bg-surface-muted/60 px-3 py-2.5 text-[13px] leading-relaxed text-muted">
               Pengguna baru masuk daftar dengan status <strong>Diundang</strong> sampai
               akunnya diaktifkan.
             </p>
           </div>
+        </div>
 
-          <div className="flex items-center justify-end gap-2 border-t border-line px-4 py-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="h-9 rounded-lg border border-line px-3.5 text-[11.5px] font-medium text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
-            >
-              Batal
-            </button>
-            <button
-              type="submit"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand px-4 text-[11.5px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
-            >
-              <UserPlus className="size-3.5" />
-              Tambah & Undang
-            </button>
-          </div>
-        </form>
-      </div>
+        <div className="flex items-center justify-end gap-2 border-t border-line px-4 py-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="h-11 rounded-[6px] border border-line px-4 text-[15px] font-semibold text-foreground transition-colors hover:bg-surface-muted"
+          >
+            Batal
+          </button>
+          <button
+            type="submit"
+            className="inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-4 text-[15px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
+          >
+            <UserPlus className="size-4" strokeWidth={2.2} />
+            Tambah &amp; Undang
+          </button>
+        </div>
+      </form>
     </div>
   );
 }
+

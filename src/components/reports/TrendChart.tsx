@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { BarChart3, TrendingUp } from "lucide-react";
+import { BarChart3 } from "lucide-react";
 import {
   dailyTrend,
   monthlyTrend,
@@ -93,7 +93,6 @@ export default function TrendChart({ range }: TrendChartProps) {
 
   const currentPath = buildSmoothPath(currentPoints);
   const previousPath = buildSmoothPath(previousPoints);
-  const areaPath = `${currentPath} L 100 100 L 0 100 Z`;
 
   const periodLabel = mode === "daily" ? "7 hari terakhir" : "6 bulan terakhir";
   const activePoint = activeIndex !== null ? series[activeIndex] : null;
@@ -117,35 +116,28 @@ export default function TrendChart({ range }: TrendChartProps) {
             }
       : undefined;
 
+  const modeTab = (active: boolean) =>
+    [
+      "-mb-px inline-flex h-11 shrink-0 items-center border-b-[3px] px-3 text-[15px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px]",
+      active
+        ? "border-brand font-bold text-brand"
+        : "border-transparent font-medium text-muted hover:text-foreground",
+    ].join(" ");
+
   return (
     <section
       aria-label="Tren penjualan"
-      className="flex min-w-0 flex-col rounded-2xl border border-line bg-surface p-4 card-shadow md:p-5"
+      className="flex min-w-0 flex-col border-t border-line"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3 pt-3">
         <div className="min-w-0">
-          <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-muted">
-            Tren Penjualan
-          </p>
-          <div className="mt-1.5 flex flex-wrap items-center gap-2">
-            <p className="text-[24px] font-semibold leading-none tracking-tight tabular md:text-[27px]">
-              {formatRupiah(total)}
-            </p>
-            <span className="inline-flex items-center gap-0.5 rounded-full bg-success-soft px-1.5 py-0.5 text-[12px] font-semibold text-success">
-              <TrendingUp className="size-2.5" strokeWidth={2.5} />
-              {delta.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%
-            </span>
-          </div>
-          <p className="mt-1 text-[12.5px] text-muted">
+          <h2 className="text-[16px] font-bold leading-tight">Tren Penjualan</h2>
+          <p className="mt-0.5 text-[13px] text-muted">
             {periodLabel} · {formatRangeLabel(range)}
           </p>
         </div>
 
-        <div
-          className="flex items-center gap-0.5 rounded-lg border border-line bg-surface-muted p-0.5"
-          role="group"
-          aria-label="Tampilan grafik"
-        >
+        <div className="flex items-center gap-0.5 border-b border-line" role="group" aria-label="Tampilan grafik">
           <button
             type="button"
             aria-pressed={mode === "daily"}
@@ -153,12 +145,7 @@ export default function TrendChart({ range }: TrendChartProps) {
               setMode("daily");
               setActiveIndex(null);
             }}
-            className={[
-              "h-7 rounded-md px-2.5 text-[12px] transition-colors",
-              mode === "daily"
-                ? "bg-surface font-semibold text-brand shadow-sm"
-                : "font-medium text-muted hover:text-foreground",
-            ].join(" ")}
+            className={modeTab(mode === "daily")}
           >
             Harian
           </button>
@@ -169,25 +156,33 @@ export default function TrendChart({ range }: TrendChartProps) {
               setMode("monthly");
               setActiveIndex(null);
             }}
-            className={[
-              "h-7 rounded-md px-2.5 text-[12px] transition-colors",
-              mode === "monthly"
-                ? "bg-surface font-semibold text-brand shadow-sm"
-                : "font-medium text-muted hover:text-foreground",
-            ].join(" ")}
+            className={modeTab(mode === "monthly")}
           >
             Bulanan
           </button>
         </div>
       </div>
 
-      <div className="mt-3 flex items-center gap-4 text-[12px] text-muted">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[22px] font-bold leading-tight tabular">{formatRupiah(total)}</p>
+        <span
+          className={[
+            "text-[13px] font-semibold",
+            delta >= 0 ? "text-success" : "text-danger",
+          ].join(" ")}
+        >
+          {delta >= 0 ? "+" : ""}
+          {delta.toLocaleString("id-ID", { maximumFractionDigits: 1 })}% dari periode lalu
+        </span>
+      </div>
+
+      <div className="mt-1 flex items-center gap-4 text-[12px] text-muted">
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-brand" />
+          <span className="size-2 rounded-full bg-brand" aria-hidden />
           Periode ini
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-warning" />
+          <span className="size-2 rounded-full bg-muted" aria-hidden />
           Periode lalu
         </span>
       </div>
@@ -195,18 +190,16 @@ export default function TrendChart({ range }: TrendChartProps) {
       {series.length === 0 ? (
         <div className="grid min-h-52 flex-1 place-items-center py-8 text-center">
           <div>
-            <span className="mx-auto grid size-12 place-items-center rounded-xl bg-surface-muted text-muted">
-              <BarChart3 className="size-6" />
-            </span>
-            <p className="mt-2.5 text-[14px] font-medium">Belum ada data penjualan</p>
-            <p className="mt-1 text-[12.5px] text-muted">
+            <BarChart3 className="mx-auto size-6 text-muted" aria-hidden />
+            <p className="mt-3 text-[15px] font-semibold">Belum ada data penjualan</p>
+            <p className="mt-1 text-[13px] text-muted">
               Grafik akan muncul setelah ada transaksi pada periode ini.
             </p>
           </div>
         </div>
       ) : (
         <>
-          <div className="mt-4 flex min-w-0 gap-2">
+          <div className="mt-3 flex min-w-0 gap-2">
             <div className="relative h-[170px] w-10 shrink-0 sm:h-[200px]">
               {[1, 0.75, 0.5, 0.25, 0].map((ratio) => (
                 <span
@@ -227,13 +220,6 @@ export default function TrendChart({ range }: TrendChartProps) {
                   className="absolute inset-0 h-full w-full overflow-visible"
                   aria-hidden
                 >
-                  <defs>
-                    <linearGradient id="trend-area" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="var(--brand)" stopOpacity="0.16" />
-                      <stop offset="100%" stopColor="var(--brand)" stopOpacity="0" />
-                    </linearGradient>
-                  </defs>
-
                   {[0, 25, 50, 75, 100].map((y) => (
                     <line
                       key={y}
@@ -243,21 +229,19 @@ export default function TrendChart({ range }: TrendChartProps) {
                       y2={y}
                       stroke="var(--line)"
                       strokeWidth="1"
-                      strokeDasharray="3 4"
                       vectorEffect="non-scaling-stroke"
                     />
                   ))}
 
-                  <path d={areaPath} fill="url(#trend-area)" />
                   <path
                     d={previousPath}
                     fill="none"
-                    stroke="var(--warning)"
+                    stroke="var(--muted)"
                     strokeWidth="1.6"
                     strokeDasharray="4 4"
                     strokeLinecap="round"
                     vectorEffect="non-scaling-stroke"
-                    opacity="0.8"
+                    opacity="0.7"
                   />
                   <path
                     d={currentPath}
@@ -269,19 +253,6 @@ export default function TrendChart({ range }: TrendChartProps) {
                     vectorEffect="non-scaling-stroke"
                   />
                 </svg>
-
-                {currentPoints.map((point, index) => (
-                  <span
-                    key={`dot-${series[index].label}`}
-                    className={[
-                      "pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface transition-all",
-                      activeIndex === index
-                        ? "size-2.5 bg-brand"
-                        : "size-1.5 bg-brand",
-                    ].join(" ")}
-                    style={{ left: `${point.x}%`, top: `${point.y}%` }}
-                  />
-                ))}
 
                 <div className="absolute inset-0 flex">
                   {series.map((point, index) => (
@@ -310,11 +281,11 @@ export default function TrendChart({ range }: TrendChartProps) {
                       style={{ left: `${activePosition.x}%`, top: `${activePosition.y}%` }}
                     />
                     <div
-                      className="pointer-events-none absolute z-20 min-w-36 rounded-lg border border-line bg-surface px-2.5 py-2 text-[12px] shadow-lg shadow-black/10 dark:shadow-black/40"
+                      className="pointer-events-none absolute z-20 min-w-36 rounded-[6px] border border-line bg-surface px-2.5 py-2 text-[12px] shadow-[0_12px_32px_-12px_rgb(0_0_0/0.25)]"
                       style={tooltipStyle}
                       role="status"
                     >
-                      <p className="text-[12px] font-medium uppercase tracking-wide text-muted">
+                      <p className="text-[12px] font-semibold uppercase tracking-wide text-muted">
                         {activePoint.fullLabel}
                       </p>
                       <p className="mt-1 flex items-center justify-between gap-3">
@@ -329,7 +300,7 @@ export default function TrendChart({ range }: TrendChartProps) {
                       {activePrevious && (
                         <p className="mt-0.5 flex items-center justify-between gap-3">
                           <span className="inline-flex items-center gap-1 text-muted">
-                            <span className="size-1.5 rounded-full bg-warning" />
+                            <span className="size-1.5 rounded-full bg-muted" />
                             Periode lalu
                           </span>
                           <span className="font-medium tabular text-muted">
@@ -346,7 +317,7 @@ export default function TrendChart({ range }: TrendChartProps) {
                 {series.map((point) => (
                   <span
                     key={`label-${mode}-${point.label}`}
-                    className="truncate text-center text-[12px] font-medium text-muted"
+                    className="truncate text-center text-[12px] text-muted"
                   >
                     {point.label}
                   </span>
@@ -355,12 +326,12 @@ export default function TrendChart({ range }: TrendChartProps) {
             </div>
           </div>
 
-          <div className="mt-3 flex items-center justify-between border-t border-dashed border-line pt-2.5">
-            <span className="text-[12px] text-muted">
+          <div className="mt-3 flex items-center justify-between border-t border-line py-2.5 text-[13px] text-muted">
+            <span>
               Total {mode === "daily" ? "7 hari" : "6 bulan"} · periode lalu{" "}
-              {formatRupiah(previousTotal)}
+              <span className="tabular">{formatRupiah(previousTotal)}</span>
             </span>
-            <span className="text-[13px] font-semibold tabular">{formatRupiah(total)}</span>
+            <span className="font-semibold text-foreground tabular">{formatRupiah(total)}</span>
           </div>
         </>
       )}

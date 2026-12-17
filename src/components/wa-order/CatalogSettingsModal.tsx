@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
-import { Check, MessageCircle, Settings2, Store, X } from "lucide-react";
+import { Check, MessageCircle, Store, X } from "lucide-react";
 import Switch from "../ui/Switch";
 import type {
   CatalogSettings,
@@ -61,7 +61,7 @@ export default function CatalogSettingsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-4"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
@@ -72,64 +72,66 @@ export default function CatalogSettingsModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="catalog-settings-title"
-        className="max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-line bg-surface shadow-2xl"
+        className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-[8px] border border-line bg-surface"
       >
-        <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <span className="grid size-10 place-items-center rounded-lg bg-brand-soft text-brand">
-              <Settings2 className="size-5" />
-            </span>
-            <div>
-              <h2 id="catalog-settings-title" className="text-[14px] font-semibold">
-                Pengaturan Katalog
-              </h2>
-              <p className="text-[11px] text-muted">
-                Atur status katalog dan tujuan pesanan WhatsApp.
-              </p>
-            </div>
+        <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-3.5">
+          <div className="min-w-0">
+            <h2 id="catalog-settings-title" className="text-[18px] font-bold leading-tight">
+              Pengaturan Katalog
+            </h2>
+            <p className="mt-0.5 text-[13px] text-muted">
+              Atur status katalog dan tujuan pesanan WhatsApp.
+            </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="grid size-8 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
+            className="grid size-11 shrink-0 place-items-center rounded-[6px] text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
             aria-label="Tutup pengaturan"
           >
-            <X className="size-4" />
+            <X className="size-5" />
           </button>
         </div>
 
-        <div className="space-y-4 px-4 py-4">
-          <section className="rounded-xl border border-line bg-surface-muted/50 p-3.5">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-[12.5px] font-semibold">Katalog Online</p>
-                <p className="mt-0.5 text-[10.5px] leading-relaxed text-muted">
-                  Saat aktif, pembeli bisa melihat produk dan mengirim pesanan lewat
-                  link katalog.
-                </p>
-              </div>
-              <Switch
-                checked={isActive}
-                onChange={setIsActive}
-                aria-label="Aktifkan katalog online"
-              />
+        <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-5 py-4">
+          <div
+            className="flex items-center gap-3 rounded-[6px] border border-line bg-surface-muted/60 px-3 py-3"
+            onClick={() => setIsActive((current) => !current)}
+          >
+            <div className="min-w-0">
+              <p id="catalog-active-label" className="text-[15px] font-semibold">
+                Katalog Online
+              </p>
+              <p id="catalog-active-helper" className="mt-0.5 text-[13px] leading-relaxed text-muted">
+                Saat aktif, pembeli bisa melihat produk dan mengirim pesanan lewat link katalog.
+              </p>
             </div>
-            <p
-              className={[
-                "mt-2 inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-semibold",
-                isActive ? "bg-success-soft text-success" : "bg-warning-soft text-warning",
-              ].join(" ")}
-            >
-              {isActive ? "Katalog aktif" : "Katalog nonaktif"}
-            </p>
-          </section>
+            <Switch
+              checked={isActive}
+              onChange={setIsActive}
+              aria-labelledby="catalog-active-label"
+              aria-describedby="catalog-active-helper"
+              className="ml-auto"
+            />
+          </div>
 
-          <section>
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted">
-              Nomor WhatsApp Tujuan
-            </p>
+          <p className="mt-1.5 text-[13px] font-medium text-muted">
+            {isActive ? (
+              <span className="inline-flex items-center gap-1.5 text-success">
+                <Check className="size-4" strokeWidth={2.5} aria-hidden />
+                Katalog aktif
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 text-warning">
+                Katalog nonaktif
+              </span>
+            )}
+          </p>
 
-            <div className="mt-2 space-y-2">
+          <div className="mt-4">
+            <p className="text-[13px] font-semibold">Nomor WhatsApp Tujuan</p>
+
+            <div className="mt-2 grid gap-2">
               <button
                 type="button"
                 aria-pressed={mode === "store"}
@@ -138,24 +140,35 @@ export default function CatalogSettingsModal({
                   setError(null);
                 }}
                 className={[
-                  "flex w-full items-start gap-2.5 rounded-xl border p-3 text-left transition-colors",
+                  "flex min-h-[44px] w-full items-center gap-2.5 rounded-[6px] border px-3 text-left transition-colors",
                   mode === "store"
-                    ? "border-brand bg-brand-soft/60"
-                    : "border-line bg-surface hover:border-brand/30",
+                    ? "border-brand bg-brand-soft/40"
+                    : "border-line bg-surface hover:bg-surface-muted",
                 ].join(" ")}
               >
-                <span
+                <Store
                   className={[
-                    "mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg",
-                    mode === "store" ? "bg-brand text-on-brand" : "bg-surface-muted text-muted",
+                    "size-4 shrink-0",
+                    mode === "store" ? "text-brand" : "text-muted",
                   ].join(" ")}
-                >
-                  <Store className="size-4" />
-                </span>
+                  aria-hidden
+                />
                 <span className="min-w-0">
-                  <span className="block text-[12px] font-semibold">Nomor toko</span>
-                  <span className="block text-[11px] text-muted">{storeProfile.phone}</span>
+                  <span
+                    className={[
+                      "block text-[15px] font-semibold",
+                      mode === "store" ? "text-brand" : "text-foreground",
+                    ].join(" ")}
+                  >
+                    Nomor toko
+                  </span>
+                  <span className="block text-[13px] tabular text-muted">
+                    {storeProfile.phone}
+                  </span>
                 </span>
+                {mode === "store" && (
+                  <Check className="ml-auto size-4 shrink-0 text-brand" strokeWidth={2.5} aria-hidden />
+                )}
               </button>
 
               <button
@@ -163,34 +176,43 @@ export default function CatalogSettingsModal({
                 aria-pressed={mode === "custom"}
                 onClick={() => setMode("custom")}
                 className={[
-                  "flex w-full items-start gap-2.5 rounded-xl border p-3 text-left transition-colors",
+                  "flex min-h-[44px] w-full items-center gap-2.5 rounded-[6px] border px-3 text-left transition-colors",
                   mode === "custom"
-                    ? "border-brand bg-brand-soft/60"
-                    : "border-line bg-surface hover:border-brand/30",
+                    ? "border-brand bg-brand-soft/40"
+                    : "border-line bg-surface hover:bg-surface-muted",
                 ].join(" ")}
               >
-                <span
+                <MessageCircle
                   className={[
-                    "mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg",
-                    mode === "custom" ? "bg-brand text-on-brand" : "bg-surface-muted text-muted",
+                    "size-4 shrink-0",
+                    mode === "custom" ? "text-brand" : "text-muted",
                   ].join(" ")}
-                >
-                  <MessageCircle className="size-4" />
-                </span>
+                  aria-hidden
+                />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[12px] font-semibold">Nomor lain</span>
-                  <span className="block text-[11px] text-muted">
+                  <span
+                    className={[
+                      "block text-[15px] font-semibold",
+                      mode === "custom" ? "text-brand" : "text-foreground",
+                    ].join(" ")}
+                  >
+                    Nomor lain
+                  </span>
+                  <span className="block text-[13px] text-muted">
                     Teruskan pesanan ke nomor WhatsApp lain.
                   </span>
                 </span>
+                {mode === "custom" && (
+                  <Check className="ml-auto size-4 shrink-0 text-brand" strokeWidth={2.5} aria-hidden />
+                )}
               </button>
             </div>
 
             {mode === "custom" && (
-              <div className="mt-2.5">
+              <div className="mt-3">
                 <label
                   htmlFor="catalog-custom-number"
-                  className="text-[11px] font-semibold text-muted"
+                  className="block text-[13px] font-semibold"
                 >
                   Nomor WhatsApp tujuan
                 </label>
@@ -206,44 +228,42 @@ export default function CatalogSettingsModal({
                   maxLength={20}
                   placeholder="Contoh: 0812-7777-8888"
                   className={[
-                    "mt-1 h-10 w-full rounded-lg border bg-surface-muted px-3 text-[12.5px] outline-none transition-colors focus:bg-surface focus:ring-2",
-                    error
-                      ? "border-danger focus:border-danger focus:ring-danger/10"
-                      : "border-line focus:border-brand focus:ring-brand/10",
+                    "mt-1.5 h-11 w-full rounded-[6px] border bg-surface px-3 text-[15px] outline-none transition-colors placeholder:text-muted focus:border-brand focus-visible:outline-none",
+                    error ? "border-danger" : "border-line",
                   ].join(" ")}
                 />
                 {error ? (
-                  <p className="mt-1 text-[10.5px] font-medium text-danger">{error}</p>
+                  <p className="mt-1.5 text-[13px] font-medium text-danger">{error}</p>
                 ) : (
-                  <p className="mt-1 text-[10.5px] text-muted">
+                  <p className="mt-1.5 text-[13px] text-muted">
                     Boleh format 08… atau 62…, tanpa spasi.
                   </p>
                 )}
               </div>
             )}
-          </section>
+          </div>
 
           {!isActive && (
-            <p className="rounded-lg bg-warning-soft px-3 py-2 text-[10.5px] leading-relaxed text-warning">
+            <p className="mt-4 rounded-[6px] border border-warning/30 bg-warning-soft px-3 py-2 text-[13px] leading-relaxed text-warning">
               Katalog nonaktif akan menampilkan halaman “Katalog sedang tutup” ke pembeli.
             </p>
           )}
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-line px-4 py-3">
+        <div className="flex items-center justify-end gap-2 border-t border-line px-5 py-3">
           <button
             type="button"
             onClick={onClose}
-            className="h-9 rounded-lg border border-line px-3.5 text-[11.5px] font-medium text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
+            className="h-11 rounded-[6px] border border-line px-4 text-[15px] font-semibold text-foreground transition-colors hover:bg-surface-muted"
           >
             Batal
           </button>
           <button
             type="button"
             onClick={handleSave}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand px-4 text-[11.5px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
+            className="inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-4 text-[15px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
           >
-            <Check className="size-3.5" strokeWidth={3} />
+            <Check className="size-4" strokeWidth={2.5} aria-hidden />
             Simpan Pengaturan
           </button>
         </div>

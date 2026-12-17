@@ -1,14 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import {
-  ArrowRight,
-  Copy,
-  Info,
-  MapPin,
-  MessageCircle,
-  Phone,
-  Share2,
-  Store,
-} from "lucide-react";
+import { ArrowRight, MapPin, Phone } from "lucide-react";
 import { Link } from "react-router-dom";
 import Toast from "../components/ui/Toast";
 import { catalogWhatsAppUrl } from "../data/catalog-settings";
@@ -18,7 +9,7 @@ import { useInventory } from "../hooks/useInventory";
 import { useCatalogCart } from "../hooks/useCatalogCart";
 import { useCatalogSettings } from "../hooks/useCatalogSettings";
 import { copyToClipboard } from "../lib/clipboard";
-import { formatRupiah } from "../lib/format";
+import { formatNumber, formatRupiah } from "../lib/format";
 import { useTheme } from "../lib/hooks";
 
 type CatalogToast = {
@@ -30,7 +21,8 @@ export default function CatalogPage() {
   useTheme();
 
   const { products } = useInventory();
-  const { lines, getQuantity, addProduct, itemCount, subtotal } = useCatalogCart(products);
+  const { lines, getQuantity, addProduct, increase, decrease, itemCount, subtotal } =
+    useCatalogCart(products);
   const { settings, isActive, whatsappNumber } = useCatalogSettings();
   const [activeCategory, setActiveCategory] = useState("all");
   const [toast, setToast] = useState<CatalogToast | null>(null);
@@ -75,61 +67,21 @@ export default function CatalogPage() {
     }
   };
 
-  const handleShare = async () => {
-    const url = window.location.href;
-    const title = `Katalog ${storeProfile.name}`;
-
-    try {
-      if (typeof navigator.share === "function") {
-        await navigator.share({ title, url });
-        setToast({ tone: "success", message: "Tautan katalog dibagikan." });
-        return;
-      }
-
-      await copyToClipboard(url);
-      setToast({ tone: "success", message: "Tautan katalog disalin ke clipboard." });
-    } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") return;
-
-      try {
-        await copyToClipboard(url);
-        setToast({ tone: "success", message: "Tautan katalog disalin ke clipboard." });
-      } catch {
-        setToast({ tone: "error", message: "Tautan gagal dibagikan. Coba lagi." });
-      }
-    }
-  };
-
   if (!isActive) {
     return (
       <div className="min-h-dvh bg-background">
         <div className="mx-auto w-full max-w-2xl px-4 py-6 sm:px-6">
-          <header className="rounded-2xl border border-line bg-surface p-5 text-center card-shadow sm:p-6">
-            <span className="mx-auto grid size-14 place-items-center rounded-xl bg-brand text-lg font-bold tracking-wide text-on-brand">
-              {storeProfile.initials}
-            </span>
-            <p className="mt-3 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">
-              Katalog Online
-            </p>
-            <h1 className="mt-0.5 text-[23px] font-semibold tracking-tight">
-              {storeProfile.name}
-            </h1>
-            <p className="mt-1.5 flex items-center justify-center gap-1.5 text-[11.5px] text-muted">
+          <header className="border-b border-line pb-5">
+            <h1 className="text-[22px] font-bold leading-tight">{storeProfile.name}</h1>
+            <p className="mt-1 flex items-center gap-1.5 text-[13px] text-muted">
               <MapPin className="size-3.5 shrink-0" />
               {storeProfile.address}
             </p>
-            <span className="mt-3 inline-flex items-center gap-1 rounded-md bg-warning-soft px-2 py-1 text-[10px] font-semibold text-warning">
-              <span className="size-1.5 rounded-full bg-warning" aria-hidden="true" />
-              Katalog nonaktif
-            </span>
           </header>
 
-          <main className="mt-4 rounded-2xl border border-line bg-surface px-6 py-12 text-center card-shadow">
-            <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-surface-muted text-muted">
-              <Store className="size-7" />
-            </span>
-            <h2 className="mt-3 text-[15px] font-semibold">Katalog sedang tutup</h2>
-            <p className="mx-auto mt-1 max-w-sm text-[11.5px] leading-relaxed text-muted">
+          <main className="mt-5 border border-line bg-surface px-5 py-10 text-center">
+            <p className="text-[16px] font-semibold">Katalog sedang tutup</p>
+            <p className="mx-auto mt-1 max-w-sm text-[14px] leading-relaxed text-muted">
               Toko belum menerima pesanan online saat ini. Hubungi toko melalui WhatsApp
               untuk memesan langsung.
             </p>
@@ -140,16 +92,15 @@ export default function CatalogPage() {
               )}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-5 inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand px-4 text-[12px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
+              className="mt-5 inline-flex h-14 items-center gap-2 rounded-[6px] bg-brand px-5 text-[15px] font-bold text-on-brand transition-colors hover:bg-brand-strong"
             >
-              <MessageCircle className="size-4" />
               Hubungi Toko
             </a>
           </main>
 
-          <footer className="mt-8 border-t border-line pt-4 text-center">
-            <p className="text-[10px] text-muted">
-              Dibuat dengan <span className="font-semibold text-foreground">KasirPro</span> ·
+          <footer className="mt-6 border-t border-line pt-4 text-center">
+            <p className="text-[12px] text-muted">
+              Pesan lewat <span className="font-semibold text-foreground">KasirPro</span> ·
               Lebih dari Sekadar Kasir.
             </p>
           </footer>
@@ -160,159 +111,149 @@ export default function CatalogPage() {
 
   return (
     <div className="min-h-dvh bg-background">
-      <div className={`mx-auto w-full max-w-6xl px-4 pt-4 sm:px-6 sm:pt-6 ${lines.length > 0 ? "pb-28" : "pb-8"}`}>
-        <header className="rounded-2xl border border-line bg-surface p-4 card-shadow sm:p-6">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div className="flex min-w-0 items-start gap-3.5">
-              <span className="grid size-14 shrink-0 place-items-center rounded-xl bg-brand text-lg font-bold tracking-wide text-on-brand">
-                {storeProfile.initials}
-              </span>
+      <div
+        className={`mx-auto w-full max-w-6xl px-4 pt-4 sm:px-6 sm:pt-6 ${
+          lines.length > 0 ? "pb-28" : "pb-8"
+        }`}
+      >
+        <header className="border-b border-line pb-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="text-[22px] font-bold leading-tight sm:text-[22px]">
+                {storeProfile.name}
+              </h1>
+              <p className="mt-1 flex items-center gap-1.5 text-[13px] text-muted">
+                <MapPin className="size-3.5 shrink-0" />
+                <span className="truncate">{storeProfile.address}</span>
+              </p>
+              <p className="mt-0.5 flex items-center gap-1.5 text-[13px] text-muted">
+                <Phone className="size-3.5 shrink-0" />
+                {whatsappNumber}
+              </p>
+            </div>
 
-              <div className="min-w-0">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">
-                  Katalog Online
-                </p>
-                <h1 className="mt-0.5 text-[23px] font-semibold leading-tight tracking-tight sm:text-[27px]">
-                  {storeProfile.name}
-                </h1>
-                <p className="mt-1.5 flex items-center gap-1.5 text-[11.5px] text-muted">
-                  <MapPin className="size-3.5 shrink-0" />
-                  <span className="truncate">{storeProfile.address}</span>
-                </p>
-                <p className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-muted">
-                  <Phone className="size-3.5 shrink-0" />
-                  {whatsappNumber}
+            <button
+              type="button"
+              onClick={handleCopyLink}
+              className="inline-flex h-11 items-center justify-center rounded-[6px] border border-line bg-surface px-3.5 text-[14px] font-semibold text-foreground transition-colors hover:bg-surface-muted"
+            >
+              Salin tautan
+            </button>
+          </div>
+
+          <p className="mt-2 text-[12px] text-muted">
+            Silakan lihat produk di bawah ini. Pesanan diproses langsung oleh toko melalui
+            WhatsApp.
+          </p>
+        </header>
+
+        <main className="mt-3">
+          <div className="flex items-stretch border-b border-line">
+            <div
+              className="-mb-px flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]"
+              role="group"
+              aria-label="Kategori produk"
+            >
+              <button
+                type="button"
+                aria-pressed={activeCategory === "all"}
+                onClick={() => setActiveCategory("all")}
+                className={[
+                  "inline-flex h-11 shrink-0 items-center gap-1.5 border-b-[3px] px-3 text-[15px] transition-colors",
+                  activeCategory === "all"
+                    ? "border-brand font-bold text-brand"
+                    : "border-transparent font-medium text-muted hover:text-foreground",
+                ].join(" ")}
+              >
+                Semua
+                <span className="text-[13px] font-medium text-muted tabular">
+                  {availableProducts.length}
+                </span>
+              </button>
+
+              {availableCategories.map((category) => {
+                const active = activeCategory === category.id;
+
+                return (
+                  <button
+                    key={category.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setActiveCategory(category.id)}
+                    className={[
+                      "inline-flex h-11 shrink-0 items-center gap-1.5 border-b-[3px] px-3 text-[15px] transition-colors",
+                      active
+                        ? "border-brand font-bold text-brand"
+                        : "border-transparent font-medium text-muted hover:text-foreground",
+                    ].join(" ")}
+                  >
+                    {category.name}
+                    <span className="text-[13px] font-medium text-muted tabular">
+                      {category.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <p className="sr-only" aria-live="polite">
+            Menampilkan {visibleProducts.length} produk
+          </p>
+
+          {visibleProducts.length === 0 ? (
+            <div className="grid place-items-center border-b border-line py-14 text-center">
+              <div className="max-w-xs px-4">
+                <p className="text-[16px] font-semibold">Belum ada produk tersedia</p>
+                <p className="mt-1 text-[14px] text-muted">
+                  Produk yang aktif dan memiliki stok akan tampil di katalog ini.
                 </p>
               </div>
             </div>
-
-            <div className="flex flex-col gap-2 sm:shrink-0 sm:flex-row">
-              <button
-                type="button"
-                onClick={handleShare}
-                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-brand px-4 text-[12px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
-              >
-                <Share2 className="size-4" />
-                Bagikan katalog
-              </button>
-              <button
-                type="button"
-                onClick={handleCopyLink}
-                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-3.5 text-[12px] font-medium text-muted transition-colors hover:border-brand/30 hover:text-brand"
-              >
-                <Copy className="size-4" />
-                Salin tautan
-              </button>
-            </div>
-          </div>
-
-          <div className="mt-4 flex items-start gap-2 rounded-xl bg-surface-muted px-3 py-2.5">
-            <Info className="mt-0.5 size-4 shrink-0 text-brand" />
-            <p className="text-[11px] leading-relaxed text-muted">
-              Silakan lihat produk di bawah ini. Pesanan diproses langsung oleh toko melalui
-              WhatsApp.
-            </p>
-          </div>
-        </header>
-
-        <main className="mt-5">
-          <div className="flex flex-wrap items-end justify-between gap-2 px-0.5">
-            <div>
-              <h2 className="text-[15px] font-semibold">Produk Tersedia</h2>
-              <p className="text-[11px] text-muted">
-                {visibleProducts.length} produk siap dipesan
-              </p>
-            </div>
-          </div>
-
-          <div className="scrollbar-thin -mx-1 mt-3 flex gap-1.5 overflow-x-auto px-1 pb-1">
-            <button
-              type="button"
-              onClick={() => setActiveCategory("all")}
-              className={[
-                "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[11.5px] transition-colors",
-                activeCategory === "all"
-                  ? "bg-brand font-semibold text-on-brand"
-                  : "border border-line bg-surface font-medium text-muted hover:border-brand/30 hover:text-foreground",
-              ].join(" ")}
-            >
-              Semua
-              <span className="rounded bg-white/20 px-1 py-px text-[9.5px] font-medium text-white">
-                {availableProducts.length}
-              </span>
-            </button>
-
-            {availableCategories.map((category) => {
-              const active = activeCategory === category.id;
-
-              return (
-                <button
-                  key={category.id}
-                  type="button"
-                  onClick={() => setActiveCategory(category.id)}
-                  className={[
-                    "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[11.5px] transition-colors",
-                    active
-                      ? "bg-brand font-semibold text-on-brand"
-                      : "border border-line bg-surface font-medium text-muted hover:border-brand/30 hover:text-foreground",
-                  ].join(" ")}
-                >
-                  {category.name}
-                  <span
-                    className={[
-                      "rounded px-1 py-px text-[9.5px] font-medium",
-                      active ? "bg-white/20 text-white" : "bg-surface-muted text-muted",
-                    ].join(" ")}
-                  >
-                    {category.count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          {visibleProducts.length === 0 ? (
-            <div className="mt-4 rounded-2xl border border-dashed border-line bg-surface px-6 py-14 text-center">
-              <p className="text-[13px] font-medium">Belum ada produk tersedia</p>
-              <p className="mx-auto mt-1 max-w-sm text-[11.5px] leading-relaxed text-muted">
-                Produk yang aktif dan memiliki stok akan tampil di katalog ini.
-              </p>
-            </div>
           ) : (
-            <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+            <div className="grid grid-cols-2 border-l border-line sm:grid-cols-3 lg:grid-cols-4 [&>*]:border-b [&>*]:border-r [&>*]:border-line">
               {visibleProducts.map((product) => (
                 <CatalogProductCard
                   key={product.id}
                   product={product}
                   quantity={getQuantity(product.id)}
                   onAdd={addProduct}
+                  onIncrease={increase}
+                  onDecrease={decrease}
                 />
               ))}
             </div>
           )}
         </main>
 
-        <footer className="mt-8 border-t border-line pt-4 text-center">
-          <p className="text-[10px] text-muted">
-            Dibuat dengan <span className="font-semibold text-foreground">KasirPro</span> ·
+        <footer className="mt-6 border-t border-line pt-4 text-center">
+          <p className="text-[12px] text-muted">
+            Pesan lewat <span className="font-semibold text-foreground">KasirPro</span> ·
             Lebih dari Sekadar Kasir.
           </p>
         </footer>
       </div>
 
       {lines.length > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 backdrop-blur-md">
-          <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-            <div>
-              <p className="text-[10.5px] text-muted">{itemCount} item dipilih</p>
-              <p className="text-[15px] font-semibold tabular">{formatRupiah(subtotal)}</p>
-            </div>
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-foreground bg-surface">
+          <div className="mx-auto flex w-full max-w-6xl items-stretch gap-3 px-4 py-2 sm:px-6">
             <Link
               to="/katalog/keranjang"
-              className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand px-4 text-[12px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
+              aria-label={`Lihat keranjang: ${formatNumber(itemCount)} barang, total ${formatRupiah(subtotal)}`}
+              className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-[6px] px-2 text-left transition-colors hover:bg-surface-muted"
             >
-              Lihat pesanan
-              <ArrowRight className="size-4" strokeWidth={2.2} />
+              <span className="min-w-0">
+                <span className="block text-[13px] text-muted tabular">
+                  {formatNumber(itemCount)} barang
+                </span>
+                <span className="block truncate text-[22px] font-bold leading-tight tabular">
+                  {formatRupiah(subtotal)}
+                </span>
+              </span>
+              <span className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-[6px] bg-brand px-4 text-[15px] font-bold text-on-brand transition-colors hover:bg-brand-strong">
+                Lihat keranjang
+                <ArrowRight className="size-4" strokeWidth={2.2} />
+              </span>
             </Link>
           </div>
         </div>
