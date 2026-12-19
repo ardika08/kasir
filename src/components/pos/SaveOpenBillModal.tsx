@@ -10,6 +10,8 @@ type SaveOpenBillModalProps = {
   onClose: () => void;
   /** Nama bill aktif saat menyimpan ulang Open Bill yang sedang dilanjutkan. */
   initialCustomerName?: string;
+  /** True bila sedang memperbarui Open Bill yang aktif (bukan menyimpan baru). */
+  isUpdating?: boolean;
 };
 
 export default function SaveOpenBillModal({
@@ -18,6 +20,7 @@ export default function SaveOpenBillModal({
   onSave,
   onClose,
   initialCustomerName = "",
+  isUpdating = false,
 }: SaveOpenBillModalProps) {
   const [customerName, setCustomerName] = useState(initialCustomerName);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -50,7 +53,8 @@ export default function SaveOpenBillModal({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [customerName, initialCustomerName, onClose]);
 
-  const isUpdating = initialCustomerName.trim().length > 0;
+  // F5: status "memperbarui" ditentukan dari bill aktif, bukan dari nama yang
+  // tidak kosong — bill tanpa nama yang dilanjutkan tetap "Perbarui".
   const actionLabel = isUpdating ? "Perbarui Open Bill" : "Simpan ke Open Bill";
 
   const handleSubmit = (event: FormEvent) => {

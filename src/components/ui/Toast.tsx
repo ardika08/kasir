@@ -9,10 +9,20 @@ type ToastProps = {
   message: string | null;
   tone?: "success" | "warning" | "neutral" | "error";
   action?: ToastAction;
+  /**
+   * "default" = tengah viewport; "column" = tengah kolom konten kiri untuk
+   * halaman yang memakai panel kanan (mis. Kasir), supaya toast tidak menutupi
+   * panel Pesanan di ≥lg. Di layar lain perilaku tetap sama dengan "default".
+   */
+  position?: "default" | "column";
 };
 
-export default function Toast({ message, tone = "success", action }: ToastProps) {
+export default function Toast({ message, tone = "success", action, position = "default" }: ToastProps) {
   const Icon = tone === "success" ? CheckCircle2 : tone === "neutral" ? Info : TriangleAlert;
+  // Geser pusat toast ke kiri sebesar (lebar panel − lebar sidebar ciut + gap) / 2.
+  // Sidebar ciut di Kasir = 76px; panel = 360px (lg) / 400px (xl); gap = 20px.
+  const columnShift =
+    "left-1/2 -translate-x-1/2 lg:translate-x-[calc(-50%_-_152px)] xl:translate-x-[calc(-50%_-_172px)]";
 
   return (
     <>
@@ -23,7 +33,7 @@ export default function Toast({ message, tone = "success", action }: ToastProps)
         {tone === "warning" || tone === "error" ? message : null}
       </div>
       {message && <div
-      className="print-hide fixed bottom-[calc(148px+env(safe-area-inset-bottom))] left-1/2 z-[60] flex w-max max-w-[min(32rem,calc(100vw-2rem))] -translate-x-1/2 items-center gap-2.5 rounded-[6px] bg-foreground px-4 py-2.5 text-[15px] font-semibold text-background shadow-[0_12px_32px_-12px_rgb(0_0_0/0.4)] md:bottom-[100px] lg:bottom-6"
+      className={`print-hide fixed bottom-[calc(148px+env(safe-area-inset-bottom))] z-[60] flex w-max max-w-[min(32rem,calc(100vw-2rem))] items-center gap-2.5 rounded-[6px] bg-foreground px-4 py-2.5 text-[15px] font-semibold text-background shadow-[0_12px_32px_-12px_rgb(0_0_0/0.4)] md:bottom-[100px] lg:bottom-6 ${position === "column" ? columnShift : "left-1/2 -translate-x-1/2"}`}
     >
       <Icon
         aria-hidden

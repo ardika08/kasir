@@ -28,19 +28,44 @@ import {
 import { enqueueSyncItem } from "../lib/sync-queue";
 import { decrementProductStock, loadInventoryProducts } from "../lib/inventory-storage";
 import { matchesKeyword, normalizeKeyword } from "../lib/search";
-import { allowsDecimalQty, type CartLine, type LineDiscount } from "../lib/cart";
+import { allowsDecimalQty, normalizeQty, type CartLine, type LineDiscount } from "../lib/cart";
 import { RESUME_NOTICE_KEY } from "./OpenBillPage";
 
 type UndoSnapshot = {
   lines: CartLine[];
   orderDiscount: LineDiscount | null;
   billId: string | null;
+  /** Bill yang dihapus dan perlu dikembalikan ke daftar Open Bill saat Urungkan. */
+  restoredBill?: StoredOpenBill | null;
 };
 
 function discountEquals(a: LineDiscount | null, b: LineDiscount | null): boolean {
   if (a === b) return true;
   if (!a || !b) return false;
   return a.type === b.type && a.value === b.value;
+}
+
+/**
+ * Gabung barang yang ditambah setelah "Kosongkan" ke snapshot lama saat Urungkan.
+ * Produk sama: qty dijumlah (clamp ke stok, dinormalisasi per satuan); produk baru
+ * ditambahkan sebagai baris baru. Diskon baris lama dipertahankan.
+ */
+function mergeCartLines(snapshotLines: CartLine[], currentLines: CartLine[]): CartLine[] {
+  const merged = snapshotLines.map((line) => ({ ...line }));
+  for (const added of currentLines) {
+    const index = merged.findIndex((line) => line.product.id === added.product.id);
+    if (index >= 0) {
+      const existing = merged[index];
+      const qty = Math.min(
+        normalizeQty(existing.qty + added.qty, existing.product.unit),
+        existing.product.stock,
+      );
+      merged[index] = { ...existing, qty };
+    } else {
+      merged.push({ ...added });
+    }
+  }
+  return merged;
 }
 
 /** Bandingkan isi pesanan untuk mendeteksi perubahan setelah snapshot undo. */
@@ -84,6 +109,11 @@ export default function KasirPage() {
   const undoSnapshotRef = useRef<UndoSnapshot | null>(null);
   const undoAfterRef = useRef<UndoSnapshot | null>(null);
   const undoExpectChangeRef = useRef(false);
+  // F2: mode gabung ("Kosongkan") membuat undo tetap sah selama toast; barang yang
+  // ditambah setelahnya digabung saat Urungkan. linesRef menyimpan isi terkini agar
+  // handler klik toast bisa membaca pesanan saat ini (bukan snapshot saat toast dibuat).
+  const undoMergeRef = useRef(false);
+  const linesRef = useRef<CartLine[]>([]);
 
   // F4: tombol pemicu lembar Pesanan untuk dikembalikan fokusnya saat ditutup manual.
   const sheetTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -107,6 +137,12 @@ export default function KasirPage() {
     total,
     itemCount,
   } = useCart(products);
+
+  // F2: sinkronkan isi pesanan terkini ke ref agar handler klik toast bisa
+  // membaca pesanan saat ini saat menggabungkan barang yang ditambah setelah aksi.
+  useEffect(() => {
+    linesRef.current = lines;
+  }, [lines]);
 
   // Produk nonaktif tidak dijual di kasir (tetap dipakai useCart agar isi
   // keranjang lama tidak hilang).
@@ -184,35 +220,47 @@ export default function KasirPage() {
     focusSearchAfterBill();
   }, [activeBillId, activeBill, clearCart, detachActiveBill, focusSearchAfterBill, itemCount, notify, orderDiscount, toOpenBillItems, total]);
 
-  const handleDetachDeleteBill = useCallback(() => {
-    if (activeBillId) removeOpenBill(activeBillId);
-    detachActiveBill();
-    clearCart();
-    notify("Open Bill dihapus.", "neutral");
-    focusSearchAfterBill();
-  }, [activeBillId, detachActiveBill, clearCart, notify, focusSearchAfterBill]);
-
   const showUndoToast = useCallback(
     (
-      snapshot: { lines: CartLine[]; orderDiscount: LineDiscount | null; billId?: string | null },
+      snapshot: {
+        lines: CartLine[];
+        orderDiscount: LineDiscount | null;
+        billId?: string | null;
+        restoredBill?: StoredOpenBill | null;
+      },
       message: string,
+      options?: { merge?: boolean },
     ) => {
       undoSnapshotRef.current = {
         lines: snapshot.lines,
         orderDiscount: snapshot.orderDiscount,
         billId: snapshot.billId ?? null,
+        restoredBill: snapshot.restoredBill ?? null,
       };
+      undoMergeRef.current = options?.merge ?? false;
       undoAfterRef.current = null;
       undoExpectChangeRef.current = true;
       setToastAction({
         label: "Urungkan",
         onClick: () => {
-          restoreCart(snapshot.lines, snapshot.orderDiscount);
+          const snap = undoSnapshotRef.current;
+          if (!snap) return;
+          // F2: sekali Urungkan, snapshot dibuang supaya tidak bisa dipakai dua kali.
+          undoSnapshotRef.current = null;
+          // F24: kembalikan bill yang dihapus ke daftar Open Bill.
+          if (snap.restoredBill) {
+            addOpenBill(snap.restoredBill);
+          }
+          // F2: mode gabung menyatukan barang yang ditambah setelah aksi ke snapshot lama.
+          const nextLines = undoMergeRef.current
+            ? mergeCartLines(snap.lines, linesRef.current)
+            : snap.lines;
+          restoreCart(nextLines, snap.orderDiscount);
           // F13: kalau pesanan tadi bagian dari Open Bill, pasang kembali
           // tautannya supaya Urungkan benar-benar membatalkan tindakan.
-          if (snapshot.billId) {
-            setActiveBillId(snapshot.billId);
-            setActiveOpenBill(snapshot.billId);
+          if (snap.billId) {
+            setActiveBillId(snap.billId);
+            setActiveOpenBill(snap.billId);
           }
           setToast(null);
           setToastAction(null);
@@ -224,6 +272,24 @@ export default function KasirPage() {
     [restoreCart],
   );
 
+  const handleDetachDeleteBill = useCallback(() => {
+    const bill = activeBill;
+    if (activeBillId && bill) {
+      removeOpenBill(activeBillId);
+      // F24: tawarkan Urungkan — kembalikan bill (id, nama, item, diskon, waktu sama)
+      // plus isi pesanan dan tautan bill aktif saat diurungkan.
+      showUndoToast(
+        { lines, orderDiscount, billId: activeBillId, restoredBill: bill },
+        "Open Bill dihapus.",
+      );
+    } else if (activeBillId) {
+      removeOpenBill(activeBillId);
+    }
+    detachActiveBill();
+    clearCart();
+    focusSearchAfterBill();
+  }, [activeBillId, activeBill, detachActiveBill, clearCart, focusSearchAfterBill, lines, orderDiscount, showUndoToast]);
+
   const handleClearCart = () => {
     const snapshotLines = lines.map((line) => {
       const product = products.find((p) => p.id === line.product.id) ?? line.product;
@@ -232,6 +298,7 @@ export default function KasirPage() {
     showUndoToast(
       { lines: snapshotLines, orderDiscount, billId: activeBillId },
       "Pesanan dikosongkan.",
+      { merge: true },
     );
     detachActiveBill();
     clearCart();
@@ -262,18 +329,22 @@ export default function KasirPage() {
   }, [toast, toastAction]);
 
   // F3: Urungkan hanya sah selama isi pesanan (baris/diskon pesanan/bill aktif)
-  // belum berubah sejak snapshot diambil. Perubahan pertama setelah toast dipasang
-  // adalah aksi yang sedang diurungkan itu sendiri, jadi tidak dihitung basi.
+  // belum berubah sejak snapshot diambil untuk aksi tanpa penggabungan (hapus baris).
+  // F2: untuk "Kosongkan" (mode gabung) undo tetap sah selama toast tampil — barang
+  // yang ditambah setelahnya digabung saat Urungkan, jadi tidak pernah dibatalkan.
   useEffect(() => {
     if (!toastAction) {
       undoSnapshotRef.current = null;
       undoAfterRef.current = null;
       undoExpectChangeRef.current = false;
+      undoMergeRef.current = false;
       return;
     }
 
     const snapshot = undoSnapshotRef.current;
     if (!snapshot) return;
+
+    if (undoMergeRef.current) return;
 
     const current: UndoSnapshot = { lines, orderDiscount, billId: activeBillId };
 
@@ -471,6 +542,7 @@ export default function KasirPage() {
     });
 
     enqueueSyncItem("transaction", {
+      number: result.number,
       method: result.method,
       methodLabel: result.methodLabel,
       total: result.total,
@@ -512,6 +584,7 @@ export default function KasirPage() {
     total,
     itemCount,
     activeBillName,
+    updatingBill: activeBillId !== null,
     onLeaveBill: handleDetachRequest,
     onClear: handleClearCart,
     onIncrease: (productId: string) => {
@@ -672,6 +745,7 @@ export default function KasirPage() {
           total={total}
           itemCount={itemCount}
           initialCustomerName={activeBill?.customerName ?? ""}
+          isUpdating={activeBillId !== null}
           onClose={() => setSaveBillOpen(false)}
           onSave={handleSaveOpenBill}
         />
@@ -691,7 +765,7 @@ export default function KasirPage() {
 
       {shortcutHelpOpen && <ShortcutHelpDialog onClose={() => setShortcutHelpOpen(false)} />}
 
-      <Toast message={toast} tone={toastTone} action={toastAction ?? undefined} />
+      <Toast message={toast} tone={toastTone} action={toastAction ?? undefined} position="column" />
     </div>
   );
 }

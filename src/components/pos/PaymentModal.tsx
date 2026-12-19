@@ -6,10 +6,13 @@ import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { lineDiscountAmount, lineNet, type CartLine } from "../../lib/cart";
 import { formatDateTime, formatNumber, formatRupiah } from "../../lib/format";
+import { createTransactionNumber } from "../../lib/transaction-utils";
 
 export type PaymentMethod = "cash" | "qris" | "transfer" | "card";
 
 export type PaymentResult = {
+  /** Nomor pendek yang sama di struk, teks WA, dan riwayat transaksi. */
+  number: string;
   method: PaymentMethod;
   methodLabel: string;
   total: number;
@@ -124,6 +127,7 @@ function buildWhatsAppText(
   return [
     `*${storeProfile.name}*`,
     storeProfile.address,
+    `No: ${result.number}`,
     formatDateTime(result.paidAt),
     "",
     ...rows,
@@ -136,6 +140,7 @@ function buildWhatsAppText(
       : []),
     "",
     "Terima kasih sudah berbelanja!",
+    "— via KasirPro",
   ].join("\n");
 }
 
@@ -261,6 +266,7 @@ export default function PaymentModal({
     setSubmitting(true);
 
     const paymentResult: PaymentResult = {
+      number: createTransactionNumber(),
       method,
       methodLabel: selected.label,
       total,
@@ -327,6 +333,7 @@ export default function PaymentModal({
                 <Check className="size-5" strokeWidth={3} aria-hidden />
                 Transaksi tercatat · {result.methodLabel}
               </p>
+              <p className="mt-1 text-[13px] text-muted tabular">No: {result.number}</p>
 
               {result.method === "cash" ? (
                 <div className="mt-4">
@@ -480,14 +487,12 @@ export default function PaymentModal({
                         Tekan Enter untuk uang pas.
                       </p>
                     ) : change < 0 ? (
-                      <>
-                        <span id="cash-hint" className={`pb-1 text-[16px] font-semibold ${shortageWarning ? "text-danger" : "text-muted"}`}>
-                          {shortageWarning ? "Uang kurang" : "Kurang"}
-                        </span>
-                        <span className={`text-[2.5rem] font-bold leading-none tabular ${shortageWarning ? "text-danger" : "text-muted"}`}>
-                          {formatRupiah(Math.abs(change))}
-                        </span>
-                      </>
+                      <span
+                        id="cash-hint"
+                        className={`self-center text-[16px] font-semibold ${shortageWarning ? "text-danger" : "text-muted"}`}
+                      >
+                        Uang kurang
+                      </span>
                     ) : (
                       <>
                         <span id="cash-hint" className="pb-2 text-[16px] font-semibold">
@@ -504,7 +509,7 @@ export default function PaymentModal({
                     type="submit"
                     disabled={submitting}
                     className={[
-                      "mt-5 flex h-14 w-full items-center justify-between rounded-[6px] px-5 text-[18px] font-bold transition-colors",
+                      "mt-5 flex h-14 w-full items-center justify-between gap-2 rounded-[6px] px-5 text-[18px] font-bold transition-colors tabular",
                       cashShort
                         ? "border border-line bg-surface text-foreground hover:bg-surface-muted"
                         : "bg-brand text-on-brand hover:bg-brand-strong",
@@ -514,7 +519,7 @@ export default function PaymentModal({
                     {cashInput === ""
                       ? `Bayar uang pas · ${formatRupiah(total)}`
                       : cashShort
-                        ? "Lengkapi uang"
+                        ? `Kurang ${formatRupiah(Math.abs(change))}`
                         : "Bayar"}
                     {!cashShort && <kbd className="hidden rounded-[4px] border border-current/40 px-1.5 text-[12px] font-semibold opacity-80 sm:inline">
                       Enter
@@ -592,7 +597,8 @@ export default function PaymentModal({
           <p className="text-center text-[13px] font-bold">{storeProfile.name}</p>
           <p className="text-center">{storeProfile.address}</p>
           <p className="text-center">{storeProfile.phone}</p>
-          <p className="mt-1 border-b border-dashed border-black pb-1 text-center">
+          <p className="mt-1 text-center">No: {result.number}</p>
+          <p className="border-b border-dashed border-black pb-1 text-center">
             {formatDateTime(result.paidAt)}
           </p>
           {buildReceiptLines(snapshot.lines).map((line, index) => (

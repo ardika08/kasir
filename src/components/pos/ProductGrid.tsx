@@ -79,7 +79,7 @@ export default function ProductGrid({
                 className={[
                   // Tablet landscape (lg–xl): sidebar menciut, jadi hemat lebar tab
                   // dengan padding lebih rapat dan menyembunyikan jumlah (muncul lagi ≥1280px).
-                  "inline-flex h-11 shrink-0 items-center gap-1.5 border-b-[3px] px-3 text-[15px] transition-colors focus-visible:outline-offset-[-2px] lg:px-2 xl:px-3",
+                  "inline-flex h-11 shrink-0 items-center gap-1 border-b-[3px] px-1.5 text-[15px] transition-colors focus-visible:outline-offset-[-2px] sm:gap-1.5 sm:px-3 lg:px-2 xl:px-3",
                   active
                     ? "border-brand font-bold text-brand"
                     : "border-transparent font-medium text-muted hover:text-foreground",
@@ -98,7 +98,7 @@ export default function ProductGrid({
           aria-label="Hanya yang ada stok"
           onClick={() => setInStockOnly((current) => !current)}
           className={[
-            "-mb-px inline-flex h-11 shrink-0 items-center gap-1.5 border-b-[3px] border-l border-l-line w-11 justify-center md:w-auto md:justify-start md:pl-3 md:pr-1 text-[14px] font-semibold transition-colors",
+            "-mb-px inline-flex h-11 min-w-11 shrink-0 items-center gap-1.5 border-b-[3px] border-l border-l-line justify-center pl-2.5 pr-2.5 md:w-auto md:min-w-0 md:justify-start md:pl-3 md:pr-1 text-[14px] font-semibold transition-colors",
             inStockOnly ? "border-b-brand text-brand" : "border-b-transparent text-muted hover:text-foreground",
           ].join(" ")}
         >
@@ -111,6 +111,7 @@ export default function ProductGrid({
           >
             {inStockOnly && <Check className="size-3" strokeWidth={3.5} />}
           </span>
+          <span className="md:hidden">Stok</span>
           <span className="hidden md:inline">Ada stok</span>
         </button>
 

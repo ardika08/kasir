@@ -282,6 +282,8 @@ Terbuka langsung di langkah **Tunai**, input uang sudah difokus. Dari bawah di H
 ### Fokus dan Dialog
 Fokus global: outline 2px tinta biru, offset 2px. Input besar mengganti outline dengan border tinta biru; dialog memakai fokus border-only tanpa halo `ring-3`. Semua dialog dan lembar mengunci fokus (`useFocusTrap`, bertumpuk: hanya yang teratas yang mengunci), fokus awal jatuh ke pilihan aman, lalu kembali ke pembuka. Header dialog tanpa ikon dekoratif biru atau ikon dalam tile; meta minimal 13px dan ikon peringatan netral kecuali aksi destruktif.
 
+Dialog **Scan Barcode** sengaja menempel di atas (`items-start`, `pt-[4dvh]`) alih-alih di tengah seperti dialog lain: umpan balik pemindaian (berhasil/gagal) muncul dan hilang di bawah form, jadi dengan jangkar atas header dialog tidak melompat-lompat saat umpan balik berubah.
+
 ### Struk Cetak
 `window.print` dengan CSS khusus: halaman 80mm (atau 58mm), margin 4mm, hitam di atas putih, 11px, pemisah garis putus-putus; semua selain `.print-receipt` disembunyikan.
 

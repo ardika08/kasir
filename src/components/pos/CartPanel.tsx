@@ -22,6 +22,8 @@ type CartPanelProps = {
   itemCount: number;
   /** Nama Open Bill yang sedang dilanjutkan (null bila tidak ada). */
   activeBillName?: string | null;
+  /** True bila sedang memperbarui Open Bill aktif (bukan sekadar bernama). */
+  updatingBill?: boolean;
   onLeaveBill?: () => void;
   onClear: () => void;
   onIncrease: (productId: string) => void;
@@ -66,10 +68,16 @@ function QtyInput({
   const decimal = allowsDecimalQty(unit);
   const display = formatNumber(qty, decimal ? 2 : 0);
   const [draft, setDraft] = useState(display);
+  // Esc membatalkan ketikan; blur yang menyusul tidak boleh menyimpan draft lama.
+  const cancelRef = useRef(false);
 
   useEffect(() => setDraft(display), [display]);
 
   const commit = () => {
+    if (cancelRef.current) {
+      cancelRef.current = false;
+      return;
+    }
     if (isRejectedFraction(draft, unit)) {
       setDraft(display);
       onRejectFraction?.();
@@ -108,11 +116,13 @@ function QtyInput({
         } else if (event.key === "Escape") {
           event.stopPropagation();
           setDraft(display);
+          cancelRef.current = true;
           event.currentTarget.blur();
+          cancelRef.current = false;
         }
       }}
       aria-label={`Jumlah ${label} (${unit}), maksimal ${formatNumber(max, decimal ? 2 : 0)}`}
-      className="h-11 w-12 bg-transparent text-center text-[16px] font-bold tabular outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand"
+      className="h-11 w-12 bg-transparent text-center text-[16px] font-bold tabular focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-brand"
     />
   );
 }
@@ -129,6 +139,7 @@ export default function CartPanel({
   total,
   itemCount,
   activeBillName = null,
+  updatingBill = false,
   onLeaveBill,
   onClear,
   onIncrease,
@@ -377,32 +388,44 @@ export default function CartPanel({
       </div>
 
       {compact && (
-        <div className="hidden shrink-0 border-t border-line px-4 pb-2 [@media(max-height:820px)]:block">
-          <div className="flex min-h-11 items-center justify-between gap-2 text-[13px]">
+        <div className="hidden shrink-0 border-t border-line px-4 pb-2 pt-2 [@media(max-height:820px)]:block">
+          <dl className="text-[13px]">
             {hasDiscount && (
-              <div className="min-w-0 text-muted">
-                <span>Subtotal <span className="font-semibold text-foreground tabular">{formatRupiah(subtotal)}</span></span>
-                {discountTotal > 0 && <span className="block">Diskon barang <span className="text-success tabular">−{formatRupiah(discountTotal)}</span></span>}
+              <div className="flex min-h-5 items-center justify-between gap-3 text-muted">
+                <dt>Subtotal</dt>
+                <dd className="font-semibold text-foreground tabular">{formatRupiah(subtotal)}</dd>
               </div>
             )}
-            <button type="button" onClick={onEditOrderDiscount} disabled={empty}
-              className="ml-auto flex min-h-11 shrink-0 items-center gap-1 rounded-[6px] px-1 text-[13px] font-semibold hover:bg-surface-muted disabled:opacity-50">
-              <span className="text-muted">Diskon pesanan</span>
-              <span className={orderDiscountAmount > 0 ? "text-success tabular" : "text-brand"}>
-                {orderDiscountAmount > 0 ? orderDiscountLabel : "+"}
+            {/* Kaki ringkas: gabung diskon barang + pesanan jadi satu baris "Diskon −RpX"
+                agar 3 baris (Subtotal, Diskon barang, Diskon pesanan) tidak menekan
+                daftar barang di bawah 400px. Rincian persen pesanan tetap ada di kaki
+                lengkap (layar >820px) dan di dialog diskon pesanan. */}
+            <button
+              type="button"
+              onClick={onEditOrderDiscount}
+              disabled={empty}
+              aria-label="Atur diskon pesanan"
+              className="-mx-2 flex h-11 w-[calc(100%+1rem)] items-center justify-between gap-2 rounded-[6px] px-2 text-left transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
+            >
+              <span className="inline-flex items-center gap-1.5 font-medium text-muted">
+                <Tag className="size-4 text-muted" aria-hidden />
+                Diskon
+              </span>
+              <span className={hasDiscount ? "font-semibold tabular text-success" : "font-semibold tabular text-brand"}>
+                {hasDiscount ? `−${formatRupiah(discountTotal + orderDiscountAmount)}` : "+"}
               </span>
             </button>
-          </div>
-          <div className="flex items-end justify-between gap-2">
+          </dl>
+          <div className="mt-1 flex items-end justify-between gap-2">
             <span className="pb-2 text-[16px] font-semibold">Total</span>
             <span className={`text-[clamp(2rem,3.4vw,2.5rem)] font-bold leading-none tabular ${empty ? "" : "garis-dua"}`}>{formatRupiah(total)}</span>
           </div>
           <div className="mt-2 grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-2">
             <button type="button" onClick={onSaveBill} disabled={empty}
-              aria-label={activeBillName !== null ? "Perbarui Open Bill" : "Simpan ke Open Bill"}
+              aria-label={updatingBill ? "Perbarui Open Bill" : "Simpan ke Open Bill"}
               className="min-h-14 whitespace-nowrap rounded-[6px] border border-line px-2 text-[14px] font-semibold leading-tight hover:bg-surface-muted disabled:opacity-45">
               {/* Label pendek supaya tidak terpecah dua baris di kolom sempit. */}
-              {activeBillName !== null ? "Perbarui bill" : "Simpan bill"}
+              {updatingBill ? "Perbarui bill" : "Simpan bill"}
             </button>
             <button type="button" onClick={onPay} disabled={empty}
               className="flex h-14 items-center justify-between gap-2 rounded-[6px] bg-brand px-4 text-[18px] font-bold text-on-brand hover:bg-brand-strong disabled:bg-surface-muted disabled:text-muted">
@@ -478,7 +501,7 @@ export default function CartPanel({
           disabled={empty}
           className="mt-2 h-11 w-full rounded-[6px] border border-line text-[15px] font-semibold text-foreground transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-45"
         >
-          {activeBillName !== null ? "Perbarui Open Bill" : "Simpan ke Open Bill"}
+          {updatingBill ? "Perbarui Open Bill" : "Simpan ke Open Bill"}
         </button>
       </div>
     </aside>
