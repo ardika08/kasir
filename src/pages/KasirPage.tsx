@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronUp } from "lucide-react";
 import CartPanel from "../components/pos/CartPanel";
 import ProductGrid from "../components/pos/ProductGrid";
@@ -28,8 +28,37 @@ import {
 import { enqueueSyncItem } from "../lib/sync-queue";
 import { decrementProductStock, loadInventoryProducts } from "../lib/inventory-storage";
 import { matchesKeyword, normalizeKeyword } from "../lib/search";
-import type { CartLine, LineDiscount } from "../lib/cart";
+import { allowsDecimalQty, type CartLine, type LineDiscount } from "../lib/cart";
 import { RESUME_NOTICE_KEY } from "./OpenBillPage";
+
+type UndoSnapshot = {
+  lines: CartLine[];
+  orderDiscount: LineDiscount | null;
+  billId: string | null;
+};
+
+function discountEquals(a: LineDiscount | null, b: LineDiscount | null): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return a.type === b.type && a.value === b.value;
+}
+
+/** Bandingkan isi pesanan untuk mendeteksi perubahan setelah snapshot undo. */
+function orderEquals(a: UndoSnapshot, b: UndoSnapshot): boolean {
+  return (
+    a.billId === b.billId &&
+    a.lines.length === b.lines.length &&
+    a.lines.every((line, index) => {
+      const other = b.lines[index];
+      return (
+        line.product.id === other.product.id &&
+        line.qty === other.qty &&
+        discountEquals(line.discount ?? null, other.discount ?? null)
+      );
+    }) &&
+    discountEquals(a.orderDiscount, b.orderDiscount)
+  );
+}
 
 export default function KasirPage() {
   // F7: grid & keranjang membaca stok dari penyimpanan, bukan konstanta statis,
@@ -50,6 +79,14 @@ export default function KasirPage() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [searchFocusSignal, setSearchFocusSignal] = useState(0);
   const [shortcutHelpOpen, setShortcutHelpOpen] = useState(false);
+
+  // F3: snapshot undo + penanda aksi agar Urungkan batal bila isi pesanan berubah.
+  const undoSnapshotRef = useRef<UndoSnapshot | null>(null);
+  const undoAfterRef = useRef<UndoSnapshot | null>(null);
+  const undoExpectChangeRef = useRef(false);
+
+  // F4: tombol pemicu lembar Pesanan untuk dikembalikan fokusnya saat ditutup manual.
+  const sheetTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   const {
     lines,
@@ -105,6 +142,13 @@ export default function KasirPage() {
     setSearchFocusSignal((current) => current + 1);
   }, []);
 
+  // F4: tutup lembar manual (Esc/X/backdrop) kembalikan fokus ke pemicu;
+  // jalur Bayar/F9 menutup lembar tanpa mengembalikan fokus (Pembayaran yang fokus).
+  const closeSheet = useCallback(() => {
+    sheetTriggerRef.current?.focus();
+    setSheetOpen(false);
+  }, []);
+
   const handleDetachRequest = useCallback(() => {
     if (lines.length === 0) {
       detachActiveBill();
@@ -153,6 +197,13 @@ export default function KasirPage() {
       snapshot: { lines: CartLine[]; orderDiscount: LineDiscount | null; billId?: string | null },
       message: string,
     ) => {
+      undoSnapshotRef.current = {
+        lines: snapshot.lines,
+        orderDiscount: snapshot.orderDiscount,
+        billId: snapshot.billId ?? null,
+      };
+      undoAfterRef.current = null;
+      undoExpectChangeRef.current = true;
       setToastAction({
         label: "Urungkan",
         onClick: () => {
@@ -189,7 +240,10 @@ export default function KasirPage() {
     const line = lines.find((l) => l.product.id === productId);
     // "−" saat qty = 1 menghapus baris → beri kesempatan undo juga.
     if (line && line.qty <= 1) {
-      showUndoToast({ lines: [...lines], orderDiscount }, `${line.product.name} dihapus dari pesanan.`);
+      showUndoToast(
+        { lines: [...lines], orderDiscount, billId: activeBillId },
+        `${line.product.name} dihapus dari pesanan.`,
+      );
       setToastTone("neutral");
     }
     decreaseQuantity(productId);
@@ -204,6 +258,42 @@ export default function KasirPage() {
     }, toastAction ? 8000 : 3200);
     return () => window.clearTimeout(timer);
   }, [toast, toastAction]);
+
+  // F3: Urungkan hanya sah selama isi pesanan (baris/diskon pesanan/bill aktif)
+  // belum berubah sejak snapshot diambil. Perubahan pertama setelah toast dipasang
+  // adalah aksi yang sedang diurungkan itu sendiri, jadi tidak dihitung basi.
+  useEffect(() => {
+    if (!toastAction) {
+      undoSnapshotRef.current = null;
+      undoAfterRef.current = null;
+      undoExpectChangeRef.current = false;
+      return;
+    }
+
+    const snapshot = undoSnapshotRef.current;
+    if (!snapshot) return;
+
+    const current: UndoSnapshot = { lines, orderDiscount, billId: activeBillId };
+
+    if (undoExpectChangeRef.current) {
+      undoAfterRef.current = current;
+      undoExpectChangeRef.current = false;
+      return;
+    }
+
+    if (
+      orderEquals(current, snapshot) ||
+      (undoAfterRef.current && orderEquals(current, undoAfterRef.current))
+    ) {
+      return;
+    }
+
+    // Isi pesanan berubah setelah snapshot → Urungkan basi, tutup.
+    setToast(null);
+    setToastAction(null);
+    undoSnapshotRef.current = null;
+    undoAfterRef.current = null;
+  }, [lines, orderDiscount, activeBillId, toastAction]);
 
   // Ctrl/⌘+Z menjalankan Urungkan selama toast-nya masih tampil (kecuali saat
   // sedang mengetik, agar undo teks bawaan browser tetap jalan).
@@ -224,6 +314,10 @@ export default function KasirPage() {
 
   /** Tambah dari grid/scan/cari; jelaskan bila tidak bisa (stok habis / sudah maks). */
   const handleAdd = (product: InventoryProduct | CartLine["product"], amount = 1) => {
+    if (!allowsDecimalQty(product.unit) && !Number.isInteger(amount)) {
+      notify(`${product.name} bersatuan ${product.unit}, jumlah tidak bisa pecahan.`, "warning");
+      return;
+    }
     if (product.stock <= 0) {
       notify(`${product.name} stoknya habis.`, "warning");
       return;
@@ -428,6 +522,8 @@ export default function KasirPage() {
         `Stok ${name} tinggal ${formatNumber(stock, 2)} ${unit}; jumlah diatur ke ${formatNumber(stock, 2)}.`,
         "warning",
       ),
+    onFractionRejected: (name: string, unit: string) =>
+      notify(`${name} bersatuan ${unit}, jumlah tidak bisa pecahan.`, "warning"),
     onEditDiscount: setDiscountTargetId,
     onEditOrderDiscount: () => setOrderDiscountOpen(true),
     onSaveBill: () => setSaveBillOpen(true),
@@ -471,7 +567,7 @@ export default function KasirPage() {
           <button
             type="button"
             onClick={(event) => {
-              event.currentTarget.focus();
+              sheetTriggerRef.current = event.currentTarget;
               setSheetOpen(true);
             }}
             disabled={lines.length === 0}
@@ -500,8 +596,8 @@ export default function KasirPage() {
       </div>
 
       {sheetOpen && (
-        <CartSheet onClose={() => setSheetOpen(false)}>
-          <CartPanel {...cartProps} variant="sheet" onCloseSheet={() => setSheetOpen(false)} />
+        <CartSheet onClose={closeSheet}>
+          <CartPanel {...cartProps} variant="sheet" onCloseSheet={closeSheet} />
         </CartSheet>
       )}
 
@@ -593,7 +689,9 @@ export default function KasirPage() {
 
 /** Lembar bawah berisi panel Pesanan untuk layar di bawah 1024px. */
 function CartSheet({ children, onClose }: { children: ReactNode; onClose: () => void }) {
-  const sheetRef = useFocusTrap<HTMLDivElement>();
+  // F4: kembalikan fokus ke pemicu hanya lewat onClose (Esc/X/backdrop), bukan
+  // saat lembar ditutup karena Pembayaran dibuka.
+  const sheetRef = useFocusTrap<HTMLDivElement>({ restoreFocus: false });
 
   useEffect(() => {
     sheetRef.current?.querySelector<HTMLElement>("h2")?.focus();

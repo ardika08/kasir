@@ -17,7 +17,11 @@ const trapStack: HTMLElement[] = [];
  * elemen pembuka saat dialog ditutup. Komponen tetap memfokus elemen awalnya
  * sendiri; hook ini hanya menjaga Tab/Shift+Tab agar tidak keluar.
  */
-export function useFocusTrap<T extends HTMLElement>(): RefObject<T | null> {
+export function useFocusTrap<T extends HTMLElement>(options?: {
+  /** Kembalikan fokus ke elemen pembuka saat ditutup (default true). */
+  restoreFocus?: boolean;
+}): RefObject<T | null> {
+  const restoreFocus = options?.restoreFocus ?? true;
   const containerRef = useRef<T>(null);
 
   useEffect(() => {
@@ -70,7 +74,7 @@ export function useFocusTrap<T extends HTMLElement>(): RefObject<T | null> {
       document.removeEventListener("keydown", handleKeyDown);
       const index = trapStack.lastIndexOf(container);
       if (index !== -1) trapStack.splice(index, 1);
-      if (previouslyFocused && document.contains(previouslyFocused)) {
+      if (restoreFocus && previouslyFocused && document.contains(previouslyFocused)) {
         previouslyFocused.focus();
       }
     };

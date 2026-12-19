@@ -179,6 +179,7 @@ export default function PaymentModal({
   const change = cashReceived - total;
   const cashSuggestions = buildCashSuggestions(total);
   const dirty = cashInput !== "" && result === null;
+  const cashShort = cashInput !== "" && change < 0;
 
   // Dibacakan setelah kasir berhenti mengetik, bukan di setiap digit.
   const cashAnnouncement = useDebouncedValue(
@@ -215,6 +216,11 @@ export default function PaymentModal({
       }
 
       if (event.key !== "Escape") return;
+      // Layar Lunas: Esc langsung menutup, apa pun metodenya.
+      if (result) {
+        onClose();
+        return;
+      }
       // Esc di langkah non-tunai kembali ke Tunai lebih dulu, baru Esc
       // berikutnya mengikuti perilaku yang sudah ada (hapus uang / tutup).
       if (method !== "cash" || nonCashOpen) {
@@ -497,9 +503,19 @@ export default function PaymentModal({
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="mt-5 flex h-14 w-full items-center justify-between rounded-[6px] bg-brand px-5 text-[18px] font-bold text-on-brand transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-45"
+                    className={[
+                      "mt-5 flex h-14 w-full items-center justify-between rounded-[6px] px-5 text-[18px] font-bold transition-colors",
+                      cashShort
+                        ? "border border-line bg-surface text-muted hover:bg-surface-muted"
+                        : "bg-brand text-on-brand hover:bg-brand-strong",
+                      "disabled:cursor-not-allowed disabled:opacity-45",
+                    ].join(" ")}
                   >
-                    {cashInput === "" ? `Bayar uang pas · ${formatRupiah(total)}` : "Bayar"}
+                    {cashInput === ""
+                      ? `Bayar uang pas · ${formatRupiah(total)}`
+                      : cashShort
+                        ? `Uang kurang ${formatRupiah(Math.abs(change))}`
+                        : "Bayar"}
                     <kbd className="hidden rounded-[4px] border border-current/40 px-1.5 text-[12px] font-semibold opacity-80 sm:inline">
                       Enter
                     </kbd>

@@ -43,6 +43,10 @@ export default function ConfirmDialog(props: ConfirmDialogProps) {
           },
         ];
 
+  const hasSafeChoice = choices.some((choice) => choice.variant !== "danger");
+  const dangerChoices = choices.filter((choice) => choice.variant === "danger");
+  const safeChoices = choices.filter((choice) => choice.variant !== "danger");
+
   useEffect(() => {
     window.setTimeout(() => safeChoiceRef.current?.focus(), 0);
   }, []);
@@ -98,31 +102,50 @@ export default function ConfirmDialog(props: ConfirmDialogProps) {
         <p className="px-4 py-4 text-[15px] leading-relaxed text-foreground">{message}</p>
 
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-4 py-3">
+          {hasSafeChoice &&
+            dangerChoices.map((choice, index) => (
+              <button
+                key={`danger-${choice.label}-${index}`}
+                type="button"
+                onClick={choice.onClick}
+                className="mr-auto inline-flex h-11 items-center gap-1.5 rounded-[6px] border border-danger px-3.5 text-[14px] font-semibold text-danger transition-colors hover:bg-danger-soft"
+              >
+                {choice.label}
+              </button>
+            ))}
+
           <button
-            ref={choices.some((choice) => choice.variant !== "danger") ? undefined : safeChoiceRef}
+            ref={hasSafeChoice ? undefined : safeChoiceRef}
             type="button"
             onClick={onClose}
             className="h-11 rounded-[6px] border border-line px-3.5 text-[14px] font-medium text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
           >
             Batal
           </button>
-          {choices.map((choice, index) => (
+
+          {safeChoices.map((choice, index) => (
             <button
-              key={`${choice.label}-${index}`}
-              ref={choice.variant !== "danger" && !choices.slice(0, index).some((item) => item.variant !== "danger") ? safeChoiceRef : undefined}
+              key={`safe-${choice.label}-${index}`}
+              ref={index === 0 ? safeChoiceRef : undefined}
               type="button"
               onClick={choice.onClick}
-              className={
-                choice.variant === "danger"
-                  ? choices.some((item) => item.variant !== "danger")
-                    ? "mt-2 inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-[6px] border border-danger px-3.5 text-[14px] font-semibold text-danger transition-colors hover:bg-danger-soft"
-                    : "inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-danger px-3.5 text-[14px] font-semibold text-white transition-colors hover:bg-danger/90"
-                  : "inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-3.5 text-[14px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
-              }
+              className="inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-3.5 text-[14px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
             >
               {choice.label}
             </button>
           ))}
+
+          {!hasSafeChoice &&
+            dangerChoices.map((choice, index) => (
+              <button
+                key={`danger-only-${choice.label}-${index}`}
+                type="button"
+                onClick={choice.onClick}
+                className="inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-danger px-3.5 text-[14px] font-semibold text-white transition-colors hover:bg-danger/90"
+              >
+                {choice.label}
+              </button>
+            ))}
         </div>
       </div>
     </div>

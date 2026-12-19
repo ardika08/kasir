@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Minus, Plus, ReceiptText, Tag, Trash2, X } from "lucide-react";
 import {
   allowsDecimalQty,
+  isRejectedFraction,
   lineDiscountAmount,
   parseQtyInput,
   lineGross,
@@ -25,6 +26,7 @@ type CartPanelProps = {
   onDecrease: (productId: string) => void;
   onSetQuantity: (productId: string, qty: number) => void;
   onClamped?: (name: string, stock: number, unit: string) => void;
+  onFractionRejected?: (name: string, unit: string) => void;
   onEditDiscount: (productId: string) => void;
   onEditOrderDiscount: () => void;
   onSaveBill: () => void;
@@ -47,6 +49,7 @@ function QtyInput({
   label,
   onCommit,
   onClamped,
+  onRejectFraction,
   inputRef,
 }: {
   qty: number;
@@ -55,6 +58,7 @@ function QtyInput({
   label: string;
   onCommit: (value: number) => void;
   onClamped?: () => void;
+  onRejectFraction?: () => void;
   inputRef?: (node: HTMLInputElement | null) => void;
 }) {
   const decimal = allowsDecimalQty(unit);
@@ -64,6 +68,11 @@ function QtyInput({
   useEffect(() => setDraft(display), [display]);
 
   const commit = () => {
+    if (isRejectedFraction(draft, unit)) {
+      setDraft(display);
+      onRejectFraction?.();
+      return;
+    }
     const value = parseQtyInput(draft, unit);
     if (Number.isFinite(value) && value > 0) {
       if (value > max) onClamped?.();
@@ -85,7 +94,7 @@ function QtyInput({
       }}
       onChange={(event) => {
         event.currentTarget.dataset.cartUndo = "false";
-        setDraft(event.target.value.replace(decimal ? /[^\d.,]/g : /\D/g, ""));
+        setDraft(event.target.value.replace(/[^\d.,]/g, ""));
       }}
       onBlur={commit}
       onKeyDown={(event) => {
@@ -121,6 +130,7 @@ export default function CartPanel({
   onDecrease,
   onSetQuantity,
   onClamped,
+  onFractionRejected,
   onEditDiscount,
   onEditOrderDiscount,
   onSaveBill,
@@ -280,6 +290,7 @@ export default function CartPanel({
                         label={product.name}
                         onCommit={(value) => onSetQuantity(product.id, value)}
                         onClamped={() => onClamped?.(product.name, product.stock, product.unit)}
+                        onRejectFraction={() => onFractionRejected?.(product.name, product.unit)}
                         inputRef={(node) => {
                           if (node) qtyRefs.current.set(product.id, node);
                           else qtyRefs.current.delete(product.id);

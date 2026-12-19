@@ -45,20 +45,60 @@ export function normalizeQty(qty: number, unit: string): number {
   return allowsDecimalQty(unit) ? Math.round(qty * 100) / 100 : Math.trunc(qty);
 }
 
-/** Baca qty ketikan: koma Indonesia, titik desimal tunggal, atau pemisah ribuan. */
+/**
+ * Pecah ketikan angka Indonesia menjadi nilai + penanda pecahan.
+ * "." = pemisah ribuan ("1.000"), "," = pemisah desimal ("1,5"); toleransi
+ * "." desimal gaya Inggris ("1.5") hanya bila bukan pola ribuan.
+ */
+function parseIndonesianNumber(value: string): { value: number; fractional: boolean } {
+  const trimmed = value.trim();
+  if (!trimmed) return { value: 0, fractional: false };
+
+  if (trimmed.includes(",")) {
+    const num = Number(trimmed.replace(/\./g, "").replace(",", "."));
+    return {
+      value: Number.isFinite(num) ? num : 0,
+      fractional: Number.isFinite(num) && !Number.isInteger(num),
+    };
+  }
+
+  const groups = trimmed.split(".");
+  const isThousands =
+    groups.length > 1 && groups.slice(1).every((group) => group.length === 3);
+  const normalized = isThousands ? trimmed.replace(/\./g, "") : trimmed;
+  const num = Number(normalized);
+  return {
+    value: Number.isFinite(num) ? num : 0,
+    fractional: Number.isFinite(num) && !Number.isInteger(num),
+  };
+}
+
+/** True bila ketikan memuat pecahan yang tidak sah untuk satuan bulat (pcs dll.). */
+export function isRejectedFraction(raw: string, unit: string): boolean {
+  if (allowsDecimalQty(unit)) return false;
+  const parsed = parseIndonesianNumber(raw);
+  return parsed.value > 0 && parsed.fractional;
+}
+
+/**
+ * Baca qty ketikan: koma Indonesia, titik desimal tunggal, atau pemisah ribuan.
+ * Satuan bulat menerima pemisah ribuan ("1.000"); pecahan ("1,5"/"1.5") ditolak
+ * di UI lewat {@link isRejectedFraction} agar tidak diam-diam dibulatkan.
+ */
 export function parseQtyInput(raw: string, unit: string): number {
   const value = raw.trim();
   if (!value) return 0;
 
-  const normalized = allowsDecimalQty(unit)
-    ? value.includes(",")
+  if (allowsDecimalQty(unit)) {
+    const normalized = value.includes(",")
       ? value.replace(/\./g, "").replace(",", ".")
       : (value.match(/\./g)?.length ?? 0) === 1
         ? value
-        : value.replace(/\./g, "")
-    : value.replace(/\D/g, "");
+        : value.replace(/\./g, "");
+    return normalizeQty(Number(normalized), unit);
+  }
 
-  return normalizeQty(Number(normalized), unit);
+  return normalizeQty(parseIndonesianNumber(value).value, unit);
 }
 
 export function lineGross(line: CartLine): number {
