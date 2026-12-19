@@ -27,18 +27,28 @@ export default function SaveOpenBillModal({
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
 
-    window.addEventListener("keydown", handleKeyDown);
     inputRef.current?.focus();
 
     return () => {
       document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [onClose]);
+  }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      if (customerName !== "" && customerName !== initialCustomerName) {
+        setCustomerName("");
+        inputRef.current?.focus();
+      } else {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [customerName, initialCustomerName, onClose]);
 
   const isUpdating = initialCustomerName.trim().length > 0;
   const actionLabel = isUpdating ? "Perbarui Open Bill" : "Simpan ke Open Bill";
@@ -69,7 +79,6 @@ export default function SaveOpenBillModal({
             <h2 id="open-bill-title" className="text-[18px] font-bold leading-tight">
               {actionLabel}
             </h2>
-            <p className="text-[13px] text-muted">Lanjutkan tagihan ini kapan saja.</p>
           </div>
           <button
             type="button"
@@ -94,11 +103,11 @@ export default function SaveOpenBillModal({
               onChange={(event) => setCustomerName(event.target.value)}
               maxLength={60}
               placeholder="Contoh: Bu Sari"
-              className="h-11 w-full rounded-[6px] border border-line bg-surface-muted pl-9 pr-3 text-[14.5px] outline-none transition-colors placeholder:text-muted focus:border-brand focus:bg-surface"
+              className="h-11 w-full rounded-[6px] border border-line bg-surface-muted pl-9 pr-3 text-[16px] outline-none transition-colors placeholder:text-muted focus:border-brand focus:bg-surface"
             />
           </div>
           <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
-            Nama membantu menemukan tagihan ini di daftar Open Bill. Boleh dikosongkan.
+            Nama membantu menemukan pesanan di daftar Open Bill.
           </p>
 
           <div className="mt-3.5 divide-y divide-line border-y border-line text-[13px]">
@@ -116,9 +125,6 @@ export default function SaveOpenBillModal({
             </div>
           </div>
 
-          <p className="mt-2 text-[13px] text-muted">
-            Tagihan tersimpan di perangkat dan tetap bisa dibuka saat offline.
-          </p>
         </div>
 
         <div className="flex items-center justify-end gap-2 border-t border-line px-4 py-3">

@@ -3,7 +3,7 @@ import { ScanBarcode, Search, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { Product } from "../../data/mock";
 import { formatNumber, formatRupiah } from "../../lib/format";
-import { parseQtyInput } from "../../lib/cart";
+import { allowsDecimalQty, parseQtyInput } from "../../lib/cart";
 import { searchProducts } from "../../lib/search";
 import HighlightedText from "./HighlightedText";
 
@@ -11,7 +11,7 @@ type ProductSearchProps = {
   products: Product[];
   query: string;
   onQueryChange: (value: string) => void;
-  onAdd: (product: Product, amount?: number) => void;
+  onAdd: (product: Product, amount?: number) => boolean;
   onScan: () => void;
   getQuantity: (productId: string) => number;
   focusSignal?: number;
@@ -68,7 +68,21 @@ export default function ProductSearch({
 
   useEffect(() => {
     if (focusSignal === undefined || focusSignal === 0) return;
-    inputRef.current?.focus();
+    // setTimeout (bukan requestAnimationFrame) supaya tetap jalan walau tab
+    // tidak sedang tampil; cukup menunggu render selesai.
+    const timer = window.setTimeout(() => {
+      if (window.matchMedia("(pointer: fine)").matches) {
+        inputRef.current?.focus();
+      } else {
+        // Fokus aman tanpa membuka keyboard virtual, termasuk saat pesanan kosong.
+        const orderButton = document.querySelector<HTMLButtonElement>("[data-order-trigger]");
+        const target = orderButton && !orderButton.disabled && orderButton.offsetParent !== null
+          ? orderButton
+          : wrapperRef.current?.querySelector<HTMLButtonElement>("[data-search-scan]");
+        target?.focus();
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [focusSignal]);
 
   useEffect(() => {
@@ -121,7 +135,7 @@ export default function ProductSearch({
       setNotice(`Stok ${product.name} tinggal ${formatNumber(product.stock, 2)}, sudah semua di pesanan.`);
       return;
     }
-    onAdd(product, amount);
+    if (!onAdd(product, amount)) return;
     // Siap untuk scan/ketik berikutnya tanpa menyentuh mouse.
     onQueryChange("");
     setOpen(false);
@@ -190,7 +204,7 @@ export default function ProductSearch({
             setOpen(query.trim().length > 0);
           }}
           onKeyDown={handleKeyDown}
-          placeholder="Cari nama, kode, atau barcode"
+          placeholder="Cari produk atau 3*kopi"
           className="h-full min-w-0 flex-1 bg-transparent px-2.5 text-[16px] outline-none placeholder:text-muted focus-visible:outline-none"
         />
 
@@ -215,6 +229,7 @@ export default function ProductSearch({
         <button
           type="button"
           onClick={onScan}
+          data-search-scan
           className="mr-1 inline-flex h-11 shrink-0 items-center gap-1.5 rounded-[4px] border-[1.5px] border-foreground/80 px-3 text-[14px] font-bold text-foreground transition-colors hover:bg-surface-muted"
           aria-label="Scan barcode (F3)"
         >
@@ -231,7 +246,7 @@ export default function ProductSearch({
       )}
 
       {showPanel && (
-        <div className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-[6px] border border-line bg-surface shadow-[0_12px_32px_-12px_rgb(0_0_0/0.25)]">
+        <div className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-[6px] border border-line bg-surface shadow-[0_12px_32px_-12px_rgb(0_0_0/0.25)] dark:border-muted">
           {results.length === 0 ? (
             <div className="px-4 py-6 text-center">
               <p className="text-[15px] font-semibold">Produk tidak ditemukan</p>
@@ -268,11 +283,11 @@ export default function ProductSearch({
                         role="option"
                         aria-selected={active}
                         aria-disabled={soldOut}
-                        onMouseEnter={() => setActiveIndex(index)}
+                        onMouseMove={() => setActiveIndex(index)}
                         onClick={() => addAndReset(product)}
                         className={[
                           "flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left transition-colors",
-                          active ? "bg-brand-soft" : "hover:bg-surface-muted",
+                          active ? "bg-brand-soft" : "",
                           soldOut ? "cursor-not-allowed" : "cursor-pointer",
                         ].join(" ")}
                       >
@@ -298,9 +313,12 @@ export default function ProductSearch({
                             ].join(" ")}
                           >
                             {formatRupiah(product.price)}
+                            {allowsDecimalQty(product.unit) && (
+                              <span className="text-[13px] font-normal text-muted">/{product.unit}</span>
+                            )}
                           </span>
                           {active && amount !== 1 && (
-                            <span className="block text-[13px] font-semibold text-brand tabular sm:hidden">
+                            <span className="block text-[13px] font-semibold text-brand tabular">
                               ×{formatNumber(amount, 2)}
                             </span>
                           )}

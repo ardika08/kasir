@@ -16,7 +16,7 @@ type ProductGridProps = {
   activeCategory: string;
   onCategoryChange: (value: string) => void;
   getQuantity: (productId: string) => number;
-  onAdd: (product: Product, amount?: number) => void;
+  onAdd: (product: Product, amount?: number) => boolean;
   onScan: () => void;
   /** Dinaikkan dari luar (Esc / dialog tertutup) untuk mengembalikan fokus ke pencarian. */
   searchFocusSignal?: number;
@@ -79,7 +79,7 @@ export default function ProductGrid({
                 className={[
                   // Tablet landscape (lg–xl): sidebar menciut, jadi hemat lebar tab
                   // dengan padding lebih rapat dan menyembunyikan jumlah (muncul lagi ≥1280px).
-                  "inline-flex h-11 shrink-0 items-center gap-1.5 border-b-[3px] px-3 text-[15px] transition-colors lg:px-2 xl:px-3",
+                  "inline-flex h-11 shrink-0 items-center gap-1.5 border-b-[3px] px-3 text-[15px] transition-colors focus-visible:outline-offset-[-2px] lg:px-2 xl:px-3",
                   active
                     ? "border-brand font-bold text-brand"
                     : "border-transparent font-medium text-muted hover:text-foreground",
@@ -95,9 +95,10 @@ export default function ProductGrid({
         <button
           type="button"
           aria-pressed={inStockOnly}
+          aria-label="Hanya yang ada stok"
           onClick={() => setInStockOnly((current) => !current)}
           className={[
-            "-mb-px inline-flex h-11 shrink-0 items-center gap-1.5 border-b-[3px] border-l border-l-line pl-3 pr-1 text-[14px] font-semibold transition-colors",
+            "-mb-px inline-flex h-11 shrink-0 items-center gap-1.5 border-b-[3px] border-l border-l-line w-11 justify-center md:w-auto md:justify-start md:pl-3 md:pr-1 text-[14px] font-semibold transition-colors",
             inStockOnly ? "border-b-brand text-brand" : "border-b-transparent text-muted hover:text-foreground",
           ].join(" ")}
         >
@@ -110,7 +111,7 @@ export default function ProductGrid({
           >
             {inStockOnly && <Check className="size-3" strokeWidth={3.5} />}
           </span>
-          Ada stok
+          <span className="hidden md:inline">Ada stok</span>
         </button>
 
         {onShortcutHelp && (

@@ -20,6 +20,7 @@ export default function OrderDiscountModal({
 }: OrderDiscountModalProps) {
   return (
     <DiscountDialog
+      context="order"
       title="Diskon Pesanan"
       subtitle="Potongan untuk total belanja."
       targetIcon={<ReceiptText className="size-5 text-muted" />}

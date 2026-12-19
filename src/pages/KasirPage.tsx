@@ -218,6 +218,7 @@ export default function KasirPage() {
           setToastAction(null);
         },
       });
+      setToastTone("neutral");
       setToast(message);
     },
     [restoreCart],
@@ -234,6 +235,7 @@ export default function KasirPage() {
     );
     detachActiveBill();
     clearCart();
+    focusSearchAfterBill();
   };
 
   const handleDecrease = (productId: string) => {
@@ -288,12 +290,11 @@ export default function KasirPage() {
       return;
     }
 
-    // Isi pesanan berubah setelah snapshot → Urungkan basi, tutup.
-    setToast(null);
-    setToastAction(null);
+    // Jangan membiarkan pemulihan pesanan lama hilang tanpa penjelasan.
+    notify("Pesanan sebelumnya tidak bisa dipulihkan lagi.", "neutral");
     undoSnapshotRef.current = null;
     undoAfterRef.current = null;
-  }, [lines, orderDiscount, activeBillId, toastAction]);
+  }, [lines, orderDiscount, activeBillId, toastAction, notify]);
 
   // Ctrl/⌘+Z menjalankan Urungkan selama toast-nya masih tampil (kecuali saat
   // sedang mengetik, agar undo teks bawaan browser tetap jalan).
@@ -316,15 +317,15 @@ export default function KasirPage() {
   const handleAdd = (product: InventoryProduct | CartLine["product"], amount = 1) => {
     if (!allowsDecimalQty(product.unit) && !Number.isInteger(amount)) {
       notify(`${product.name} bersatuan ${product.unit}, jumlah tidak bisa pecahan.`, "warning");
-      return;
+      return false;
     }
     if (product.stock <= 0) {
       notify(`${product.name} stoknya habis.`, "warning");
-      return;
+      return false;
     }
     if (getQuantity(product.id) >= product.stock) {
       notify(`Stok ${product.name} tinggal ${formatNumber(product.stock, 2)} ${product.unit}, semuanya sudah di pesanan.`, "warning");
-      return;
+      return false;
     }
     const remaining = product.stock - getQuantity(product.id);
     addProduct(product, amount);
@@ -334,6 +335,7 @@ export default function KasirPage() {
         "warning",
       );
     }
+    return true;
   };
 
   // F12: OpenBillPage menandai barang yang tidak ikut saat bill dilanjutkan
@@ -348,12 +350,17 @@ export default function KasirPage() {
       dropped = null;
     }
 
-    if (dropped) {
-      notify(
-        `${dropped} barang pada Open Bill ini sudah habis dan tidak dimasukkan ke pesanan.`,
-      );
+    const resumedBill = loadOpenBills().find((bill) => bill.id === getActiveOpenBillId());
+    if (resumedBill) {
+      const message = `Open Bill ${resumedBill.customerName.trim() || "tanpa nama"} dilanjutkan.`;
+      notify(dropped
+        ? `${message} ${dropped} barang sudah habis dan tidak dimasukkan ke pesanan.`
+        : message, dropped ? "warning" : "neutral");
+      focusSearchAfterBill();
+    } else if (dropped) {
+      notify(`${dropped} barang pada Open Bill ini sudah habis dan tidak dimasukkan ke pesanan.`, "warning");
     }
-  }, [notify]);
+  }, [notify, focusSearchAfterBill]);
 
   const discountLine = discountTargetId
     ? lines.find((line) => line.product.id === discountTargetId)
@@ -501,6 +508,7 @@ export default function KasirPage() {
     subtotal,
     discountTotal,
     orderDiscountAmount,
+    orderDiscount,
     total,
     itemCount,
     activeBillName,
@@ -571,6 +579,7 @@ export default function KasirPage() {
               setSheetOpen(true);
             }}
             disabled={lines.length === 0}
+            data-order-trigger
             aria-label={`Lihat pesanan: ${formatNumber(itemCount)} barang, total ${formatRupiah(total)}`}
             className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-[6px] px-2 text-left transition-colors hover:bg-surface-muted disabled:cursor-default disabled:hover:bg-transparent"
           >
@@ -578,7 +587,7 @@ export default function KasirPage() {
               <span className="block text-[13px] text-muted tabular" aria-live="polite">
                 {lines.length === 0 ? "Pesanan kosong" : `${formatNumber(itemCount)} barang`}
               </span>
-              <span className="block truncate text-[22px] font-bold leading-tight tabular">
+              <span className="block whitespace-nowrap text-[clamp(20px,5.6vw,22px)] font-bold leading-tight tabular">
                 {formatRupiah(total)}
               </span>
             </span>
@@ -588,7 +597,7 @@ export default function KasirPage() {
             type="button"
             onClick={() => setPaymentOpen(true)}
             disabled={lines.length === 0}
-            className="h-14 basis-1/2 shrink-0 rounded-[6px] bg-brand px-4 text-[18px] font-bold text-on-brand transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-muted"
+            className="h-14 min-w-[40%] basis-auto shrink-0 rounded-[6px] bg-brand px-4 text-[18px] font-bold text-on-brand transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-muted"
           >
             Bayar
           </button>
@@ -682,7 +691,7 @@ export default function KasirPage() {
 
       {shortcutHelpOpen && <ShortcutHelpDialog onClose={() => setShortcutHelpOpen(false)} />}
 
-      {toast && <Toast message={toast} tone={toastTone} action={toastAction ?? undefined} />}
+      <Toast message={toast} tone={toastTone} action={toastAction ?? undefined} />
     </div>
   );
 }

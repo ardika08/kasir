@@ -14,6 +14,7 @@ export default function DiscountModal({ line, onSave, onClose }: DiscountModalPr
 
   return (
     <DiscountDialog
+      context="item"
       title="Diskon Barang"
       subtitle="Atur potongan untuk barang ini saja."
       targetIcon={<Package className="size-5 text-muted" />}

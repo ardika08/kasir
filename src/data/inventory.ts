@@ -73,8 +73,9 @@ export function getCategoryName(categoryId: string): string {
   return categories.find((category) => category.id === categoryId)?.name ?? "Lainnya";
 }
 
-export function productStockStatus(product: InventoryProduct): "out" | "low" | "safe" {
+/** Ambang per produk; data lama tanpa minStock mengikuti default inventori (10). */
+export function productStockStatus(product: Pick<Product, "stock" | "minStock">): "out" | "low" | "safe" {
   if (product.stock <= 0) return "out";
-  if (product.stock <= product.minStock) return "low";
+  if (product.stock <= (product.minStock ?? 10)) return "low";
   return "safe";
 }

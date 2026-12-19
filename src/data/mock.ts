@@ -12,6 +12,7 @@ export type Product = {
   barcode: string;
   price: number;
   stock: number;
+  minStock?: number;
   unit: string;
   categoryId: string;
   emoji: string;

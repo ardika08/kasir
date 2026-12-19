@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font-size",
+        "value": "2.75rem",
+        "files": [
+          "src/components/pos/PaymentModal.tsx"
+        ],
+        "createdAt": "2026-12-19T15:06:58.085Z",
+        "reason": "DESIGN.md:209 secara eksplisit menetapkan total dibayar non-tunai 2.75rem; ramp YAML belum memuat varian ini."
+      },
+      {
+        "rule": "design-system-font-size",
+        "value": "24px",
+        "files": [
+          "src/components/pos/PaymentModal.tsx"
+        ],
+        "createdAt": "2026-12-19T15:07:06.578Z",
+        "reason": "DESIGN.md:275 Sheet Pembayaran menetapkan input uang 24px; ramp YAML belum memuat varian ini."
+      }
+    ]
+  }
+}

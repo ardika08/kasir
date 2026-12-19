@@ -9,6 +9,7 @@ import { formatRupiah } from "../../lib/format";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 
 type DiscountDialogProps = {
+  context: "item" | "order";
   title: string;
   subtitle: string;
   targetIcon: ReactNode;
@@ -23,26 +24,27 @@ type DiscountDialogProps = {
 
 const percentPresets = [5, 10, 20, 50];
 
-const DISCOUNT_TYPE_STORAGE_KEY = "kasirpro:discount-type:v1";
+const discountTypeStorageKey = (context: DiscountDialogProps["context"]) => `kasirpro:discount-type:${context}:v1`;
 
-function loadLastType(): DiscountType | null {
+function loadLastType(context: DiscountDialogProps["context"]): DiscountType | null {
   try {
-    const raw = window.localStorage.getItem(DISCOUNT_TYPE_STORAGE_KEY);
+    const raw = window.localStorage.getItem(discountTypeStorageKey(context));
     return raw === "percent" ? "percent" : raw === "nominal" ? "nominal" : null;
   } catch {
     return null;
   }
 }
 
-function rememberType(type: DiscountType): void {
+function persistType(context: DiscountDialogProps["context"], type: DiscountType): void {
   try {
-    window.localStorage.setItem(DISCOUNT_TYPE_STORAGE_KEY, type);
+    window.localStorage.setItem(discountTypeStorageKey(context), type);
   } catch {
     // Penyimpanan diblokir (mode privat) — abaikan agar UI tetap jalan.
   }
 }
 
 export default function DiscountDialog({
+  context,
   title,
   subtitle,
   targetIcon,
@@ -54,7 +56,8 @@ export default function DiscountDialog({
   onSave,
   onClose,
 }: DiscountDialogProps) {
-  const [type, setType] = useState<DiscountType>(() => initialDiscount?.type ?? loadLastType() ?? "nominal");
+  const rememberType = (type: DiscountType) => persistType(context, type);
+  const [type, setType] = useState<DiscountType>(() => initialDiscount?.type ?? loadLastType(context) ?? "nominal");
   const [value, setValue] = useState(initialDiscount ? String(initialDiscount.value) : "");
 
   const inputRef = useRef<HTMLInputElement>(null);
@@ -65,19 +68,30 @@ export default function DiscountDialog({
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
 
-    window.addEventListener("keydown", handleKeyDown);
     inputRef.current?.focus();
     inputRef.current?.select();
 
     return () => {
       document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [onClose]);
+  }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      if (value !== "" && (value !== String(initialDiscount?.value ?? "") || type !== initialDiscount?.type)) {
+        setValue("");
+        setNominalConfirmationValue(null);
+        inputRef.current?.focus();
+      } else {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [value, type, initialDiscount, onClose]);
 
   // Persen boleh memakai koma Indonesia ("2,5"); nominal tetap bilangan bulat.
   const normalizedInput = value.trim().replace(",", ".");
@@ -211,9 +225,9 @@ export default function DiscountDialog({
                 window.setTimeout(() => inputRef.current?.focus(), 0);
               }}
               className={[
-                "h-11 rounded-[6px] text-[14px] font-semibold transition-colors",
+                "h-11 rounded-[4px] text-[14px] font-semibold transition-colors",
                 type === "nominal"
-                  ? "bg-brand text-on-brand"
+                  ? "bg-brand-soft text-brand"
                   : "text-muted hover:text-foreground",
               ].join(" ")}
             >
@@ -230,9 +244,9 @@ export default function DiscountDialog({
                 window.setTimeout(() => inputRef.current?.focus(), 0);
               }}
               className={[
-                "h-11 rounded-[6px] text-[14px] font-semibold transition-colors",
+                "h-11 rounded-[4px] text-[14px] font-semibold transition-colors",
                 type === "percent"
-                  ? "bg-brand text-on-brand"
+                  ? "bg-brand-soft text-brand"
                   : "text-muted hover:text-foreground",
               ].join(" ")}
             >
@@ -264,7 +278,7 @@ export default function DiscountDialog({
               }}
               placeholder={type === "percent" ? "10" : "5000"}
               className={[
-                "h-11 w-full rounded-[6px] border bg-surface-muted text-[14.5px] font-semibold tabular outline-none transition-colors focus:bg-surface focus-visible:outline-none",
+                "h-11 w-full rounded-[6px] border bg-surface-muted text-[16px] font-semibold tabular outline-none transition-colors focus:bg-surface focus-visible:outline-none",
                 type === "nominal" ? "pl-9 pr-3" : "pl-3 pr-8",
                 error
                   ? "border-danger focus:border-danger"

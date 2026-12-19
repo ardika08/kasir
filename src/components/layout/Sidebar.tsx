@@ -53,9 +53,10 @@ function SidebarLink({ item, collapsed }: SidebarLinkProps) {
       aria-label={item.label}
       className={({ isActive }) =>
         [
-          "flex h-11 items-center gap-3 rounded-[6px] px-3 text-[15px] transition-colors",
-          collapsed ? "lg:justify-center lg:px-0" : "",
-          "max-lg:justify-center max-lg:px-0",
+          "flex shrink-0 items-center rounded-[6px] transition-colors",
+          collapsed
+            ? "h-14 flex-col justify-center gap-1 px-0 text-[12px] leading-none"
+            : "h-14 flex-col justify-center gap-1 px-0 text-[12px] leading-none lg:h-11 lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-[15px] lg:leading-normal",
           isActive
             ? "bg-brand-soft font-bold text-brand"
             : "font-medium text-muted hover:bg-surface-muted hover:text-foreground",
@@ -65,7 +66,7 @@ function SidebarLink({ item, collapsed }: SidebarLinkProps) {
       {({ isActive }) => (
         <>
           <Icon className="size-5 shrink-0" strokeWidth={isActive ? 2.3 : 1.8} aria-hidden />
-          <span className={collapsed ? "hidden" : "hidden truncate lg:inline"}>{item.label}</span>
+          <span className={collapsed ? "whitespace-nowrap" : "whitespace-nowrap lg:truncate"}>{item.label}</span>
         </>
       )}
     </NavLink>
@@ -82,7 +83,7 @@ export default function Sidebar() {
 
   // Halaman Kasir di tablet landscape & laptop kecil (1024–1365px): sidebar
   // memakan 228px dan memotong tab kategori (di 1280px "Sembako" terpotong).
-  // Ciutkan otomatis ke ikon saja; di halaman lain dan di ≥1366px perilaku
+  // Ciutkan otomatis ke ikon + label kecil; di halaman lain dan di ≥1366px perilaku
   // tetap mengikuti preferensi manual.
   const isKasirRoute = pathname === "/";
   const isNarrowDesktop = useMediaQuery("(max-width: 1365.98px)");
@@ -136,7 +137,7 @@ export default function Sidebar() {
           <button
             type="button"
             onClick={handleCollapse}
-            className="hidden size-9 shrink-0 place-items-center rounded-[6px] text-muted transition-colors hover:bg-surface-muted hover:text-foreground lg:grid"
+            className="hidden size-11 shrink-0 place-items-center rounded-[6px] text-muted transition-colors hover:bg-surface-muted hover:text-foreground lg:grid"
             aria-label="Perkecil sidebar"
             title="Perkecil"
           >
@@ -145,14 +146,14 @@ export default function Sidebar() {
         )}
       </div>
 
-      <nav className="scrollbar-thin flex flex-1 flex-col gap-1 overflow-y-auto p-3" aria-label="Navigasi utama">
+      <nav className={`scrollbar-thin flex flex-1 flex-col gap-1 overflow-y-auto px-1 py-3 ${effectiveCollapsed ? "" : "lg:px-3"}`} aria-label="Navigasi utama">
         {mainItems.map((item) => (
           <SidebarLink key={item.to} item={item} collapsed={effectiveCollapsed} />
         ))}
       </nav>
 
       {settingsItems.length > 0 && (
-        <div className="flex flex-col gap-1 border-t border-line p-3" role="navigation" aria-label="Pengaturan">
+        <div className={`flex flex-col gap-1 border-t border-line px-1 py-3 ${effectiveCollapsed ? "" : "lg:px-3"}`} role="navigation" aria-label="Pengaturan">
           {settingsItems.map((item) => (
             <SidebarLink key={item.to} item={item} collapsed={effectiveCollapsed} />
           ))}

@@ -8,6 +8,7 @@ import {
   lineGross,
   lineNet,
   type CartLine,
+  type LineDiscount,
 } from "../../lib/cart";
 import { formatNumber, formatRupiah } from "../../lib/format";
 
@@ -16,6 +17,7 @@ type CartPanelProps = {
   subtotal: number;
   discountTotal: number;
   orderDiscountAmount: number;
+  orderDiscount?: LineDiscount | null;
   total: number;
   itemCount: number;
   /** Nama Open Bill yang sedang dilanjutkan (null bila tidak ada). */
@@ -100,7 +102,9 @@ function QtyInput({
       onKeyDown={(event) => {
         if (event.key === "Enter") {
           event.preventDefault();
-          event.currentTarget.blur();
+          commit();
+          const input = event.currentTarget;
+          window.setTimeout(() => input.select(), 0);
         } else if (event.key === "Escape") {
           event.stopPropagation();
           setDraft(display);
@@ -121,6 +125,7 @@ export default function CartPanel({
   subtotal,
   discountTotal,
   orderDiscountAmount,
+  orderDiscount,
   total,
   itemCount,
   activeBillName = null,
@@ -140,8 +145,29 @@ export default function CartPanel({
   onLineRemoved,
 }: CartPanelProps) {
   const qtyRefs = useRef(new Map<string, HTMLInputElement>());
+  const rowRefs = useRef(new Map<string, HTMLLIElement>());
+  const previousQuantities = useRef(new Map(lines.map((line) => [line.product.id, line.qty])));
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
+  const highlightTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(highlightTimer.current), []);
+
+  useEffect(() => {
+    const changed = lines.find((line) => previousQuantities.current.get(line.product.id) !== line.qty);
+    previousQuantities.current = new Map(lines.map((line) => [line.product.id, line.qty]));
+    if (!changed) return;
+    const row = rowRefs.current.get(changed.product.id);
+    // Panel desktop tetap terpasang di HP, tetapi tidak boleh menggulir halaman.
+    if (!row || row.getClientRects().length === 0) return;
+    row.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+    setHighlightedId(changed.product.id);
+    window.clearTimeout(highlightTimer.current);
+    highlightTimer.current = window.setTimeout(() => setHighlightedId(null), 600);
+  }, [lines]);
+
+  const compact = variant === "panel";
   const empty = lines.length === 0;
   const hasDiscount = discountTotal > 0 || orderDiscountAmount > 0;
+  const orderDiscountLabel = `${orderDiscount?.type === "percent" ? `${formatNumber(orderDiscount.value, 2)}% · ` : ""}−${formatRupiah(orderDiscountAmount)}`;
 
   const removeLine = (productId: string) => {
     const index = lines.findIndex((line) => line.product.id === productId);
@@ -172,7 +198,7 @@ export default function CartPanel({
         </div>
 
         <div className="flex items-center">
-          {!empty && (
+          {!empty && variant === "panel" && (
             <button
               type="button"
               onClick={onClear}
@@ -185,7 +211,6 @@ export default function CartPanel({
           )}
           {variant === "sheet" && onCloseSheet && (
             <>
-              {!empty && <span className="mx-1 h-6 w-px shrink-0 bg-line" aria-hidden />}
               <button
                 type="button"
                 onClick={onCloseSheet}
@@ -238,7 +263,14 @@ export default function CartPanel({
               const lastOne = qty <= 1;
 
               return (
-                <li key={product.id} className="py-2.5 pl-4 pr-2">
+                <li
+                  key={product.id}
+                  ref={(node) => {
+                    if (node) rowRefs.current.set(product.id, node);
+                    else rowRefs.current.delete(product.id);
+                  }}
+                  className={`py-2.5 pl-4 pr-2 motion-reduce:transition-none ${highlightedId === product.id ? "bg-brand-soft" : "transition-colors duration-600"}`}
+                >
                   <div className="flex items-start justify-between gap-3 pr-2">
                     <div className="min-w-0">
                       <p className="text-[15px] font-semibold leading-snug">{product.name}</p>
@@ -332,9 +364,54 @@ export default function CartPanel({
             })}
           </ul>
         )}
+        {!empty && variant === "sheet" && (
+          <button
+            type="button"
+            onClick={onClear}
+            className="inline-flex min-h-11 items-center gap-2 rounded-[6px] px-4 text-[14px] font-semibold text-muted hover:bg-danger-soft hover:text-danger"
+          >
+            <Trash2 className="size-4" aria-hidden />
+            Kosongkan pesanan
+          </button>
+        )}
       </div>
 
-      <div className="border-t border-line px-4 pb-4 pt-2">
+      {compact && (
+        <div className="hidden shrink-0 border-t border-line px-4 pb-2 [@media(max-height:820px)]:block">
+          <div className="flex min-h-11 items-center justify-between gap-2 text-[13px]">
+            {hasDiscount && (
+              <div className="min-w-0 text-muted">
+                <span>Subtotal <span className="font-semibold text-foreground tabular">{formatRupiah(subtotal)}</span></span>
+                {discountTotal > 0 && <span className="block">Diskon barang <span className="text-success tabular">−{formatRupiah(discountTotal)}</span></span>}
+              </div>
+            )}
+            <button type="button" onClick={onEditOrderDiscount} disabled={empty}
+              className="ml-auto flex min-h-11 shrink-0 items-center gap-1 rounded-[6px] px-1 text-[13px] font-semibold hover:bg-surface-muted disabled:opacity-50">
+              <span className="text-muted">Diskon pesanan</span>
+              <span className={orderDiscountAmount > 0 ? "text-success tabular" : "text-brand"}>
+                {orderDiscountAmount > 0 ? orderDiscountLabel : "+"}
+              </span>
+            </button>
+          </div>
+          <div className="flex items-end justify-between gap-2">
+            <span className="pb-2 text-[16px] font-semibold">Total</span>
+            <span className={`text-[clamp(2rem,3.4vw,2.5rem)] font-bold leading-none tabular ${empty ? "" : "garis-dua"}`}>{formatRupiah(total)}</span>
+          </div>
+          <div className="mt-2 grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-2">
+            <button type="button" onClick={onSaveBill} disabled={empty}
+              aria-label={activeBillName !== null ? "Perbarui Open Bill" : "Simpan ke Open Bill"}
+              className="min-h-14 whitespace-nowrap rounded-[6px] border border-line px-2 text-[14px] font-semibold leading-tight hover:bg-surface-muted disabled:opacity-45">
+              {/* Label pendek supaya tidak terpecah dua baris di kolom sempit. */}
+              {activeBillName !== null ? "Perbarui bill" : "Simpan bill"}
+            </button>
+            <button type="button" onClick={onPay} disabled={empty}
+              className="flex h-14 items-center justify-between gap-2 rounded-[6px] bg-brand px-4 text-[18px] font-bold text-on-brand hover:bg-brand-strong disabled:bg-surface-muted disabled:text-muted">
+              Bayar <kbd className="rounded-[4px] border border-current/40 px-1.5 text-[12px] font-semibold">F9</kbd>
+            </button>
+          </div>
+        </div>
+      )}
+      <div className={`border-t border-line px-4 pb-4 pt-2 ${compact ? "[@media(max-height:820px)]:hidden" : ""}`}>
         <dl className="text-[14px]">
           {hasDiscount && (
             <div className="flex min-h-8 items-center justify-between gap-3 text-muted">
@@ -365,7 +442,7 @@ export default function CartPanel({
                   orderDiscountAmount > 0 ? "text-success" : "text-brand",
                 ].join(" ")}
               >
-                {orderDiscountAmount > 0 ? `−${formatRupiah(orderDiscountAmount)}` : "Tambah"}
+                {orderDiscountAmount > 0 ? orderDiscountLabel : "Tambah"}
               </span>
             </button>
           </div>

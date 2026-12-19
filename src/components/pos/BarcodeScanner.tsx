@@ -193,7 +193,7 @@ export default function BarcodeScanner({
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-4"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/45 p-4 pt-[4dvh]"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
@@ -240,9 +240,9 @@ export default function BarcodeScanner({
                 window.setTimeout(() => inputRef.current?.focus(), 0);
               }}
               className={[
-                "inline-flex h-11 items-center justify-center gap-1.5 rounded-[6px] text-[14px] font-semibold transition-colors",
+                "inline-flex h-11 items-center justify-center gap-1.5 rounded-[4px] text-[14px] font-semibold transition-colors",
                 mode === "manual"
-                  ? "bg-brand text-on-brand"
+                  ? "bg-brand-soft text-brand"
                   : "text-muted hover:text-foreground",
               ].join(" ")}
             >
@@ -255,9 +255,9 @@ export default function BarcodeScanner({
               aria-checked={mode === "camera"}
               onClick={() => setMode("camera")}
               className={[
-                "inline-flex h-11 items-center justify-center gap-1.5 rounded-[6px] text-[14px] font-semibold transition-colors",
+                "inline-flex h-11 items-center justify-center gap-1.5 rounded-[4px] text-[14px] font-semibold transition-colors",
                 mode === "camera"
-                  ? "bg-brand text-on-brand"
+                  ? "bg-brand-soft text-brand"
                   : "text-muted hover:text-foreground",
               ].join(" ")}
             >
@@ -290,7 +290,7 @@ export default function BarcodeScanner({
                   inputMode="text"
                   autoComplete="off"
                   placeholder="Scan atau ketik barcode…"
-                  className="h-11 w-full rounded-[6px] border border-line bg-surface-muted pl-9 pr-3 text-[14.5px] font-semibold tracking-wide outline-none transition-colors placeholder:font-normal placeholder:tracking-normal placeholder:text-muted focus:border-brand focus:bg-surface"
+                  className="h-11 w-full rounded-[6px] border border-line bg-surface-muted pl-9 pr-3 text-[16px] font-semibold tracking-wide outline-none transition-colors placeholder:font-normal placeholder:tracking-normal placeholder:text-muted focus:border-brand focus:bg-surface"
                 />
               </div>
               <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
@@ -353,7 +353,7 @@ export default function BarcodeScanner({
                       ) : (
                         <Camera className="mx-auto size-6 text-white/70" />
                       )}
-                      <p className="mx-auto mt-2 max-w-[15rem] text-[12.5px] leading-relaxed text-white/80">
+                      <p className="mx-auto mt-2 max-w-[15rem] text-[13px] leading-relaxed text-white/80">
                         {cameraStatus === "unsupported"
                           ? "Browser ini belum mendukung pemindaian kamera. Gunakan tab Input scanner."
                           : cameraStatus === "error"
@@ -383,15 +383,15 @@ export default function BarcodeScanner({
                 </button>
               </div>
 
-              <p className="mt-2 text-center text-[12px] leading-relaxed text-muted">
+              <p className="mt-2 text-center text-[13px] leading-relaxed text-muted">
                 Pemindaian kamera diproses di perangkat — tetap berjalan saat offline.
               </p>
             </div>
           )}
 
-          <div className="mt-3" aria-live="polite">
+          <div className="mt-3 [&_p]:inline [&_p+p]:before:content-['_·_'] [&_svg]:mt-0.5 [&_svg]:size-4" aria-live="polite">
             {feedback?.kind === "success" && (
-              <div className="flex items-center gap-2.5 rounded-[6px] border border-success/25 bg-success-soft p-2.5">
+              <div className="flex items-start gap-2 border-t border-line py-2 text-success">
                 <CheckCircle2 className="size-5 shrink-0 text-success" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[14px] font-semibold text-success">
@@ -407,7 +407,7 @@ export default function BarcodeScanner({
             )}
 
             {feedback?.kind === "soldout" && (
-              <div className="flex items-start gap-2.5 rounded-[6px] border border-warning/30 bg-warning-soft p-2.5">
+              <div className="flex items-start gap-2 border-t border-line py-2 text-warning">
                 <TriangleAlert className="mt-0.5 size-5 shrink-0 text-warning" />
                 <div>
                   <p className="text-[14px] font-semibold text-warning">Stok habis</p>
@@ -420,7 +420,7 @@ export default function BarcodeScanner({
             )}
 
             {feedback?.kind === "limit" && (
-              <div className="flex items-start gap-2.5 rounded-[6px] border border-warning/30 bg-warning-soft p-2.5">
+              <div className="flex items-start gap-2 border-t border-line py-2 text-warning">
                 <TriangleAlert className="mt-0.5 size-5 shrink-0 text-warning" />
                 <div>
                   <p className="text-[14px] font-semibold text-warning">Maks. stok, tidak ditambahkan</p>
@@ -433,7 +433,7 @@ export default function BarcodeScanner({
             )}
 
             {feedback?.kind === "notfound" && (
-              <div className="flex items-start gap-2.5 rounded-[6px] border border-danger/25 bg-danger-soft p-2.5">
+              <div className="flex items-start gap-2 border-t border-line py-2 text-danger">
                 <TriangleAlert className="mt-0.5 size-5 shrink-0 text-danger" />
                 <div className="min-w-0">
                   <p className="text-[14px] font-semibold text-danger">Produk tidak ditemukan</p>
@@ -453,14 +453,14 @@ export default function BarcodeScanner({
             )}
 
             {feedback?.kind === "empty" && (
-              <div className="rounded-[6px] border border-line bg-surface-muted px-3 py-2 text-center text-[13px] font-medium text-muted">
+              <div className="border-t border-line py-2 text-[13px] font-medium text-muted">
                 Masukkan atau scan barcode terlebih dahulu.
               </div>
             )}
           </div>
         </div>
 
-        <div className="flex items-center justify-between border-t border-line px-4 py-2 text-[12px] text-muted">
+        <div className="flex items-center justify-between border-t border-line px-4 py-2 text-[13px] text-muted">
           <span>Data produk tersimpan lokal — tetap jalan offline.</span>
           <span className="inline-flex items-center gap-1">
             <kbd className="rounded border border-line bg-surface px-1 font-semibold">Esc</kbd>

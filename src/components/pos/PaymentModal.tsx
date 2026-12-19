@@ -340,7 +340,7 @@ export default function PaymentModal({
               ) : (
                 <div className="mt-4">
                   <p className="text-[16px] font-semibold text-muted">Total dibayar</p>
-                  <p className="garis-dua garis-dua--draw mt-1 inline-block text-[2.5rem] font-bold leading-none tabular">
+                  <p className="garis-dua garis-dua--draw mt-1 inline-block text-[2.75rem] font-bold leading-none tabular">
                     {formatRupiah(result.total)}
                   </p>
                 </div>
@@ -411,7 +411,7 @@ export default function PaymentModal({
                     Uang diterima
                   </label>
                   <div className="relative mt-1.5">
-                    <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[22px] font-bold text-muted">
+                    <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[24px] font-bold text-muted">
                       Rp
                     </span>
                     <input
@@ -427,9 +427,9 @@ export default function PaymentModal({
                         const digits = event.target.value.replace(/\D/g, "").slice(0, 12);
                         setCashInput(digits.replace(/^0+(?=\d)/, ""));
                       }}
-                      placeholder={formatNumber(total)}
+                      placeholder="0"
                       aria-describedby="cash-hint"
-                      className="h-14 w-full rounded-[6px] border-[1.5px] border-foreground/80 bg-surface pl-12 pr-3 text-[22px] font-bold tabular outline-none placeholder:font-normal placeholder:text-muted focus:border-brand focus-visible:outline-none"
+                      className="h-14 w-full rounded-[6px] border-[1.5px] border-foreground/80 bg-surface pl-12 pr-3 text-[24px] font-bold tabular outline-none placeholder:font-normal placeholder:text-muted focus:border-brand focus-visible:outline-none"
                     />
                   </div>
 
@@ -506,7 +506,7 @@ export default function PaymentModal({
                     className={[
                       "mt-5 flex h-14 w-full items-center justify-between rounded-[6px] px-5 text-[18px] font-bold transition-colors",
                       cashShort
-                        ? "border border-line bg-surface text-muted hover:bg-surface-muted"
+                        ? "border border-line bg-surface text-foreground hover:bg-surface-muted"
                         : "bg-brand text-on-brand hover:bg-brand-strong",
                       "disabled:cursor-not-allowed disabled:opacity-45",
                     ].join(" ")}
@@ -514,11 +514,11 @@ export default function PaymentModal({
                     {cashInput === ""
                       ? `Bayar uang pas · ${formatRupiah(total)}`
                       : cashShort
-                        ? `Uang kurang ${formatRupiah(Math.abs(change))}`
+                        ? "Lengkapi uang"
                         : "Bayar"}
-                    <kbd className="hidden rounded-[4px] border border-current/40 px-1.5 text-[12px] font-semibold opacity-80 sm:inline">
+                    {!cashShort && <kbd className="hidden rounded-[4px] border border-current/40 px-1.5 text-[12px] font-semibold opacity-80 sm:inline">
                       Enter
-                    </kbd>
+                    </kbd>}
                   </button>
 
                   <button
@@ -535,18 +535,7 @@ export default function PaymentModal({
                 </form>
               ) : (
                 <div className="mt-5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMethod("cash");
-                      setNonCashOpen(false);
-                      window.setTimeout(() => cashRef.current?.focus(), 0);
-                    }}
-                    className="h-11 w-full rounded-[6px] border border-line text-[15px] font-semibold transition-colors hover:bg-surface-muted"
-                  >
-                    Kembali ke Tunai
-                  </button>
-                  <div className="mt-2 grid grid-cols-3 gap-2" aria-label="Pilih pembayaran non-tunai">
+                  <div className="grid grid-cols-3 gap-2" role="group" aria-label="Pilih pembayaran non-tunai">
                     {paymentMethods.filter((option) => option.id !== "cash").map((option) => {
                       const Icon = option.icon;
                       const active = option.id === method;
@@ -579,6 +568,17 @@ export default function PaymentModal({
                   >
                     <Check className="size-5" strokeWidth={3} aria-hidden />
                     {selected.confirmLabel}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMethod("cash");
+                      setNonCashOpen(false);
+                      window.setTimeout(() => cashRef.current?.focus(), 0);
+                    }}
+                    className="mt-2 h-11 w-full rounded-[6px] text-[15px] font-semibold text-muted underline underline-offset-4 transition-colors hover:bg-surface-muted hover:text-foreground"
+                  >
+                    Kembali ke Tunai
                   </button>
                 </div>
               )}
@@ -629,8 +629,8 @@ export default function PaymentModal({
             </p>
             {result.method === "cash" && (
               <p className="flex justify-between">
-                <span>Kembalian</span>
-                <span>{formatRupiah(result.change)}</span>
+                <span>{result.change === 0 ? "Uang pas" : "Kembalian"}</span>
+                {result.change !== 0 && <span>{formatRupiah(result.change)}</span>}
               </p>
             )}
           </div>

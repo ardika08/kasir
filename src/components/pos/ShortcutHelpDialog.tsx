@@ -92,12 +92,8 @@ export default function ShortcutHelpDialog({ onClose }: { onClose: () => void })
           ))}
         </ul>
 
-        <div className="flex items-center justify-between border-t border-line px-4 py-2 text-[12px] text-muted">
+        <div className="border-t border-line px-4 py-2 text-[13px] text-muted">
           <span>Tekan Esc untuk menutup.</span>
-          <span className="inline-flex items-center gap-1">
-            <kbd className="rounded-[4px] border border-line bg-surface px-1.5 font-semibold">Esc</kbd>
-            tutup
-          </span>
         </div>
       </div>
     </div>

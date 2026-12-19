@@ -1,4 +1,6 @@
 import type { Product } from "../../data/mock";
+import { productStockStatus } from "../../data/inventory";
+import { allowsDecimalQty } from "../../lib/cart";
 import { formatNumber, formatRupiah } from "../../lib/format";
 
 type ProductCardProps = {
@@ -7,16 +9,14 @@ type ProductCardProps = {
   onAdd: (product: Product) => void;
 };
 
-/** Ambang "stok menipis" di layar kasir (sama dengan peringatan halaman Produk). */
-export const LOW_STOCK_THRESHOLD = 5;
-
 /**
  * Satu sel produk di buku kas: nama, kode, harga bertinta biru. Sel dibatasi
  * garis rambut oleh grid induknya, tanpa kartu atau bayangan.
  */
 export default function ProductCard({ product, quantity, onAdd }: ProductCardProps) {
   const soldOut = product.stock <= 0;
-  const lowStock = !soldOut && product.stock <= LOW_STOCK_THRESHOLD;
+  const lowStock = productStockStatus(product) === "low";
+  const decimalUnit = allowsDecimalQty(product.unit);
   const atLimit = !soldOut && quantity >= product.stock;
   const inOrder = quantity > 0;
 
@@ -33,7 +33,7 @@ export default function ProductCard({ product, quantity, onAdd }: ProductCardPro
       // (stok habis / maks. stok), bukan diam saja.
       onClick={() => onAdd(product)}
       aria-disabled={soldOut || atLimit}
-      aria-label={`${product.name}, ${formatRupiah(product.price)}, ${stockLabel}${
+      aria-label={`${product.name}, ${formatRupiah(product.price)}${decimalUnit ? ` per ${product.unit}` : ""}, ${stockLabel}${
         inOrder ? `, ${formatNumber(quantity, 2)} di pesanan` : ""
       }`}
       className={[
@@ -67,20 +67,11 @@ export default function ProductCard({ product, quantity, onAdd }: ProductCardPro
         )}
       </span>
 
-      {(soldOut || lowStock || atLimit) && (
-        <span
-          className={[
-            "-mb-1 block text-[13px] font-semibold",
-            soldOut ? "text-danger" : "text-warning",
-          ].join(" ")}
-        >
-          {soldOut ? "Stok habis" : atLimit ? "Maks. stok" : stockLabel}
-        </span>
-      )}
-
       {/* Kode & harga sebaris bila muat; di sel sempit harga turun ke baris sendiri. */}
       <span className="flex flex-wrap items-end justify-between gap-x-2">
-        <span className="whitespace-nowrap text-[13px] text-muted">{product.sku}</span>
+        <span className={`whitespace-nowrap text-[13px] ${soldOut ? "font-semibold text-danger" : atLimit || lowStock ? "font-semibold text-warning" : "text-muted"}`}>
+          {soldOut ? "Stok habis" : atLimit ? "Maks. stok" : lowStock ? stockLabel : product.sku}
+        </span>
         <span
           className={[
             "ml-auto shrink-0 text-[16px] font-bold tabular",
@@ -88,6 +79,7 @@ export default function ProductCard({ product, quantity, onAdd }: ProductCardPro
           ].join(" ")}
         >
           {formatRupiah(product.price)}
+          {decimalUnit && <span className="text-[13px] font-normal text-muted">/{product.unit}</span>}
         </span>
       </span>
     </button>
