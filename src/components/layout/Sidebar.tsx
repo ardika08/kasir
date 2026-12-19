@@ -11,9 +11,10 @@ import {
   Settings,
   Users,
 } from "lucide-react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import { useCurrentUser } from "../../context/CurrentUserContext";
 import { canAccessPath } from "../../lib/role-access";
+import { useMediaQuery } from "../../lib/hooks";
 
 type NavItem = {
   to: string;
@@ -73,7 +74,32 @@ function SidebarLink({ item, collapsed }: SidebarLinkProps) {
 
 export default function Sidebar() {
   const { role } = useCurrentUser();
+  const { pathname } = useLocation();
   const [collapsed, setCollapsed] = useState(false);
+  // Pilihan pengguna untuk membuka sidebar penuh di halaman Kasir walaupun
+  // otomatis menciut di bawah 1366px. Tidak disimpan (sesi saja).
+  const [kasirExpanded, setKasirExpanded] = useState(false);
+
+  // Halaman Kasir di tablet landscape & laptop kecil (1024–1365px): sidebar
+  // memakan 228px dan memotong tab kategori (di 1280px "Sembako" terpotong).
+  // Ciutkan otomatis ke ikon saja; di halaman lain dan di ≥1366px perilaku
+  // tetap mengikuti preferensi manual.
+  const isKasirRoute = pathname === "/";
+  const isNarrowDesktop = useMediaQuery("(max-width: 1365.98px)");
+  const autoCollapseKasir = isKasirRoute && isNarrowDesktop;
+  const effectiveCollapsed = autoCollapseKasir ? !kasirExpanded : collapsed;
+
+  // Di mode ciut-otomatis (Kasir <1366px), tombol hanya memengaruhi pilihan
+  // sementara di Kasir; preferensi manual `collapsed` untuk halaman lain tetap utuh.
+  const handleCollapse = () => {
+    if (autoCollapseKasir) setKasirExpanded(false);
+    else setCollapsed(true);
+  };
+
+  const handleExpand = () => {
+    if (autoCollapseKasir) setKasirExpanded(true);
+    else setCollapsed(false);
+  };
 
   const allowedItems = navItems.filter((item) => canAccessPath(role, item.to));
   const mainItems = allowedItems.filter((item) => mainPaths.includes(item.to));
@@ -83,13 +109,13 @@ export default function Sidebar() {
     <aside
       className={[
         "sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-line bg-surface md:flex",
-        collapsed ? "w-[76px]" : "w-[76px] lg:w-[228px]",
+        effectiveCollapsed ? "w-[76px]" : "w-[76px] lg:w-[228px]",
       ].join(" ")}
     >
       <div
         className={[
           "flex h-16 items-center border-b border-line",
-          collapsed ? "justify-center px-3" : "justify-center px-3 lg:justify-between lg:px-4",
+          effectiveCollapsed ? "justify-center px-3" : "justify-center px-3 lg:justify-between lg:px-4",
         ].join(" ")}
       >
         <NavLink to="/" className="flex min-w-0 items-center gap-2.5" aria-label="KasirPro, ke Kasir">
@@ -99,17 +125,17 @@ export default function Sidebar() {
           <span
             className={[
               "truncate text-[18px] font-bold text-foreground",
-              collapsed ? "hidden" : "hidden lg:block",
+              effectiveCollapsed ? "hidden" : "hidden lg:block",
             ].join(" ")}
           >
             KasirPro
           </span>
         </NavLink>
 
-        {!collapsed && (
+        {!effectiveCollapsed && (
           <button
             type="button"
-            onClick={() => setCollapsed(true)}
+            onClick={handleCollapse}
             className="hidden size-9 shrink-0 place-items-center rounded-[6px] text-muted transition-colors hover:bg-surface-muted hover:text-foreground lg:grid"
             aria-label="Perkecil sidebar"
             title="Perkecil"
@@ -121,23 +147,23 @@ export default function Sidebar() {
 
       <nav className="scrollbar-thin flex flex-1 flex-col gap-1 overflow-y-auto p-3" aria-label="Navigasi utama">
         {mainItems.map((item) => (
-          <SidebarLink key={item.to} item={item} collapsed={collapsed} />
+          <SidebarLink key={item.to} item={item} collapsed={effectiveCollapsed} />
         ))}
       </nav>
 
       {settingsItems.length > 0 && (
         <div className="flex flex-col gap-1 border-t border-line p-3" role="navigation" aria-label="Pengaturan">
           {settingsItems.map((item) => (
-            <SidebarLink key={item.to} item={item} collapsed={collapsed} />
+            <SidebarLink key={item.to} item={item} collapsed={effectiveCollapsed} />
           ))}
         </div>
       )}
 
-      {collapsed && (
+      {effectiveCollapsed && (
         <div className="hidden border-t border-line p-3 lg:block">
           <button
             type="button"
-            onClick={() => setCollapsed(false)}
+            onClick={handleExpand}
             className="grid h-11 w-full place-items-center rounded-[6px] text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
             aria-label="Perluas sidebar"
             title="Perluas"

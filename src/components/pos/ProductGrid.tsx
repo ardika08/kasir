@@ -59,7 +59,7 @@ export default function ProductGrid({
 
       <div className="mt-3 flex items-stretch border-b border-line">
         <div
-          className="-mb-px flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]"
+          className="-mb-px flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] lg:[mask-image:none] xl:[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]"
           role="group"
           aria-label="Kategori produk"
         >
@@ -77,14 +77,16 @@ export default function ProductGrid({
                 aria-pressed={active}
                 onClick={() => onCategoryChange(category.id)}
                 className={[
-                  "inline-flex h-11 shrink-0 items-center gap-1.5 border-b-[3px] px-3 text-[15px] transition-colors",
+                  // Tablet landscape (lg–xl): sidebar menciut, jadi hemat lebar tab
+                  // dengan padding lebih rapat dan menyembunyikan jumlah (muncul lagi ≥1280px).
+                  "inline-flex h-11 shrink-0 items-center gap-1.5 border-b-[3px] px-3 text-[15px] transition-colors lg:px-2 xl:px-3",
                   active
                     ? "border-brand font-bold text-brand"
                     : "border-transparent font-medium text-muted hover:text-foreground",
                 ].join(" ")}
               >
                 {category.name}
-                <span className="text-[13px] font-medium text-muted tabular">{count}</span>
+                <span className="text-[13px] font-medium text-muted tabular lg:hidden xl:inline">{count}</span>
               </button>
             );
           })}
