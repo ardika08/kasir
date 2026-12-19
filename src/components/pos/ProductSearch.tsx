@@ -181,8 +181,14 @@ export default function ProductSearch({
             showPanel && results[activeIndex] ? `product-option-${results[activeIndex].id}` : undefined
           }
           value={query}
-          onChange={(event) => handleChange(event.target.value)}
-          onFocus={() => setOpen(query.trim().length > 0)}
+          onChange={(event) => {
+            event.currentTarget.dataset.cartUndo = "false";
+            handleChange(event.target.value);
+          }}
+          onFocus={(event) => {
+            event.currentTarget.dataset.cartUndo = "true";
+            setOpen(query.trim().length > 0);
+          }}
           onKeyDown={handleKeyDown}
           placeholder="Cari nama, kode, atau barcode"
           className="h-full min-w-0 flex-1 bg-transparent px-2.5 text-[16px] outline-none placeholder:text-muted focus-visible:outline-none"
@@ -293,6 +299,11 @@ export default function ProductSearch({
                           >
                             {formatRupiah(product.price)}
                           </span>
+                          {active && amount !== 1 && (
+                            <span className="block text-[13px] font-semibold text-brand tabular sm:hidden">
+                              ×{formatNumber(amount, 2)}
+                            </span>
+                          )}
                           {soldOut ? (
                             <span className="block text-[13px] font-semibold text-danger">Stok habis</span>
                           ) : quantity > 0 ? (

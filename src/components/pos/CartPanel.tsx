@@ -79,8 +79,14 @@ function QtyInput({
       type="text"
       inputMode={decimal ? "decimal" : "numeric"}
       value={draft}
-      onFocus={(event) => event.target.select()}
-      onChange={(event) => setDraft(event.target.value.replace(decimal ? /[^\d.,]/g : /\D/g, ""))}
+      onFocus={(event) => {
+        event.currentTarget.dataset.cartUndo = "true";
+        event.target.select();
+      }}
+      onChange={(event) => {
+        event.currentTarget.dataset.cartUndo = "false";
+        setDraft(event.target.value.replace(decimal ? /[^\d.,]/g : /\D/g, ""));
+      }}
       onBlur={commit}
       onKeyDown={(event) => {
         if (event.key === "Enter") {
@@ -149,7 +155,7 @@ export default function CartPanel({
     >
       <div className="flex items-center justify-between gap-2 border-b border-line py-2 pl-4 pr-2">
         <div className="min-w-0">
-          <h2 className="text-[18px] font-bold leading-tight">Pesanan</h2>
+          <h2 tabIndex={variant === "sheet" ? -1 : undefined} className="text-[18px] font-bold leading-tight outline-none">Pesanan</h2>
           <p className="text-[14px] text-muted tabular" aria-live="polite">
             {empty ? "Belum ada barang" : `${formatNumber(itemCount)} barang · ${lines.length} produk`}
           </p>

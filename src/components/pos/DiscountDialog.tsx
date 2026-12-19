@@ -264,11 +264,11 @@ export default function DiscountDialog({
               }}
               placeholder={type === "percent" ? "10" : "5000"}
               className={[
-                "h-11 w-full rounded-[6px] border bg-surface-muted text-[14.5px] font-semibold tabular outline-none transition-colors focus:bg-surface focus:ring-3",
+                "h-11 w-full rounded-[6px] border bg-surface-muted text-[14.5px] font-semibold tabular outline-none transition-colors focus:bg-surface focus-visible:outline-none",
                 type === "nominal" ? "pl-9 pr-3" : "pl-3 pr-8",
                 error
-                  ? "border-danger focus:border-danger focus:ring-danger/15"
-                  : "border-line focus:border-brand focus:ring-brand/15",
+                  ? "border-danger focus:border-danger"
+                  : "border-line focus:border-brand",
               ].join(" ")}
               aria-invalid={Boolean(error)}
               aria-describedby={error ? "discount-error" : undefined}
@@ -281,11 +281,11 @@ export default function DiscountDialog({
           </div>
 
           {error ? (
-            <p id="discount-error" className="mt-1.5 text-[12.5px] font-medium text-danger">
+            <p id="discount-error" className="mt-1.5 text-[13px] font-medium text-danger">
               {error}
             </p>
           ) : (
-            <p className="mt-1.5 text-[12px] text-muted">
+            <p className="mt-1.5 text-[13px] text-muted">
               {type === "percent"
                 ? "Maksimal 100% dari nilai di atas."
                 : `Maksimal ${formatRupiah(base)}.`}
@@ -322,7 +322,7 @@ export default function DiscountDialog({
           )}
 
           {suggestNominal !== null && (
-            <p className="mt-1.5 flex items-center gap-2 text-[12.5px] font-medium text-foreground">
+            <p className="mt-1.5 flex items-center gap-2 text-[13px] font-medium text-foreground">
               <span>Maksud {formatRupiah(suggestNominal)}?</span>
               <button
                 type="button"

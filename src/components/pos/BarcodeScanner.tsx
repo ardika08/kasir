@@ -309,7 +309,7 @@ export default function BarcodeScanner({
                 Tambah ke pesanan
               </button>
 
-              <div className="mt-4 border-y border-line py-3">
+              {import.meta.env.DEV && <div className="mt-4 border-y border-line py-3">
                 <p className="text-[14px] font-semibold text-muted">
                   Contoh untuk mencoba (data contoh)
                 </p>
@@ -328,7 +328,7 @@ export default function BarcodeScanner({
                     </button>
                   ))}
                 </div>
-              </div>
+              </div>}
             </form>
           ) : (
             <div className="mt-3">

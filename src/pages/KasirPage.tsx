@@ -98,13 +98,19 @@ export default function KasirPage() {
     setDetachConfirmOpen(false);
   }, []);
 
+  const focusSearchAfterBill = useCallback(() => {
+    setSheetOpen(false);
+    setSearchFocusSignal((current) => current + 1);
+  }, []);
+
   const handleDetachRequest = useCallback(() => {
     if (lines.length === 0) {
       detachActiveBill();
+      focusSearchAfterBill();
       return;
     }
     setDetachConfirmOpen(true);
-  }, [lines.length, detachActiveBill]);
+  }, [lines.length, detachActiveBill, focusSearchAfterBill]);
 
   const toOpenBillItems = useCallback(
     () =>
@@ -129,14 +135,16 @@ export default function KasirPage() {
     detachActiveBill();
     clearCart();
     notify(`Open Bill${name ? ` ${name}` : ""} disimpan.`);
-  }, [activeBillId, activeBill, clearCart, detachActiveBill, itemCount, notify, orderDiscount, toOpenBillItems, total]);
+    focusSearchAfterBill();
+  }, [activeBillId, activeBill, clearCart, detachActiveBill, focusSearchAfterBill, itemCount, notify, orderDiscount, toOpenBillItems, total]);
 
   const handleDetachDeleteBill = useCallback(() => {
     if (activeBillId) removeOpenBill(activeBillId);
     detachActiveBill();
     clearCart();
     notify("Open Bill dihapus.", "neutral");
-  }, [activeBillId, detachActiveBill, clearCart, notify]);
+    focusSearchAfterBill();
+  }, [activeBillId, detachActiveBill, clearCart, notify, focusSearchAfterBill]);
 
   const showUndoToast = useCallback(
     (
@@ -202,13 +210,15 @@ export default function KasirPage() {
     const handleUndo = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "z") return;
       const target = event.target as HTMLElement | null;
-      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
+      if (event.shiftKey || document.querySelectorAll('[aria-modal="true"]').length > (sheetOpen ? 1 : 0)) return;
+      if (target && (target.isContentEditable || target.tagName === "TEXTAREA" ||
+        target.tagName === "INPUT" && target.dataset.cartUndo !== "true")) return;
       event.preventDefault();
       toastAction.onClick();
     };
     window.addEventListener("keydown", handleUndo);
     return () => window.removeEventListener("keydown", handleUndo);
-  }, [toastAction]);
+  }, [toastAction, sheetOpen]);
 
   /** Tambah dari grid/scan/cari; jelaskan bila tidak bisa (stok habis / sudah maks). */
   const handleAdd = (product: InventoryProduct | CartLine["product"], amount = 1) => {
@@ -324,6 +334,7 @@ export default function KasirPage() {
     detachActiveBill();
     clearCart();
     setSaveBillOpen(false);
+    focusSearchAfterBill();
   };
 
   const handlePaymentComplete = (result: PaymentResult) => {
@@ -429,7 +440,10 @@ export default function KasirPage() {
         <div className="mx-auto flex max-w-[1500px] items-stretch gap-2 px-3 py-2">
           <button
             type="button"
-            onClick={() => setSheetOpen(true)}
+            onClick={(event) => {
+              event.currentTarget.focus();
+              setSheetOpen(true);
+            }}
             disabled={lines.length === 0}
             aria-label={`Lihat pesanan: ${formatNumber(itemCount)} barang, total ${formatRupiah(total)}`}
             className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-[6px] px-2 text-left transition-colors hover:bg-surface-muted disabled:cursor-default disabled:hover:bg-transparent"
@@ -548,6 +562,10 @@ export default function KasirPage() {
 /** Lembar bawah berisi panel Pesanan untuk layar di bawah 1024px. */
 function CartSheet({ children, onClose }: { children: ReactNode; onClose: () => void }) {
   const sheetRef = useFocusTrap<HTMLDivElement>();
+
+  useEffect(() => {
+    sheetRef.current?.querySelector<HTMLElement>("h2")?.focus();
+  }, [sheetRef]);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;

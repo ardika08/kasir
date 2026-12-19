@@ -155,6 +155,14 @@ export default function PaymentModal({
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [nonCashOpen, setNonCashOpen] = useState(false);
   const [cashInput, setCashInput] = useState("");
+  const [shortageWarning, setShortageWarning] = useState(false);
+
+  useEffect(() => {
+    setShortageWarning(false);
+    if (cashInput === "") return;
+    const timer = window.setTimeout(() => setShortageWarning(true), 600);
+    return () => window.clearTimeout(timer);
+  }, [cashInput]);
   const [result, setResult] = useState<PaymentResult | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [strayEnterNotice, setStrayEnterNotice] = useState(false);
@@ -226,7 +234,11 @@ export default function PaymentModal({
   const completePayment = (received: number) => {
     // Ref langsung berubah, jadi klik/Enter kedua sebelum render ulang ditolak.
     if (submittingRef.current) return;
-    if (method === "cash" && received < total) return;
+    if (method === "cash" && received < total) {
+      setShortageWarning(true);
+      cashRef.current?.focus();
+      return;
+    }
 
     submittingRef.current = true;
     setSubmitting(true);
@@ -394,6 +406,7 @@ export default function PaymentModal({
                       autoComplete="off"
                       value={cashInput === "" ? "" : formatNumber(Number(cashInput))}
                       onChange={(event) => {
+                        setShortageWarning(false);
                         const digits = event.target.value.replace(/\D/g, "").slice(0, 12);
                         setCashInput(digits.replace(/^0+(?=\d)/, ""));
                       }}
@@ -450,10 +463,10 @@ export default function PaymentModal({
                       </p>
                     ) : change < 0 ? (
                       <>
-                        <span id="cash-hint" className="pb-1 text-[16px] font-semibold text-danger">
-                          Uang kurang
+                        <span id="cash-hint" className={`pb-1 text-[16px] font-semibold ${shortageWarning ? "text-danger" : "text-muted"}`}>
+                          {shortageWarning ? "Uang kurang" : "Kurang"}
                         </span>
-                        <span className="text-[2.5rem] font-bold leading-none text-danger tabular">
+                        <span className={`text-[2.5rem] font-bold leading-none tabular ${shortageWarning ? "text-danger" : "text-muted"}`}>
                           {formatRupiah(Math.abs(change))}
                         </span>
                       </>
@@ -471,7 +484,7 @@ export default function PaymentModal({
 
                   <button
                     type="submit"
-                    disabled={submitting || (cashInput !== "" && change < 0)}
+                    disabled={submitting}
                     className="mt-5 flex h-14 w-full items-center justify-between rounded-[6px] bg-brand px-5 text-[18px] font-bold text-on-brand transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-45"
                   >
                     {cashInput === "" ? `Bayar uang pas · ${formatRupiah(total)}` : "Bayar"}

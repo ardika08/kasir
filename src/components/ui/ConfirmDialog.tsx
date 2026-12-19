@@ -116,7 +116,9 @@ export default function ConfirmDialog(props: ConfirmDialogProps) {
               onClick={choice.onClick}
               className={
                 choice.variant === "danger"
-                  ? "inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-danger px-3.5 text-[14px] font-semibold text-white transition-colors hover:bg-danger/90"
+                  ? choices.some((item) => item.variant !== "danger")
+                    ? "mt-2 inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-[6px] border border-danger px-3.5 text-[14px] font-semibold text-danger transition-colors hover:bg-danger-soft"
+                    : "inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-danger px-3.5 text-[14px] font-semibold text-white transition-colors hover:bg-danger/90"
                   : "inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-3.5 text-[14px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
               }
             >
