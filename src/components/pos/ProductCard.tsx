@@ -23,8 +23,8 @@ export default function ProductCard({ product, quantity, onAdd }: ProductCardPro
   const stockLabel = soldOut
     ? "stok habis"
     : lowStock
-      ? `sisa ${formatNumber(product.stock)} ${product.unit}`
-      : `stok ${formatNumber(product.stock)}`;
+      ? `sisa ${formatNumber(product.stock, 2)} ${product.unit}`
+      : `stok ${formatNumber(product.stock, 2)}`;
 
   return (
     <button

@@ -372,7 +372,7 @@ export default function BarcodeScanner({
                   type="button"
                   onClick={() => setCameraOn((current) => !current)}
                   className={[
-                    "inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[6px] text-[14px] font-semibold transition-colors",
+                    "inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[6px] text-[14px] font-semibold transition-colors",
                     cameraOn
                       ? "border border-line bg-surface text-muted hover:text-foreground"
                       : "bg-brand text-on-brand hover:bg-brand-strong",
@@ -425,7 +425,7 @@ export default function BarcodeScanner({
                 <div>
                   <p className="text-[14px] font-semibold text-warning">Maks. stok, tidak ditambahkan</p>
                   <p className="mt-0.5 text-[13px] leading-relaxed text-warning">
-                    Stok {feedback.product.name} tinggal {formatNumber(feedback.product.stock)}{" "}
+                    Stok {feedback.product.name} tinggal {formatNumber(feedback.product.stock, 2)}{" "}
                     {feedback.product.unit}, semuanya sudah di pesanan.
                   </p>
                 </div>

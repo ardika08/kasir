@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { Info, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 
 type ChoiceOption = {
@@ -80,9 +80,7 @@ export default function ConfirmDialog(props: ConfirmDialogProps) {
       >
         <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5">
           <div className="flex items-center gap-2.5">
-            {(icon ?? <Info className="size-5 text-muted" />) && (
-              <span className="text-muted">{icon ?? <Info className="size-5" />}</span>
-            )}
+            {icon && <span className="text-muted">{icon}</span>}
             <h2 id="confirm-title" className="text-[18px] font-bold leading-tight">
               {title}
             </h2>

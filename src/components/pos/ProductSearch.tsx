@@ -286,7 +286,7 @@ export default function ProductSearch({
                             <HighlightedText text={product.name} keyword={keyword} />
                           </span>
                           <span className="block truncate text-[13px] text-muted">
-                            {product.sku} · {product.unit} · stok {formatNumber(product.stock)}
+                            {product.sku} · {product.unit} · stok {formatNumber(product.stock, 2)}
                           </span>
                         </span>
 

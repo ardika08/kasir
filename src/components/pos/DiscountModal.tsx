@@ -1,6 +1,6 @@
 import { Package } from "lucide-react";
 import { lineGross, type CartLine, type LineDiscount } from "../../lib/cart";
-import { formatRupiah } from "../../lib/format";
+import { formatNumber, formatRupiah } from "../../lib/format";
 import DiscountDialog from "./DiscountDialog";
 
 type DiscountModalProps = {
@@ -16,9 +16,9 @@ export default function DiscountModal({ line, onSave, onClose }: DiscountModalPr
     <DiscountDialog
       title="Diskon Barang"
       subtitle="Atur potongan untuk barang ini saja."
-      targetIcon={<Package className="size-5 text-brand" />}
+      targetIcon={<Package className="size-5 text-muted" />}
       targetLabel={line.product.name}
-      targetMeta={`${line.qty} ${line.product.unit} × ${formatRupiah(line.product.price)} = ${formatRupiah(gross)}`}
+      targetMeta={`${formatNumber(line.qty, 2)} ${line.product.unit} × ${formatRupiah(line.product.price)} = ${formatRupiah(gross)}`}
       base={gross}
       initialDiscount={line.discount}
       netLabel="Harga setelah diskon"

@@ -20,6 +20,8 @@ type ProductGridProps = {
   onScan: () => void;
   /** Dinaikkan dari luar (Esc / dialog tertutup) untuk mengembalikan fokus ke pencarian. */
   searchFocusSignal?: number;
+  /** Membuka daftar pintasan keyboard (desktop/tablet). */
+  onShortcutHelp?: () => void;
 };
 
 export default function ProductGrid({
@@ -34,6 +36,7 @@ export default function ProductGrid({
   onAdd,
   onScan,
   searchFocusSignal,
+  onShortcutHelp,
 }: ProductGridProps) {
   const [inStockOnly, setInStockOnly] = useState(false);
   const displayedProducts = inStockOnly
@@ -107,6 +110,18 @@ export default function ProductGrid({
           </span>
           Ada stok
         </button>
+
+        {onShortcutHelp && (
+          <button
+            type="button"
+            onClick={onShortcutHelp}
+            aria-label="Pintasan keyboard"
+            title="Pintasan keyboard (?)"
+            className="-mb-px hidden h-11 shrink-0 items-center border-b-[3px] border-l border-b-transparent border-l-line pl-3 pr-1 text-muted transition-colors hover:text-foreground md:inline-flex"
+          >
+            <kbd className="rounded-[4px] border border-line px-1.5 text-[13px] font-semibold leading-5">?</kbd>
+          </button>
+        )}
       </div>
 
       <p className="sr-only" aria-live="polite">

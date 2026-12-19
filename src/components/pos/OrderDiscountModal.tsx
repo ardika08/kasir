@@ -22,7 +22,7 @@ export default function OrderDiscountModal({
     <DiscountDialog
       title="Diskon Pesanan"
       subtitle="Potongan untuk total belanja."
-      targetIcon={<ReceiptText className="size-5 text-brand" />}
+      targetIcon={<ReceiptText className="size-5 text-muted" />}
       targetLabel="Total belanja setelah diskon item"
       targetMeta={`${formatNumber(itemCount)} barang · ${formatRupiah(base)}`}
       base={base}

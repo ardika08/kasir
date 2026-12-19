@@ -102,7 +102,7 @@ function buildReceiptLines(lines: CartLine[]): ReceiptLine[] {
     const gross = lineNet(line) + discount;
     return {
       name: line.product.name,
-      quantity: formatNumber(line.qty, 2),
+      quantity: `${formatNumber(line.qty, 2)} ${line.product.unit}`,
       unitPrice: formatRupiah(line.product.price),
       gross: formatRupiah(gross),
       discount: discount > 0 ? formatRupiah(discount) : null,
@@ -131,7 +131,9 @@ function buildWhatsAppText(
     ...(orderDiscountAmount > 0 ? [`Diskon pesanan: −${formatRupiah(orderDiscountAmount)}`] : []),
     `Total: ${formatRupiah(result.total)}`,
     `Bayar (${result.methodLabel}): ${formatRupiah(result.cashReceived)}`,
-    ...(result.method === "cash" ? [`Kembalian: ${formatRupiah(result.change)}`] : []),
+    ...(result.method === "cash"
+      ? [result.change === 0 ? "Uang pas" : `Kembalian: ${formatRupiah(result.change)}`]
+      : []),
     "",
     "Terima kasih sudah berbelanja!",
   ].join("\n");
@@ -213,6 +215,15 @@ export default function PaymentModal({
       }
 
       if (event.key !== "Escape") return;
+      // Esc di langkah non-tunai kembali ke Tunai lebih dulu, baru Esc
+      // berikutnya mengikuti perilaku yang sudah ada (hapus uang / tutup).
+      if (method !== "cash" || nonCashOpen) {
+        event.preventDefault();
+        setMethod("cash");
+        setNonCashOpen(false);
+        cashRef.current?.focus();
+        return;
+      }
       // Esc pertama menghapus uang yang sudah diketik, bukan langsung menutup.
       if (dirty) {
         event.preventDefault();
@@ -229,7 +240,7 @@ export default function PaymentModal({
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [onClose, dirty, result, onNextSale]);
+  }, [onClose, dirty, result, onNextSale, method, nonCashOpen]);
 
   const completePayment = (received: number) => {
     // Ref langsung berubah, jadi klik/Enter kedua sebelum render ulang ditolak.
@@ -441,7 +452,8 @@ export default function PaymentModal({
                         if (cashInput !== "") setCashInput(`${cashInput}000`.slice(0, 12));
                         cashRef.current?.focus();
                       }}
-                      className="h-11 rounded-[6px] border border-line px-3 text-[15px] font-semibold tabular transition-colors hover:bg-surface-muted"
+                      disabled={cashInput === ""}
+                      className="h-11 rounded-[6px] border border-line px-3 text-[15px] font-semibold tabular transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent"
                     >
                       000
                     </button>
@@ -450,7 +462,7 @@ export default function PaymentModal({
                   <p className="sr-only" aria-live="polite">
                     {cashAnnouncement}
                   </p>
-                  <div className="mt-4 flex min-h-[4.25rem] items-end justify-between gap-3">
+                  <div className="mt-4 flex items-end justify-between gap-3 sm:min-h-[4.25rem]">
                     {cashInput === "" ? (
                       <p
                         id="cash-hint"

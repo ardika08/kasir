@@ -174,14 +174,17 @@ export default function CartPanel({
             </button>
           )}
           {variant === "sheet" && onCloseSheet && (
-            <button
-              type="button"
-              onClick={onCloseSheet}
-              className={iconButton}
-              aria-label="Tutup pesanan"
-            >
-              <X className="size-5" />
-            </button>
+            <>
+              {!empty && <span className="mx-1 h-6 w-px shrink-0 bg-line" aria-hidden />}
+              <button
+                type="button"
+                onClick={onCloseSheet}
+                className={iconButton}
+                aria-label="Tutup pesanan"
+              >
+                <X className="size-5" />
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -334,35 +337,37 @@ export default function CartPanel({
               <dd className="font-semibold text-success tabular">−{formatRupiah(discountTotal)}</dd>
             </div>
           )}
-          <div className="flex items-center justify-between gap-3">
-            <dt className="sr-only">Diskon pesanan</dt>
-            <dd className="w-full">
-              <button
-                type="button"
-                onClick={onEditOrderDiscount}
-                disabled={empty}
-                className="-mx-2 flex h-11 w-[calc(100%+1rem)] items-center justify-between gap-2 rounded-[6px] px-2 text-left transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
+          <div>
+            <button
+              type="button"
+              onClick={onEditOrderDiscount}
+              disabled={empty}
+              className="-mx-2 flex h-11 w-[calc(100%+1rem)] items-center justify-between gap-2 rounded-[6px] px-2 text-left transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
+            >
+              <span className="inline-flex items-center gap-1.5 font-medium text-muted">
+                <Tag className="size-4 text-muted" aria-hidden />
+                Diskon pesanan
+              </span>
+              <span
+                className={[
+                  "font-semibold tabular",
+                  orderDiscountAmount > 0 ? "text-success" : "text-brand",
+                ].join(" ")}
               >
-                <span className="inline-flex items-center gap-1.5 font-medium text-muted">
-                  <Tag className="size-4 text-brand" aria-hidden />
-                  Diskon pesanan
-                </span>
-                <span
-                  className={[
-                    "font-semibold tabular",
-                    orderDiscountAmount > 0 ? "text-success" : "text-brand",
-                  ].join(" ")}
-                >
-                  {orderDiscountAmount > 0 ? `−${formatRupiah(orderDiscountAmount)}` : "Tambah"}
-                </span>
-              </button>
-            </dd>
+                {orderDiscountAmount > 0 ? `−${formatRupiah(orderDiscountAmount)}` : "Tambah"}
+              </span>
+            </button>
           </div>
         </dl>
 
         <div className="mt-1 flex items-end justify-between gap-3">
           <span className="pb-2 text-[16px] font-semibold">Total</span>
-          <span className="garis-dua text-[clamp(2rem,3.4vw,2.5rem)] font-bold leading-none tabular">
+          <span
+            className={[
+              "text-[clamp(2rem,3.4vw,2.5rem)] font-bold leading-none tabular",
+              empty ? "" : "garis-dua",
+            ].join(" ")}
+          >
             {formatRupiah(total)}
           </span>
         </div>
@@ -371,7 +376,7 @@ export default function CartPanel({
           type="button"
           onClick={onPay}
           disabled={empty}
-          className="mt-4 flex h-14 w-full items-center justify-between gap-3 rounded-[6px] bg-brand px-5 text-[18px] font-bold text-on-brand transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-45"
+          className="mt-4 flex h-14 w-full items-center justify-between gap-3 rounded-[6px] bg-brand px-5 text-[18px] font-bold text-on-brand transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-muted disabled:hover:bg-surface-muted"
         >
           <span className="tabular">{empty ? "Bayar" : `Bayar ${formatRupiah(total)}`}</span>
           <kbd className="hidden rounded-[4px] border border-current/40 px-1.5 text-[12px] font-semibold opacity-80 sm:inline">

@@ -10,6 +10,7 @@ import DiscountModal from "../components/pos/DiscountModal";
 import OrderDiscountModal from "../components/pos/OrderDiscountModal";
 import PaymentModal, { type PaymentResult } from "../components/pos/PaymentModal";
 import SaveOpenBillModal from "../components/pos/SaveOpenBillModal";
+import ShortcutHelpDialog from "../components/pos/ShortcutHelpDialog";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import Toast, { type ToastAction } from "../components/ui/Toast";
 import { type InventoryProduct } from "../data/inventory";
@@ -48,6 +49,7 @@ export default function KasirPage() {
   const [detachConfirmOpen, setDetachConfirmOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [searchFocusSignal, setSearchFocusSignal] = useState(0);
+  const [shortcutHelpOpen, setShortcutHelpOpen] = useState(false);
 
   const {
     lines,
@@ -288,6 +290,30 @@ export default function KasirPage() {
     return () => window.removeEventListener("keydown", handleShortcut);
   }, [scannerOpen, lines.length]);
 
+  // "?" (Shift+/) membuka daftar pintasan selama fokus tidak sedang di isian
+  // dan tidak ada dialog lain.
+  useEffect(() => {
+    const handleHelp = (event: KeyboardEvent) => {
+      if (event.key !== "?" || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (isDialogOpen()) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.isContentEditable ||
+          target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT")
+      ) {
+        return;
+      }
+      event.preventDefault();
+      setShortcutHelpOpen(true);
+    };
+
+    window.addEventListener("keydown", handleHelp);
+    return () => window.removeEventListener("keydown", handleHelp);
+  }, []);
+
   // Lembar pesanan HP: tutup otomatis saat pesanan kosong.
   useEffect(() => {
     if (lines.length === 0) setSheetOpen(false);
@@ -363,6 +389,7 @@ export default function KasirPage() {
     // Bila bill aktif ikut dibayar: tandai tuntas (hapus dari daftar open bill).
     if (activeBillId) {
       removeOpenBill(activeBillId);
+      setToastTone("success");
       setToast(
         `Open Bill${activeBill?.customerName.trim() ? ` ${activeBill.customerName.trim()}` : ""} selesai dibayar.`,
       );
@@ -416,19 +443,22 @@ export default function KasirPage() {
       <h1 className="sr-only">Kasir</h1>
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
-        <ProductGrid
-          allProducts={sellableProducts}
-          products={visibleProducts}
-          searchSuggestions={sellableProducts}
-          query={query}
-          onQueryChange={setQuery}
-          activeCategory={activeCategory}
-          onCategoryChange={setActiveCategory}
-          getQuantity={getQuantity}
-          onAdd={handleAdd}
-          onScan={() => setScannerOpen(true)}
-          searchFocusSignal={searchFocusSignal}
-        />
+        <div className="min-w-0">
+          <ProductGrid
+            allProducts={sellableProducts}
+            products={visibleProducts}
+            searchSuggestions={sellableProducts}
+            query={query}
+            onQueryChange={setQuery}
+            activeCategory={activeCategory}
+            onCategoryChange={setActiveCategory}
+            getQuantity={getQuantity}
+            onAdd={handleAdd}
+            onScan={() => setScannerOpen(true)}
+            searchFocusSignal={searchFocusSignal}
+            onShortcutHelp={() => setShortcutHelpOpen(true)}
+          />
+        </div>
 
         <div className="hidden lg:block">
           <CartPanel {...cartProps} variant="panel" />
@@ -462,7 +492,7 @@ export default function KasirPage() {
             type="button"
             onClick={() => setPaymentOpen(true)}
             disabled={lines.length === 0}
-            className="h-14 basis-1/2 shrink-0 rounded-[6px] bg-brand px-4 text-[18px] font-bold text-on-brand transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-45"
+            className="h-14 basis-1/2 shrink-0 rounded-[6px] bg-brand px-4 text-[18px] font-bold text-on-brand transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-muted"
           >
             Bayar
           </button>
@@ -553,6 +583,8 @@ export default function KasirPage() {
           onClose={() => setDetachConfirmOpen(false)}
         />
       )}
+
+      {shortcutHelpOpen && <ShortcutHelpDialog onClose={() => setShortcutHelpOpen(false)} />}
 
       {toast && <Toast message={toast} tone={toastTone} action={toastAction ?? undefined} />}
     </div>
