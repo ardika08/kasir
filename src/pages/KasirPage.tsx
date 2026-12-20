@@ -104,6 +104,8 @@ export default function KasirPage() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [searchFocusSignal, setSearchFocusSignal] = useState(0);
   const [shortcutHelpOpen, setShortcutHelpOpen] = useState(false);
+  // F7: bedakan batal (fokus ke tombol Bayar) dari selesai bayar (fokus ke pencarian).
+  const paymentSettledRef = useRef(false);
 
   // F3: snapshot undo + penanda aksi agar Urungkan batal bila isi pesanan berubah.
   const undoSnapshotRef = useRef<UndoSnapshot | null>(null);
@@ -244,7 +246,8 @@ export default function KasirPage() {
         label: "Urungkan",
         onClick: () => {
           const snap = undoSnapshotRef.current;
-          if (!snap) return;
+          // F1: aksi Urungkan tidak boleh terjadi selama dialog modal terbuka.
+          if (!snap || isDialogOpen()) return;
           // F2: sekali Urungkan, snapshot dibuang supaya tidak bisa dipakai dua kali.
           undoSnapshotRef.current = null;
           // F24: kembalikan bill yang dihapus ke daftar Open Bill.
@@ -369,13 +372,14 @@ export default function KasirPage() {
   }, [lines, orderDiscount, activeBillId, toastAction, notify]);
 
   // Ctrl/⌘+Z menjalankan Urungkan selama toast-nya masih tampil (kecuali saat
-  // sedang mengetik, agar undo teks bawaan browser tetap jalan).
+  // sedang mengetik, agar undo teks bawaan browser tetap jalan, dan selama
+  // dialog modal terbuka).
   useEffect(() => {
     if (!toastAction) return;
     const handleUndo = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "z") return;
       const target = event.target as HTMLElement | null;
-      if (event.shiftKey || document.querySelectorAll('[aria-modal="true"]').length > (sheetOpen ? 1 : 0)) return;
+      if (event.shiftKey || isDialogOpen()) return;
       if (target && (target.isContentEditable || target.tagName === "TEXTAREA" ||
         target.tagName === "INPUT" && target.dataset.cartUndo !== "true")) return;
       event.preventDefault();
@@ -383,7 +387,7 @@ export default function KasirPage() {
     };
     window.addEventListener("keydown", handleUndo);
     return () => window.removeEventListener("keydown", handleUndo);
-  }, [toastAction, sheetOpen]);
+  }, [toastAction]);
 
   /** Tambah dari grid/scan/cari; jelaskan bila tidak bisa (stok habis / sudah maks). */
   const handleAdd = (product: InventoryProduct | CartLine["product"], amount = 1) => {
@@ -455,6 +459,7 @@ export default function KasirPage() {
         setScannerOpen(true);
       } else if (lines.length > 0) {
         setSheetOpen(false);
+        paymentSettledRef.current = false;
         setPaymentOpen(true);
       }
     };
@@ -463,22 +468,25 @@ export default function KasirPage() {
     return () => window.removeEventListener("keydown", handleShortcut);
   }, [scannerOpen, lines.length]);
 
-  // "?" (Shift+/) membuka daftar pintasan selama fokus tidak sedang di isian
-  // dan tidak ada dialog lain.
+  // "?" (Shift+/) membuka daftar pintasan selama tidak ada dialog lain:
+  // di luar isian, atau di kolom cari yang masih kosong (F6). Bila kolom cari
+  // sudah berisi teks, "?" tetap diketik seperti biasa.
   useEffect(() => {
     const handleHelp = (event: KeyboardEvent) => {
       if (event.key !== "?" || event.ctrlKey || event.metaKey || event.altKey) return;
       if (isDialogOpen()) return;
       const target = event.target as HTMLElement | null;
-      if (
-        target &&
+      const isTyping =
+        target !== null &&
         (target.isContentEditable ||
           target.tagName === "INPUT" ||
           target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT")
-      ) {
-        return;
-      }
+          target.tagName === "SELECT");
+      const isEmptySearch =
+        target instanceof HTMLInputElement &&
+        target.dataset.productSearch !== undefined &&
+        target.value === "";
+      if (isTyping && !isEmptySearch) return;
       event.preventDefault();
       setShortcutHelpOpen(true);
     };
@@ -537,6 +545,7 @@ export default function KasirPage() {
   };
 
   const handlePaymentComplete = (result: PaymentResult) => {
+    paymentSettledRef.current = true;
     // F7: kurangi stok lokal (persisted) sesuai qty terjual, tidak menyentuh sync queue.
     lines.forEach((line) => {
       decrementProductStock(line.product.id, line.qty);
@@ -612,6 +621,7 @@ export default function KasirPage() {
     onLineRemoved: () => setSearchFocusSignal((current) => current + 1),
     onPay: () => {
       setSheetOpen(false);
+      paymentSettledRef.current = false;
       setPaymentOpen(true);
     },
   };
@@ -669,8 +679,12 @@ export default function KasirPage() {
           </button>
           <button
             type="button"
-            onClick={() => setPaymentOpen(true)}
+            onClick={() => {
+              paymentSettledRef.current = false;
+              setPaymentOpen(true);
+            }}
             disabled={lines.length === 0}
+            data-pay-trigger
             className="h-14 min-w-[40%] basis-auto shrink-0 rounded-[6px] bg-brand px-4 text-[18px] font-bold text-on-brand transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-muted"
           >
             Bayar
@@ -728,13 +742,26 @@ export default function KasirPage() {
           onComplete={handlePaymentComplete}
           onClose={() => {
             setPaymentOpen(false);
-            // Kembali ke pencarian: siap scan pembeli berikutnya.
-            setSearchFocusSignal((current) => current + 1);
+            if (paymentSettledRef.current) {
+              // F7: selesai bayar → kembali ke pencarian (siap scan pembeli berikutnya).
+              paymentSettledRef.current = false;
+              setSearchFocusSignal((current) => current + 1);
+              return;
+            }
+            // F7: batal → fokus kembali ke tombol Bayar yang terlihat (panel desktop
+            // atau bar bawah HP; termasuk bila dibuka lewat F9 atau dari lembar Pesanan).
+            window.setTimeout(() => {
+              const trigger = Array.from(
+                document.querySelectorAll<HTMLButtonElement>("[data-pay-trigger]"),
+              ).find((element) => element.getClientRects().length > 0 && !element.disabled);
+              trigger?.focus();
+            }, 0);
           }}
           onNextSale={(firstChar) => {
             // Ketikan/scan pertama pembeli berikutnya di layar sukses: jangan
             // hilang — tutup layar dan mulai pencarian dengan huruf itu.
             setPaymentOpen(false);
+            paymentSettledRef.current = false;
             setQuery(firstChar);
             setSearchFocusSignal((current) => current + 1);
           }}
@@ -766,7 +793,22 @@ export default function KasirPage() {
 
       {shortcutHelpOpen && <ShortcutHelpDialog onClose={() => setShortcutHelpOpen(false)} />}
 
-      <Toast message={toast} tone={toastTone} action={toastAction ?? undefined} position="column" />
+      <Toast
+        message={toast}
+        tone={toastTone}
+        action={toastAction ?? undefined}
+        actionDisabled={
+          sheetOpen ||
+          scannerOpen ||
+          discountLine !== undefined ||
+          orderDiscountOpen ||
+          paymentOpen ||
+          saveBillOpen ||
+          detachConfirmOpen ||
+          shortcutHelpOpen
+        }
+        position="column"
+      />
     </div>
   );
 }

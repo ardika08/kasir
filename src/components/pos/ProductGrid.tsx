@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, PackageSearch } from "lucide-react";
+import { Link } from "react-router-dom";
+import { useCurrentUser } from "../../context/CurrentUserContext";
 import { categories, type Product } from "../../data/mock";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
+import { canAccessPath } from "../../lib/role-access";
 import ProductCard from "./ProductCard";
 import ProductSearch from "./ProductSearch";
 
@@ -38,11 +41,16 @@ export default function ProductGrid({
   searchFocusSignal,
   onShortcutHelp,
 }: ProductGridProps) {
+  const { role } = useCurrentUser();
+  const canManageProducts = canAccessPath(role, "/produk");
   const [inStockOnly, setInStockOnly] = useState(false);
   const tabsRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
-  const displayedProducts = inStockOnly
+  // F8: sakelar hanya tampil bila ada produk yang bisa dijual dengan stok 0.
+  const showStockFilter = allProducts.some((product) => product.stock <= 0);
+  const stockFilterActive = showStockFilter && inStockOnly;
+  const displayedProducts = stockFilterActive
     ? products.filter((product) => product.stock > 0)
     : products;
   // Dibacakan setelah ketikan berhenti, bukan di setiap huruf pencarian.
@@ -76,8 +84,17 @@ export default function ProductGrid({
     updateTabsOverflow();
   };
 
+  // Tab yang dipilih lewat pintasan/klik tetap terlihat penuh di scroller.
+  useEffect(() => {
+    const el = tabsRef.current;
+    if (!el) return;
+    const activeTab = el.querySelector<HTMLElement>('button[aria-pressed="true"]');
+    activeTab?.scrollIntoView({ inline: "nearest", block: "nearest" });
+    updateTabsOverflow();
+  }, [activeCategory]);
+
   return (
-    <section aria-label="Pilih produk" className="flex min-w-0 flex-col">
+    <section aria-label="Pilih produk" className="@container flex min-w-0 flex-col">
       <ProductSearch
         products={searchSuggestions}
         query={query}
@@ -89,11 +106,22 @@ export default function ProductGrid({
       />
 
       <div className="mt-3 flex items-stretch border-b border-line">
-        <div className="relative -mb-px flex min-w-0 flex-1">
+        <div className="-mb-px flex min-w-0 flex-1 items-stretch">
+          {canScrollLeft && (
+            <button
+              type="button"
+              onClick={() => scrollTabs(-1)}
+              aria-label="Kategori sebelumnya"
+              className="grid h-11 w-11 shrink-0 place-items-center border-r border-line bg-surface text-foreground focus-visible:outline-offset-[-2px]"
+            >
+              <ChevronLeft className="size-5" aria-hidden />
+            </button>
+          )}
+
           <div
             ref={tabsRef}
             onScroll={updateTabsOverflow}
-            className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] max-sm:[mask-image:none] lg:[mask-image:none] xl:[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]"
+            className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             role="group"
             aria-label="Kategori produk"
           >
@@ -109,11 +137,17 @@ export default function ProductGrid({
                   key={category.id}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => onCategoryChange(category.id)}
+                  onClick={(event) => {
+                    onCategoryChange(category.id);
+                    event.currentTarget.scrollIntoView({ inline: "nearest", block: "nearest" });
+                  }}
+                  onFocus={(event) => {
+                    event.currentTarget.scrollIntoView({ inline: "nearest", block: "nearest" });
+                  }}
                   className={[
                     // Tablet landscape (lg–xl): sidebar menciut, jadi hemat lebar tab
                     // dengan padding lebih rapat dan menyembunyikan jumlah (muncul lagi ≥1280px).
-                    "inline-flex h-11 shrink-0 items-center gap-1 border-b-[3px] px-1.5 text-[15px] transition-colors focus-visible:outline-offset-[-2px] sm:gap-1.5 sm:px-3 lg:px-2 xl:px-3",
+                    "inline-flex h-11 shrink-0 items-center gap-1 border-b-[3px] px-1.5 text-[15px] transition-colors focus-visible:outline-offset-[-2px] sm:gap-1.5 sm:px-3 lg:px-1.5 xl:px-3",
                     active
                       ? "border-brand font-bold text-brand"
                       : "border-transparent font-medium text-muted hover:text-foreground",
@@ -126,50 +160,42 @@ export default function ProductGrid({
             })}
           </div>
 
-          {canScrollLeft && (
-            <button
-              type="button"
-              onClick={() => scrollTabs(-1)}
-              aria-label="Kategori sebelumnya"
-              className="absolute left-0 top-0 z-10 grid size-11 place-items-center border-r border-line bg-surface text-foreground focus-visible:outline-offset-[-2px] sm:hidden"
-            >
-              <ChevronLeft className="size-5" aria-hidden />
-            </button>
-          )}
           {canScrollRight && (
             <button
               type="button"
               onClick={() => scrollTabs(1)}
               aria-label="Kategori berikutnya"
-              className="absolute right-0 top-0 z-10 grid size-11 place-items-center border-l border-line bg-surface text-foreground focus-visible:outline-offset-[-2px] sm:hidden"
+              className="grid h-11 w-11 shrink-0 place-items-center border-l border-line bg-surface text-foreground focus-visible:outline-offset-[-2px]"
             >
               <ChevronRight className="size-5" aria-hidden />
             </button>
           )}
         </div>
 
-        <button
-          type="button"
-          aria-pressed={inStockOnly}
-          aria-label="Hanya yang ada stok"
-          onClick={() => setInStockOnly((current) => !current)}
-          className={[
-            "-mb-px inline-flex h-11 min-w-11 shrink-0 items-center gap-1.5 border-b-[3px] border-l border-l-line justify-center pl-2.5 pr-2.5 md:w-auto md:min-w-0 md:justify-start md:pl-3 md:pr-1 text-[14px] font-semibold transition-colors",
-            inStockOnly ? "border-b-brand text-brand" : "border-b-transparent text-muted hover:text-foreground",
-          ].join(" ")}
-        >
-          <span
-            aria-hidden
+        {showStockFilter && (
+          <button
+            type="button"
+            aria-pressed={stockFilterActive}
+            aria-label="Hanya yang ada stok"
+            onClick={() => setInStockOnly((current) => !current)}
             className={[
-              "grid size-[18px] place-items-center rounded-[4px] border-[1.5px]",
-              inStockOnly ? "border-brand bg-brand text-on-brand" : "border-muted",
+              "-mb-px inline-flex h-11 min-w-11 shrink-0 items-center gap-1.5 border-b-[3px] border-l border-l-line justify-center pl-2.5 pr-2.5 md:w-auto md:min-w-0 md:justify-start md:pl-3 md:pr-1 text-[14px] font-semibold transition-colors",
+              stockFilterActive ? "border-b-brand text-brand" : "border-b-transparent text-muted hover:text-foreground",
             ].join(" ")}
           >
-            {inStockOnly && <Check className="size-3" strokeWidth={3.5} />}
-          </span>
-          <span className="md:hidden">Stok</span>
-          <span className="hidden md:inline">Ada stok</span>
-        </button>
+            <span
+              aria-hidden
+              className={[
+                "grid size-[18px] place-items-center rounded-[4px] border-[1.5px]",
+                stockFilterActive ? "border-brand bg-brand text-on-brand" : "border-muted",
+              ].join(" ")}
+            >
+              {stockFilterActive && <Check className="size-3" strokeWidth={3.5} />}
+            </span>
+            <span className="md:hidden">Stok</span>
+            <span className="hidden md:inline">Ada stok</span>
+          </button>
+        )}
 
         {onShortcutHelp && (
           <button
@@ -195,14 +221,22 @@ export default function ProductGrid({
             <p className="mt-2 text-[16px] font-semibold">Produk tidak ditemukan</p>
             <p className="mt-1 text-[14px] text-muted">
               {query.trim()
-                ? `Tidak ada yang cocok dengan “${query.trim()}”. Periksa ejaan atau scan barcodenya.`
+                ? `Tidak ada yang cocok dengan “${query.trim()}”. Periksa ejaan atau scan barcode.`
                 : "Belum ada produk di kategori ini."}
-              {inStockOnly ? " Filter “ada stok” sedang aktif." : ""}
+              {stockFilterActive ? " Filter “ada stok” sedang aktif." : ""}
             </p>
+            {query.trim() && canManageProducts && (
+              <Link
+                to="/produk"
+                className="mt-3 inline-flex h-11 items-center rounded-[6px] border border-line px-4 text-[15px] font-semibold text-brand transition-colors hover:bg-surface-muted"
+              >
+                Tambah produk di menu Produk
+              </Link>
+            )}
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-2 border-l border-line sm:grid-cols-3 xl:grid-cols-4 [&>*]:border-b [&>*]:border-r [&>*]:border-line">
+        <div className="grid grid-cols-2 border-l border-line @min-[500px]:grid-cols-3 @min-[680px]:grid-cols-4 [&>*]:border-b [&>*]:border-r [&>*]:border-line">
           {displayedProducts.map((product) => (
             <ProductCard
               key={product.id}

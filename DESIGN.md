@@ -221,7 +221,7 @@ Semua nominal memakai angka tabular (`.tabular`, `font-variant-numeric: tabular-
 - **Shell:** sidebar 76px (ikon saja) di ≥768px, melebar ke 228px di ≥1024px dan dapat diperkecil; bar atas 64px tetap; navigasi bawah 62px + safe-area di bawah 768px.
 - **Halaman Kasir ≥1024px:** dua kolom `minmax(0,1fr) 360px` (400px di ≥1280px), jarak 20px. Panel Pesanan lengket di atas (top 84px = bar atas 64px + padding utama 20px, tinggi `100dvh − 108px`), selalu terlihat.
 - **Halaman Kasir <1024px:** satu kolom; bar bayar tetap di bawah (di atas navigasi HP), lembar Pesanan terbuka dari bawah setinggi 88dvh.
-- **Grid sel produk:** 2 kolom, 3 di ≥640px, 4 di ≥1280px; sel minimal 96px tinggi, padding 10px × 12px.
+- **Grid sel produk:** kolom mengikuti lebar area produk (container query), bukan breakpoint viewport: 2 kolom default, 3 di ≥500px, 4 di ≥680px; sel minimal 96px tinggi, padding 10px × 12px.
 - **Ritme:** baris pesanan padding 10px vertikal, 16px kiri; dialog padding 20px; jarak antar tombol bertumpuk 8px.
 - **Target:** setiap kontrol yang bisa diketuk minimal 44px (stepper, ikon, tab, navigasi, diskon); pencarian 48px; aksi bayar dan input uang 56px.
 
@@ -257,7 +257,7 @@ Rata. Kedalaman diwujudkan oleh garis rambut dan basuhan warna, bukan bayangan. 
 Tinggi 48px, border 1.5px tinta hitam 80%, berubah tinta biru saat fokus. Ikon cari di kiri, `kbd` F2 di kanan, tombol **Scan** outlined 44px dengan `kbd` F3 di dalam bilah. Hasil pencarian: daftar bergaris rambut, opsi aktif berbasuh biru, harga tinta biru, catatan papan ketik di kaki.
 
 ### Tab Kategori
-Tinggi 44px, teks 15px, jumlah 13px tinta pudar. Aktif: tebal, tinta biru, garis bawah 3px tinta biru. Bergaris bawah di atas grid, bukan pil. Sakelar "Ada stok" mengikuti pola yang sama dengan kotak centang 18px.
+Tinggi 44px, teks 15px, jumlah 13px tinta pudar. Aktif: tebal, tinta biru, garis bawah 3px tinta biru. Bergaris bawah di atas grid, bukan pil. Panah kategori hanya muncul saat tab meluap dan diletakkan di luar scroller agar tidak menimpa tab. Sakelar "Ada stok" mengikuti pola yang sama dengan kotak centang 18px dan hanya tampil bila ada produk yang bisa dijual dengan stok 0.
 
 ### Baris Pesanan
 Daftar bergaris rambut. Nama 15px/600, "harga × qty satuan" 13px tabular, potongan dalam hijau lunas; nominal bersih 16px/700 di kanan (kotor dicoret bila ada diskon). Di bawahnya: **stepper 44px** (− / qty 16px bold / +) dalam border garis buku kas 6px; qty bisa diketik langsung dan menerima koma atau titik untuk satuan pecahan. Untuk satuan desimal (kg/liter/ons/gram), tombol − mengurangi 1 bila qty > 1 dan 0,5 bila qty ≤ 1. Tombol − berubah menjadi ikon tempat sampah dengan hover merah di langkah minimum (satuan bulat: qty 1; satuan desimal: qty ≤ 0,5). Pecahan yang diketik untuk satuan bulat ditolak: qty kembali ke nilai semula, input ditandai `aria-invalid` dengan border merah, dan tanda inline merah "Barang {satuan} tidak bisa pecahan." muncul di baris itu (hilang saat diedit atau setelah 3 detik). Tombol Diskon 44px teks, hijau bila aktif.
@@ -280,7 +280,7 @@ Terbuka langsung di langkah **Tunai**, input uang sudah difokus. Dari bawah di H
 - **Bar atas:** 64px, nama toko 16px bold + alamat 13px, satu indikator sync berlabel (Offline kuning / N belum terkirim biru / Tersinkron dengan ikon hijau), sakelar tema 44px, inisial pengguna 40px tinta biru.
 
 ### Fokus dan Dialog
-Fokus global: outline 2px tinta biru, offset 2px. Input besar mengganti outline dengan border tinta biru; dialog memakai fokus border-only tanpa halo `ring-3`. Semua dialog dan lembar mengunci fokus (`useFocusTrap`, bertumpuk: hanya yang teratas yang mengunci), fokus awal jatuh ke pilihan aman, lalu kembali ke pembuka. Header dialog tanpa ikon dekoratif biru atau ikon dalam tile; meta minimal 13px dan ikon peringatan netral kecuali aksi destruktif.
+Fokus global: outline 2px tinta biru, offset 2px. Input besar mengganti outline dengan border tinta biru; dialog memakai fokus border-only tanpa halo `ring-3`. Semua dialog dan lembar mengunci fokus (`useFocusTrap`, bertumpuk: hanya yang teratas yang mengunci), fokus awal jatuh ke pilihan aman, lalu kembali ke pembuka. Pengecualian: setelah pembayaran selesai (layar Lunas ditutup lewat "Transaksi baru", Enter, Esc, atau ketikan pembeli berikutnya), fokus berpindah ke kolom pencarian, bukan ke tombol pembuka. Header dialog tanpa ikon dekoratif biru atau ikon dalam tile; meta minimal 13px dan ikon peringatan netral kecuali aksi destruktif.
 
 Dialog **Scan Barcode** sengaja menempel di atas (`items-start`, `pt-[4dvh]`) alih-alih di tengah seperti dialog lain: umpan balik pemindaian (berhasil/gagal) muncul dan hilang di bawah form, jadi dengan jangkar atas header dialog tidak melompat-lompat saat umpan balik berubah.
 

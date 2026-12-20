@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { ScanBarcode, Search, TriangleAlert, X } from "lucide-react";
-import { Link } from "react-router-dom";
 import type { Product } from "../../data/mock";
 import { formatNumber, formatRupiah } from "../../lib/format";
 import { allowsDecimalQty, parseQtyInput } from "../../lib/cart";
@@ -59,7 +58,8 @@ export default function ProductSearch({
 
   const { amount, keyword } = parseQuantityQuery(query);
   const results = useMemo(() => searchProducts(products, keyword, 8), [products, keyword]);
-  const showPanel = open && keyword.length > 0;
+  // F3: tanpa hasil, biarkan grid menampilkan satu-satunya empty state lengkap.
+  const showPanel = open && keyword.length > 0 && results.length > 0;
 
   useEffect(() => {
     setActiveIndex(0);
@@ -187,6 +187,7 @@ export default function ProductSearch({
           ref={inputRef}
           type="text"
           role="combobox"
+          data-product-search
           aria-label="Cari produk"
           aria-autocomplete="list"
           aria-expanded={showPanel}
@@ -248,29 +249,12 @@ export default function ProductSearch({
 
       {showPanel && (
         <div className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-[6px] border border-line bg-surface shadow-[0_12px_32px_-12px_rgb(0_0_0/0.25)] dark:border-muted">
-          {results.length === 0 ? (
-            <div className="px-4 py-6 text-center">
-              <p className="text-[15px] font-semibold">Produk tidak ditemukan</p>
-              <p className="mx-auto mt-1 max-w-xs text-[14px] leading-relaxed text-muted">
-                Tidak ada yang cocok dengan{" "}
-                <span className="font-semibold text-foreground">“{keyword}”</span>. Periksa ejaan,
-                atau tambahkan produk baru.
-              </p>
-              <Link
-                to="/produk"
-                className="mt-3 inline-flex h-11 items-center rounded-[6px] border border-line px-4 text-[15px] font-semibold text-brand transition-colors hover:bg-surface-muted"
-              >
-                Tambah produk di menu Produk
-              </Link>
-            </div>
-          ) : (
-            <>
-              <ul
-                id="product-search-results"
-                role="listbox"
-                aria-label="Hasil pencarian produk"
-                className="scrollbar-thin max-h-[20rem] divide-y divide-line overflow-y-auto"
-              >
+          <ul
+            id="product-search-results"
+            role="listbox"
+            aria-label="Hasil pencarian produk"
+            className="scrollbar-thin max-h-[20rem] divide-y divide-line overflow-y-auto"
+          >
                 {results.map((product, index) => {
                   const quantity = getQuantity(product.id);
                   const soldOut = product.stock <= 0;
@@ -335,15 +319,13 @@ export default function ProductSearch({
                     </li>
                   );
                 })}
-              </ul>
+          </ul>
 
-              <p className="hidden border-t border-line px-3 py-1.5 text-[13px] text-muted sm:block">
-                {results.length} hasil
-                {amount !== 1 ? ` · Enter tambah ${formatNumber(amount, 2)} sekaligus` : " · ↑ ↓ pilih · Enter tambah"}
-                {" · Esc bersihkan"}
-              </p>
-            </>
-          )}
+          <p className="hidden border-t border-line px-3 py-1.5 text-[13px] text-muted sm:block">
+            {results.length} hasil
+            {amount !== 1 ? ` · Enter tambah ${formatNumber(amount, 2)} sekaligus` : " · ↑ ↓ pilih · Enter tambah"}
+            {" · Esc bersihkan"}
+          </p>
         </div>
       )}
     </div>

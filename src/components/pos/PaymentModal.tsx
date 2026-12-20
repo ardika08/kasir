@@ -75,6 +75,10 @@ type PaymentModalProps = {
 /** Enter "nyasar" (sisa scanner, ketuk ganda) yang datang secepat ini setelah modal terbuka diabaikan. */
 const STRAY_ENTER_MS = 400;
 
+/** F2: uang diterima dibatasi 9 digit (Rp999.999.999). */
+const MAX_CASH_DIGITS = 9;
+const MAX_CASH_AMOUNT = 10 ** MAX_CASH_DIGITS - 1;
+
 /** Saran uang yang benar-benar dipegang pembeli: pecahan Rupiah yang umum. */
 function buildCashSuggestions(total: number): number[] {
   if (total <= 0) return [];
@@ -86,7 +90,10 @@ function buildCashSuggestions(total: number): number[] {
   ]);
 
   candidates.delete(total);
-  return [...candidates].filter((amount) => amount > total).sort((a, b) => a - b).slice(0, 4);
+  return [...candidates]
+    .filter((amount) => amount > total && amount <= MAX_CASH_AMOUNT)
+    .sort((a, b) => a - b)
+    .slice(0, 4);
 }
 
 type ReceiptLine = {
@@ -209,7 +216,14 @@ export default function PaymentModal({
   const canAppendZeros =
     cashInput !== "" &&
     cashInput.length < 5 &&
+    cashWithZeros.length <= MAX_CASH_DIGITS &&
     !(Number(cashWithZeros) > total * 10 && Number(cashWithZeros) > 1_000_000);
+
+  const clearCashInput = () => {
+    setCashInput("");
+    setShortageWarning(false);
+    cashRef.current?.focus();
+  };
 
   useEffect(() => {
     if (result) doneRef.current?.focus();
@@ -254,8 +268,7 @@ export default function PaymentModal({
       // Esc pertama menghapus uang yang sudah diketik, bukan langsung menutup.
       if (dirty) {
         event.preventDefault();
-        setCashInput("");
-        cashRef.current?.focus();
+        clearCashInput();
         return;
       }
       onClose();
@@ -334,7 +347,15 @@ export default function PaymentModal({
           </h2>
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => {
+              // F9: pengaman dirty yang sama dengan Esc di langkah Tunai —
+              // klik pertama menghapus nominal, klik kedua menutup.
+              if (dirty && method === "cash" && !nonCashOpen) {
+                clearCashInput();
+                return;
+              }
+              onClose();
+            }}
             className="grid size-11 place-items-center rounded-[6px] text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
             aria-label={result ? "Tutup" : "Batalkan pembayaran"}
           >
@@ -356,7 +377,7 @@ export default function PaymentModal({
                   <p className="text-[16px] font-semibold text-muted">
                     {result.change === 0 ? "Uang pas" : "Kembalian"}
                   </p>
-                  <p className="garis-dua garis-dua--draw mt-1 inline-block text-[3.25rem] font-bold leading-none tabular">
+                  <p className="garis-dua garis-dua--draw mt-1 inline-block max-w-full text-[clamp(2.25rem,11.5vw,3.25rem)] font-bold leading-none tabular whitespace-nowrap">
                     {formatRupiah(result.change === 0 ? result.cashReceived : result.change)}
                   </p>
                 </div>
@@ -447,7 +468,7 @@ export default function PaymentModal({
                       value={cashInput === "" ? "" : formatNumber(Number(cashInput))}
                       onChange={(event) => {
                         setShortageWarning(false);
-                        const digits = event.target.value.replace(/\D/g, "").slice(0, 12);
+                        const digits = event.target.value.replace(/\D/g, "").slice(0, MAX_CASH_DIGITS);
                         setCashInput(digits.replace(/^0+(?=\d)/, ""));
                       }}
                       placeholder="0"
@@ -478,7 +499,7 @@ export default function PaymentModal({
                     <button
                       type="button"
                       onClick={() => {
-                        if (canAppendZeros) setCashInput(cashWithZeros.slice(0, 12));
+                        if (canAppendZeros) setCashInput(cashWithZeros.slice(0, MAX_CASH_DIGITS));
                         cashRef.current?.focus();
                       }}
                       disabled={!canAppendZeros}
@@ -492,7 +513,7 @@ export default function PaymentModal({
                   <p className="sr-only" aria-live="polite">
                     {cashInput === "" ? "" : cashAnnouncement}
                   </p>
-                  <div className="mt-4 flex items-end justify-between gap-3 sm:min-h-[4.25rem]">
+                  <div className="mt-4 flex min-w-0 flex-wrap items-end justify-between gap-x-3 gap-y-1 sm:min-h-[4.25rem]">
                     {cashInput === "" ? (
                       <p
                         id="cash-hint"
@@ -506,16 +527,16 @@ export default function PaymentModal({
                     ) : change < 0 ? (
                       <span
                         id="cash-hint"
-                        className={`self-center text-[16px] font-semibold ${shortageWarning ? "text-danger" : "text-muted"}`}
+                        className={`min-w-0 self-center text-[16px] font-semibold ${shortageWarning ? "text-danger" : "text-muted"}`}
                       >
                         Uang kurang
                       </span>
                     ) : (
                       <>
-                        <span id="cash-hint" className="pb-2 text-[16px] font-semibold">
+                        <span id="cash-hint" className="min-w-0 shrink-0 pb-2 text-[16px] font-semibold">
                           Kembalian
                         </span>
-                        <span className="garis-dua text-[2.5rem] font-bold leading-none tabular">
+                        <span className="garis-dua min-w-0 whitespace-nowrap text-[clamp(1.75rem,7vw,2.5rem)] font-bold leading-none tabular">
                           {formatRupiah(change)}
                         </span>
                       </>
@@ -526,7 +547,7 @@ export default function PaymentModal({
                     type="submit"
                     disabled={submitting}
                     className={[
-                      "mt-5 flex h-14 w-full items-center justify-between gap-2 rounded-[6px] px-5 text-[18px] font-bold transition-colors tabular",
+                      "mt-5 flex h-14 w-full min-w-0 items-center justify-between gap-2 rounded-[6px] px-5 text-[18px] font-bold transition-colors tabular",
                       cashShort
                         ? "border border-line bg-surface text-foreground hover:bg-surface-muted"
                         : "bg-brand text-on-brand hover:bg-brand-strong",

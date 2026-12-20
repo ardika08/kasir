@@ -13,7 +13,7 @@ const shortcuts: ShortcutItem[] = [
   { shortcut: "F2", action: "Fokus ke pencarian produk" },
   { shortcut: "F3", action: "Buka pemindai barcode" },
   { shortcut: "F9", action: "Buka pembayaran" },
-  { shortcut: "?", action: "Buka daftar pintasan ini" },
+  { shortcut: "?", action: "Buka daftar pintasan ini (saat kolom cari kosong)" },
   { shortcut: "Ctrl+Z", action: "Urungkan tindakan terakhir (saat tombol Urungkan tampil)" },
   { shortcut: "Enter", action: "Bayar uang pas atau konfirmasi di pembayaran" },
   { shortcut: "Esc", action: "Tutup dialog · kembali ke Tunai · bersihkan pencarian" },

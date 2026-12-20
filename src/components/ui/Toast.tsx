@@ -15,9 +15,11 @@ type ToastProps = {
    * panel Pesanan di ≥lg. Di layar lain perilaku tetap sama dengan "default".
    */
   position?: "default" | "column";
+  /** F1: bekukan aksi (mis. Urungkan) selama dialog modal terbuka. */
+  actionDisabled?: boolean;
 };
 
-export default function Toast({ message, tone = "success", action, position = "default" }: ToastProps) {
+export default function Toast({ message, tone = "success", action, position = "default", actionDisabled = false }: ToastProps) {
   const Icon = tone === "success" ? CheckCircle2 : tone === "neutral" ? Info : TriangleAlert;
   // Geser pusat toast ke kiri sebesar (lebar panel + gap − lebar sidebar) / 2.
   // --sidebar-w diukur Sidebar dari lebar aslinya (76px ciut / 228px penuh);
@@ -37,7 +39,7 @@ export default function Toast({ message, tone = "success", action, position = "d
         {tone === "warning" || tone === "error" ? message : null}
       </div>
       {message && <div
-      className={`print-hide fixed bottom-[calc(148px+env(safe-area-inset-bottom))] z-[60] flex w-max max-w-[min(32rem,calc(100vw-2rem))] items-center gap-2.5 rounded-[6px] bg-foreground px-4 py-2.5 text-[15px] font-semibold text-background shadow-[0_12px_32px_-12px_rgb(0_0_0/0.4)] md:bottom-[100px] lg:bottom-6 ${position === "column" ? columnShift : "left-1/2 -translate-x-1/2"}`}
+      className={`print-hide fixed bottom-[calc(148px+env(safe-area-inset-bottom))] z-[45] flex w-max max-w-[min(32rem,calc(100vw-2rem))] items-center gap-2.5 rounded-[6px] bg-foreground px-4 py-2.5 text-[15px] font-semibold text-background shadow-[0_12px_32px_-12px_rgb(0_0_0/0.4)] md:bottom-[100px] lg:bottom-6 ${position === "column" ? columnShift : "left-1/2 -translate-x-1/2"}`}
     >
       <Icon
         aria-hidden
@@ -48,7 +50,8 @@ export default function Toast({ message, tone = "success", action, position = "d
         <button
           type="button"
           onClick={action.onClick}
-          className="-my-1.5 ml-1 inline-flex min-h-11 shrink-0 items-center gap-1 rounded-[6px] bg-background/15 px-3 text-[14px] font-semibold text-background transition-colors hover:bg-background/25"
+          disabled={actionDisabled}
+          className="-my-1.5 ml-1 inline-flex min-h-11 shrink-0 items-center gap-1 rounded-[6px] bg-background/15 px-3 text-[14px] font-semibold text-background transition-colors hover:bg-background/25 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-background/15"
           aria-label={action.label}
         >
           <RotateCcw className="size-4" />

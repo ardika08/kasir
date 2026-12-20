@@ -472,7 +472,7 @@ export default function CartPanel({
               className="min-h-14 whitespace-nowrap rounded-[6px] border border-line px-1.5 text-[14px] font-semibold leading-tight hover:bg-surface-muted disabled:opacity-45">
               {updatingBill ? "Perbarui Open Bill" : "Simpan Open Bill"}
             </button>
-            <button type="button" onClick={onPay} disabled={empty}
+            <button type="button" onClick={onPay} disabled={empty} data-pay-trigger
               className="flex h-14 items-center justify-between gap-2 rounded-[6px] bg-brand px-4 text-[18px] font-bold text-on-brand hover:bg-brand-strong disabled:bg-surface-muted disabled:text-muted">
               Bayar <kbd className="rounded-[4px] border border-current/40 px-1.5 text-[12px] font-semibold">F9</kbd>
             </button>
@@ -532,6 +532,7 @@ export default function CartPanel({
           type="button"
           onClick={onPay}
           disabled={empty}
+          data-pay-trigger
           className="mt-4 flex h-14 w-full items-center justify-between gap-3 rounded-[6px] bg-brand px-5 text-[18px] font-bold text-on-brand transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-muted disabled:hover:bg-surface-muted"
         >
           <span className="tabular">{empty ? "Bayar" : `Bayar ${formatRupiah(total)}`}</span>
