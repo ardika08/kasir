@@ -113,6 +113,25 @@ class SyncService
             }
 
             foreach ($transactionPayloads as $index => $payload) {
+                $existingByNumber = null;
+                $requestedNumber = trim((string) ($payload['transaction_number'] ?? ''));
+                if ($requestedNumber !== '') {
+                    $existingByNumber = Transaction::withTrashed()
+                        ->where('store_id', $storeId)
+                        ->where('transaction_number', $requestedNumber)
+                        ->first();
+                }
+
+                if ($existingByNumber !== null) {
+                    $results['transactions'][] = [
+                        'id' => $existingByNumber->id,
+                        'transaction_number' => $existingByNumber->transaction_number,
+                        'status' => 'existing',
+                    ];
+
+                    continue;
+                }
+
                 try {
                     $transaction = $this->checkout->checkout([
                         'store_id' => $storeId,

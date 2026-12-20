@@ -4,11 +4,17 @@ export const SYNC_QUEUE_STORAGE_KEY = "kasirpro:sync-queue:v1";
 
 const SYNC_QUEUE_EVENT = "kasirpro:sync-queue-changed";
 
+export type SyncQueueItemStatus = "pending" | "failed";
+
 export type SyncQueueItem = {
   id: string;
   type: "transaction";
   createdAt: string;
   payload: Record<string, unknown>;
+  status?: SyncQueueItemStatus;
+  attempts?: number;
+  lastError?: string;
+  failedAt?: string;
 };
 
 type StoredSyncQueue = {
@@ -36,12 +42,17 @@ export function loadSyncQueue(): SyncQueueItem[] {
     return [];
   }
 
-  return stored.items.filter(
-    (item) =>
-      typeof item?.id === "string" &&
-      item?.type === "transaction" &&
-      typeof item?.createdAt === "string",
-  );
+  return stored.items
+    .filter(
+      (item) =>
+        typeof item?.id === "string" &&
+        item?.type === "transaction" &&
+        typeof item?.createdAt === "string",
+    )
+    .map((item) => ({
+      ...item,
+      status: item.status === "failed" ? "failed" : "pending",
+    }));
 }
 
 export function saveSyncQueue(items: SyncQueueItem[]): void {
@@ -59,6 +70,7 @@ export function enqueueSyncItem(
     type,
     createdAt: new Date().toISOString(),
     payload,
+    status: "pending",
   };
 
   saveSyncQueue([...loadSyncQueue(), item]);
@@ -69,6 +81,25 @@ export function removeSyncItem(id: string): SyncQueueItem[] {
   const items = loadSyncQueue().filter((item) => item.id !== id);
   saveSyncQueue(items);
   return items;
+}
+
+export function updateSyncItem(
+  id: string,
+  patch: Partial<Omit<SyncQueueItem, "id" | "type" | "createdAt" | "payload">>,
+): SyncQueueItem[] {
+  const items = loadSyncQueue().map((item) =>
+    item.id === id ? { ...item, ...patch } : item,
+  );
+  saveSyncQueue(items);
+  return items;
+}
+
+export function markSyncItemFailed(id: string, error: string): SyncQueueItem[] {
+  return updateSyncItem(id, {
+    status: "failed",
+    lastError: error.slice(0, 500),
+    failedAt: new Date().toISOString(),
+  });
 }
 
 export function subscribeSyncQueue(listener: () => void): () => void {

@@ -1,0 +1,258 @@
+export const SEED_STORE_ID = "a0000000-0000-4000-8000-000000000000";
+
+const DEFAULT_TIMEOUT_MS = 10_000;
+
+function normalizeBaseUrl(value: string | undefined): string {
+  const trimmed = (value ?? "").trim();
+  if (!trimmed) return "/api";
+  return trimmed.replace(/\/+$/, "");
+}
+
+export const API_BASE_URL = normalizeBaseUrl(import.meta.env.VITE_API_URL as string | undefined);
+
+export function getStoreId(): string {
+  const fromEnv = (import.meta.env.VITE_STORE_ID as string | undefined)?.trim();
+  return fromEnv || SEED_STORE_ID;
+}
+
+export type ApiErrorKind =
+  | "offline"
+  | "timeout"
+  | "network"
+  | "validation"
+  | "server"
+  | "client";
+
+export class ApiError extends Error {
+  readonly kind: ApiErrorKind;
+  readonly status: number | null;
+  readonly errors: Record<string, string[]>;
+
+  constructor(
+    kind: ApiErrorKind,
+    message: string,
+    options?: { status?: number | null; errors?: Record<string, string[]> },
+  ) {
+    super(message);
+    this.name = "ApiError";
+    this.kind = kind;
+    this.status = options?.status ?? null;
+    this.errors = options?.errors ?? {};
+  }
+}
+
+export type ApiProduct = {
+  id: string;
+  store_id: string;
+  unit_id?: string | null;
+  unit_name?: string | null;
+  unit_abbreviation?: string | null;
+  category_id?: string | null;
+  supplier_id?: string | null;
+  supplier_name?: string | null;
+  name: string;
+  sku?: string | null;
+  barcode?: string | null;
+  price: number;
+  stock: number;
+  min_stock: number;
+  image_url?: string | null;
+  is_active: boolean;
+  is_sample: boolean;
+  created_at?: string | null;
+  updated_at?: string | null;
+  deleted_at?: string | null;
+};
+
+export type ApiUnit = {
+  id: string;
+  name: string;
+  abbreviation: string;
+  is_default: boolean;
+};
+
+export type ApiSupplier = {
+  id: string;
+  store_id: string;
+  name: string;
+  contact?: string | null;
+  notes?: string | null;
+  is_default: boolean;
+  deleted_at?: string | null;
+};
+
+export type SyncPushTransaction = {
+  id: string;
+  transaction_number?: string;
+  occurred_at?: string;
+  source?: "pos" | "wa_order" | "open_bill";
+  items: Array<{
+    product_id: string;
+    qty: number;
+    unit_price?: number;
+    unit_name?: string;
+    discount?: { type: string; value: number };
+  }>;
+  order_discount?: { type: string; value: number };
+  payments: Array<{
+    method: "cash" | "qris" | "transfer" | "card";
+    amount: number;
+    tendered_amount?: number;
+    change_amount?: number;
+  }>;
+};
+
+export type SyncPushRequest = {
+  store_id: string;
+  transactions: SyncPushTransaction[];
+};
+
+export type SyncPushResponse = {
+  data: {
+    transactions: Array<{
+      id: string;
+      transaction_number: string;
+      status: "created" | "existing";
+    }>;
+  };
+  meta: {
+    server_time: string;
+    created: number;
+    updated: number;
+    existing: number;
+    deleted: number;
+  };
+};
+
+export type SyncPullResponse = {
+  data: {
+    units: ApiUnit[];
+    suppliers: ApiSupplier[];
+    products: ApiProduct[];
+    stock_movements: unknown[];
+    open_bills: unknown[];
+    transactions: unknown[];
+  };
+  meta: {
+    since?: string | null;
+    next_cursor?: string | null;
+    server_time: string;
+    limit: number;
+    has_more: boolean;
+    counts: Record<string, number>;
+  };
+};
+
+type RequestOptions = {
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  body?: unknown;
+  timeoutMs?: number;
+};
+
+function extractValidationErrors(payload: unknown): Record<string, string[]> {
+  if (!payload || typeof payload !== "object") return {};
+  const errors = (payload as { errors?: unknown }).errors;
+  if (!errors || typeof errors !== "object") return {};
+
+  const result: Record<string, string[]> = {};
+  for (const [key, value] of Object.entries(errors as Record<string, unknown>)) {
+    if (Array.isArray(value)) {
+      result[key] = value.map((entry) => String(entry));
+    } else if (typeof value === "string") {
+      result[key] = [value];
+    }
+  }
+  return result;
+}
+
+function messageFromPayload(payload: unknown, fallback: string): string {
+  if (payload && typeof payload === "object") {
+    const record = payload as { message?: unknown; errors?: unknown };
+    const errors = extractValidationErrors(payload);
+    const firstError = Object.values(errors)[0]?.[0];
+    if (firstError) return firstError;
+    if (typeof record.message === "string" && record.message.trim() !== "") {
+      return record.message;
+    }
+  }
+  return fallback;
+}
+
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const url = `${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`;
+  const controller = new AbortController();
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    clearTimeout(timer);
+    throw new ApiError("offline", "Perangkat sedang offline.");
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: options.method ?? "GET",
+      headers: {
+        Accept: "application/json",
+        ...(options.body !== undefined ? { "Content-Type": "application/json" } : {}),
+      },
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      signal: controller.signal,
+    });
+  } catch (error) {
+    clearTimeout(timer);
+    if (error instanceof DOMException && error.name === "AbortError") {
+      throw new ApiError("timeout", "Server tidak merespons. Coba lagi nanti.");
+    }
+    throw new ApiError("network", "Tidak dapat terhubung ke server.");
+  }
+
+  clearTimeout(timer);
+
+  let payload: unknown = null;
+  const text = await response.text();
+  if (text !== "") {
+    try {
+      payload = JSON.parse(text);
+    } catch {
+      payload = null;
+    }
+  }
+
+  if (response.ok) {
+    return payload as T;
+  }
+
+  if (response.status === 422) {
+    throw new ApiError("validation", messageFromPayload(payload, "Data tidak valid."), {
+      status: response.status,
+      errors: extractValidationErrors(payload),
+    });
+  }
+
+  if (response.status >= 500) {
+    throw new ApiError("server", messageFromPayload(payload, "Server sedang bermasalah."), {
+      status: response.status,
+    });
+  }
+
+  throw new ApiError("client", messageFromPayload(payload, "Permintaan ditolak server."), {
+    status: response.status,
+  });
+}
+
+export function syncPush(body: SyncPushRequest): Promise<SyncPushResponse> {
+  return apiRequest<SyncPushResponse>("/sync/push", { method: "POST", body });
+}
+
+export function syncPull(params: {
+  store_id: string;
+  since?: string;
+  limit?: number;
+}): Promise<SyncPullResponse> {
+  const query = new URLSearchParams({ store_id: params.store_id });
+  if (params.since) query.set("since", params.since);
+  if (params.limit) query.set("limit", String(params.limit));
+  return apiRequest<SyncPullResponse>(`/sync/pull?${query.toString()}`);
+}

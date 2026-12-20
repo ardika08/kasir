@@ -5,6 +5,7 @@ import {
   generateSku,
   loadInventoryProducts,
   saveInventoryProducts,
+  subscribeInventoryProducts,
 } from "../lib/inventory-storage";
 
 export type ProductFormValues = {
@@ -30,6 +31,17 @@ export function useInventory() {
   useEffect(() => {
     saveInventoryProducts(products);
   }, [products]);
+
+  useEffect(
+    () =>
+      subscribeInventoryProducts(() => {
+        setProducts((current) => {
+          const next = loadInventoryProducts();
+          return JSON.stringify(next) === JSON.stringify(current) ? current : next;
+        });
+      }),
+    [],
+  );
 
   const saveProduct = (values: ProductFormValues, productId?: string): InventoryProduct => {
     const existing = productId

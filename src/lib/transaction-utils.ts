@@ -6,6 +6,19 @@ const NUMBER_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
  * Nomor transaksi pendek yang mudah dibaca (mis. TRX-K7M2QP).
  * Dibuat sekali saat transaksi dicatat lalu disimpan bersama transaksinya.
  */
+/** UUID idempoten untuk transaksi yang dikirim ke backend sync. */
+export function createTransactionId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (char) => {
+    const random = Math.floor(Math.random() * 16);
+    const value = char === "x" ? random : (random & 0x3) | 0x8;
+    return value.toString(16);
+  });
+}
+
 export function createTransactionNumber(): string {
   let suffix = "";
 

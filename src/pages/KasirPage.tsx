@@ -26,7 +26,13 @@ import {
   type StoredOpenBill,
 } from "../lib/open-bills";
 import { enqueueSyncItem } from "../lib/sync-queue";
-import { decrementProductStock, loadInventoryProducts } from "../lib/inventory-storage";
+import { triggerSync } from "../lib/sync-engine";
+import {
+  decrementProductStock,
+  loadInventoryProducts,
+  subscribeInventoryProducts,
+} from "../lib/inventory-storage";
+import { createTransactionId } from "../lib/transaction-utils";
 import { matchesKeyword, normalizeKeyword } from "../lib/search";
 import { allowsDecimalQty, isMinQty, normalizeQty, type CartLine, type LineDiscount } from "../lib/cart";
 import { RESUME_NOTICE_KEY } from "./OpenBillPage";
@@ -89,6 +95,16 @@ export default function KasirPage() {
   // F7: grid & keranjang membaca stok dari penyimpanan, bukan konstanta statis,
   // agar pengurangan stok saat transaksi terlihat di sesi ini & setelah reload.
   const [products, setProducts] = useState<InventoryProduct[]>(() => loadInventoryProducts());
+  useEffect(
+    () =>
+      subscribeInventoryProducts(() => {
+        setProducts((current) => {
+          const next = loadInventoryProducts();
+          return JSON.stringify(next) === JSON.stringify(current) ? current : next;
+        });
+      }),
+    [],
+  );
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("all");
   const [scannerOpen, setScannerOpen] = useState(false);
@@ -552,6 +568,7 @@ export default function KasirPage() {
     });
 
     enqueueSyncItem("transaction", {
+      id: createTransactionId(),
       number: result.number,
       method: result.method,
       methodLabel: result.methodLabel,
@@ -564,10 +581,12 @@ export default function KasirPage() {
         productId: line.product.id,
         qty: line.qty,
         price: line.product.price,
+        unitName: line.product.unit,
         discount: line.discount ?? null,
       })),
       orderDiscount: orderDiscount ?? null,
     });
+    triggerSync();
 
     // Bila bill aktif ikut dibayar: tandai tuntas (hapus dari daftar open bill).
     if (activeBillId) {

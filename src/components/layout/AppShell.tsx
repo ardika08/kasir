@@ -3,9 +3,11 @@ import MobileNav from "./MobileNav";
 import Sidebar from "./Sidebar";
 import TopBar from "./TopBar";
 import { useTheme } from "../../lib/hooks";
+import { useSyncEngine } from "../../hooks/useSyncEngine";
 
 export default function AppShell() {
   const { theme, toggleTheme } = useTheme();
+  useSyncEngine();
 
   return (
     <div className="flex min-h-dvh bg-background text-foreground">

@@ -2,6 +2,7 @@ import { inventoryProducts, type InventoryProduct } from "../data/inventory";
 import { readStorage, writeStorage } from "./storage";
 
 export const INVENTORY_STORAGE_KEY = "kasirpro:inventory:v1";
+export const INVENTORY_CHANGED_EVENT = "kasirpro:inventory-changed";
 
 type StoredInventory = {
   version: 1;
@@ -55,9 +56,32 @@ export function loadInventoryProducts(): InventoryProduct[] {
     }));
 }
 
+function notifyInventoryChanged(): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new Event(INVENTORY_CHANGED_EVENT));
+}
+
 export function saveInventoryProducts(products: InventoryProduct[]): void {
   const payload: StoredInventory = { version: 1, products };
   writeStorage(INVENTORY_STORAGE_KEY, payload);
+  notifyInventoryChanged();
+}
+
+export function subscribeInventoryProducts(listener: () => void): () => void {
+  if (typeof window === "undefined") return () => undefined;
+
+  const handleLocal = () => listener();
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key === INVENTORY_STORAGE_KEY) listener();
+  };
+
+  window.addEventListener(INVENTORY_CHANGED_EVENT, handleLocal);
+  window.addEventListener("storage", handleStorage);
+
+  return () => {
+    window.removeEventListener(INVENTORY_CHANGED_EVENT, handleLocal);
+    window.removeEventListener("storage", handleStorage);
+  };
 }
 
 /** Kurangi stok sejumlah qty (dukung desimal). Mengembalikan produk baru atau null bila tidak ditemukan. */

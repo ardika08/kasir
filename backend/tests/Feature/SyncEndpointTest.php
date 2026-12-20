@@ -79,6 +79,49 @@ class SyncEndpointTest extends TestCase
         $this->assertDatabaseCount('open_bills', 1);
     }
 
+    public function test_it_dedupes_synced_transactions_by_transaction_number(): void
+    {
+        $product = $this->createProduct('Kopi Susu', 18_000);
+
+        $baseTransaction = [
+            'transaction_number' => 'TRX-ABC123',
+            'items' => [['product_id' => $product->id, 'qty' => 2]],
+            'payments' => [[
+                'method' => 'cash',
+                'amount' => 36_000,
+                'tendered_amount' => 40_000,
+            ]],
+        ];
+
+        $first = $this->postJson('/api/sync/push', [
+            'store_id' => $this->storeId,
+            'transactions' => [[
+                'id' => (string) Str::uuid(),
+                ...$baseTransaction,
+            ]],
+        ]);
+
+        $first->assertOk()
+            ->assertJsonPath('data.transactions.0.status', 'created')
+            ->assertJsonPath('data.transactions.0.transaction_number', 'TRX-ABC123');
+
+        $second = $this->postJson('/api/sync/push', [
+            'store_id' => $this->storeId,
+            'transactions' => [[
+                'id' => (string) Str::uuid(),
+                ...$baseTransaction,
+            ]],
+        ]);
+
+        $second->assertOk()
+            ->assertJsonPath('data.transactions.0.status', 'existing')
+            ->assertJsonPath('data.transactions.0.transaction_number', 'TRX-ABC123');
+
+        $this->assertDatabaseCount('transactions', 1);
+        $this->assertDatabaseCount('transaction_items', 1);
+        $this->assertSame(38, Product::findOrFail($product->id)->stock);
+    }
+
     public function test_push_errors_are_prefixed_with_the_record_path(): void
     {
         $otherStoreProduct = Product::factory()->create([

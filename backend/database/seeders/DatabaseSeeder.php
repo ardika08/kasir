@@ -2,7 +2,12 @@
 
 namespace Database\Seeders;
 
+use App\Models\Product;
+use App\Models\Store;
+use App\Models\Supplier;
+use App\Models\Unit;
 use App\Models\User;
+use App\Services\Catalog\StockService;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
@@ -10,16 +15,97 @@ class DatabaseSeeder extends Seeder
 {
     use WithoutModelEvents;
 
+    /** ID toko tetap agar frontend dev bisa menunjuk store yang sama lewat VITE_STORE_ID. */
+    public const STORE_ID = 'a0000000-0000-4000-8000-000000000000';
+
     /**
      * Seed the application's database.
      */
     public function run(): void
     {
-        // User::factory(10)->create();
+        User::query()->firstOrCreate(
+            ['email' => 'test@example.com'],
+            ['name' => 'Test User', 'password' => bcrypt('password')],
+        );
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        Store::query()->updateOrCreate(
+            ['id' => self::STORE_ID],
+            [
+                'name' => 'Warung Sinar Jaya',
+                'address' => 'Jl. Merdeka No. 21, Bandung',
+                'phone' => '0812-3456-7890',
+                'plan' => 'free',
+                'receipt_width' => '80mm',
+                'timezone' => 'Asia/Jakarta',
+            ],
+        );
+
+        $units = Unit::query()->pluck('id', 'abbreviation');
+
+        $supplierIds = [];
+        foreach ([
+            'sup-sumber-pangan' => ['CV Sumber Pangan', '0812-1111-2222', 'Sayur, telur, dan sembako harian.'],
+            'sup-camilan-nusantara' => ['PT Camilan Nusantara', '0813-3333-4444', 'Snack dan camilan kering.'],
+            'sup-kopi-nusantara' => ['PT Kopi Nusantara', '0821-5555-6666', 'Biji kopi, susu, dan sirup.'],
+            'sup-kemasan-bandung' => ['Toko Kemasan Bandung', '0822-7777-8888', 'Cup, sedotan, dan kemasan take away.'],
+        ] as $key => [$name, $contact, $notes]) {
+            $id = sprintf('b0000000-0000-4000-8000-%012d', count($supplierIds) + 1);
+            Supplier::query()->updateOrCreate(
+                ['id' => $id],
+                [
+                    'store_id' => self::STORE_ID,
+                    'name' => $name,
+                    'contact' => $contact,
+                    'notes' => $notes,
+                    'is_default' => true,
+                ],
+            );
+            $supplierIds[$key] = $id;
+        }
+
+        $products = [
+            [1, 'Kopi Susu Gula Aren', 'KOP-001', '8991002100011', 18000, 42, 10, 'pcs', true, 'sup-sumber-pangan'],
+            [2, 'Es Teh Manis', 'MIN-002', '8991002100028', 8000, 64, 10, 'pcs', true, 'sup-sumber-pangan'],
+            [3, 'Nasi Goreng Spesial', 'MKN-003', '8991002100035', 25000, 18, 10, 'porsi', true, 'sup-sumber-pangan'],
+            [4, 'Ayam Geprek Sambal Ijo', 'MKN-004', '8991002100042', 22000, 12, 15, 'porsi', true, 'sup-sumber-pangan'],
+            [5, 'Roti Bakar Cokelat', 'MKN-005', '8991002100059', 15000, 9, 12, 'porsi', true, 'sup-sumber-pangan'],
+            [6, 'Air Mineral 600ml', 'MIN-006', '8991002100066', 5000, 120, 10, 'botol', true, 'sup-sumber-pangan'],
+            [7, 'Keripik Singkong Pedas', 'SNK-007', '8991002100073', 12000, 27, 30, 'bungkus', true, 'sup-camilan-nusantara'],
+            [8, 'Donat Gula Halus', 'SNK-008', '8991002100080', 10000, 15, 20, 'pcs', true, 'sup-camilan-nusantara'],
+            [9, 'Mie Instan Goreng', 'MKN-009', '8991002100097', 12000, 0, 10, 'porsi', false, null],
+            [10, 'Susu UHT 250ml', 'MIN-010', '8991002100103', 7000, 36, 10, 'kotak', true, 'sup-sumber-pangan'],
+            [11, 'Telur Ayam', 'SMB-011', '8991002100110', 32000, 24, 12, 'kg', true, 'sup-sumber-pangan'],
+            [12, 'Beras Premium 5kg', 'SMB-012', '8991002100127', 78000, 8, 10, 'karung', true, 'sup-sumber-pangan'],
+        ];
+
+        $stock = app(StockService::class);
+
+        foreach ($products as [$seq, $name, $sku, $barcode, $price, $stockQty, $minStock, $unitAbbr, $isActive, $supplierKey]) {
+            $product = Product::query()->firstOrNew([
+                'id' => sprintf('c0000000-0000-4000-8000-%012d', $seq),
+            ]);
+
+            $isNew = ! $product->exists;
+
+            $product->fill([
+                'store_id' => self::STORE_ID,
+                'unit_id' => $units[$unitAbbr] ?? null,
+                'supplier_id' => $supplierKey !== null ? $supplierIds[$supplierKey] : null,
+                'name' => $name,
+                'sku' => $sku,
+                'barcode' => $barcode,
+                'price' => $price,
+                'cost_price' => (int) round($price * 0.68),
+                'stock' => $stockQty,
+                'min_stock' => $minStock,
+                'is_active' => $isActive,
+                'is_sample' => false,
+            ]);
+            $product->save();
+
+            if ($isNew) {
+                $stock->recordInitial($product);
+            }
+        }
     }
 }
