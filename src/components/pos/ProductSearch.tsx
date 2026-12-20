@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { ScanBarcode, Search, X } from "lucide-react";
+import { ScanBarcode, Search, TriangleAlert, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { Product } from "../../data/mock";
 import { formatNumber, formatRupiah } from "../../lib/format";
@@ -128,11 +128,11 @@ export default function ProductSearch({
 
   const addAndReset = (product: Product) => {
     if (product.stock <= 0) {
-      setNotice(`${product.name} stoknya habis, tidak ditambahkan.`);
+      setNotice(`${product.name} stoknya habis.`);
       return;
     }
     if (getQuantity(product.id) >= product.stock) {
-      setNotice(`Stok ${product.name} tinggal ${formatNumber(product.stock, 2)}, sudah semua di pesanan.`);
+      setNotice(`Stok ${product.name} tinggal ${formatNumber(product.stock, 2)} ${product.unit}, semuanya sudah di pesanan.`);
       return;
     }
     if (!onAdd(product, amount)) return;
@@ -240,8 +240,9 @@ export default function ProductSearch({
       </div>
 
       {notice && (
-        <p role="status" className="mt-1.5 text-[14px] font-medium text-warning">
-          {notice}
+        <p role="status" className="mt-1.5 flex items-start gap-1.5 text-[14px] font-medium text-warning">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span>Peringatan: {notice}</span>
         </p>
       )}
 

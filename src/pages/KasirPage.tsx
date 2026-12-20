@@ -28,7 +28,7 @@ import {
 import { enqueueSyncItem } from "../lib/sync-queue";
 import { decrementProductStock, loadInventoryProducts } from "../lib/inventory-storage";
 import { matchesKeyword, normalizeKeyword } from "../lib/search";
-import { allowsDecimalQty, normalizeQty, type CartLine, type LineDiscount } from "../lib/cart";
+import { allowsDecimalQty, isMinQty, normalizeQty, type CartLine, type LineDiscount } from "../lib/cart";
 import { RESUME_NOTICE_KEY } from "./OpenBillPage";
 
 type UndoSnapshot = {
@@ -307,8 +307,9 @@ export default function KasirPage() {
 
   const handleDecrease = (productId: string) => {
     const line = lines.find((l) => l.product.id === productId);
-    // "−" saat qty = 1 menghapus baris → beri kesempatan undo juga.
-    if (line && line.qty <= 1) {
+    // "−" saat qty di langkah terkecil (1 bulat / 0,5 pecahan) menghapus baris
+    // → beri kesempatan undo juga.
+    if (line && isMinQty(line.qty, line.product.unit)) {
       showUndoToast(
         { lines: [...lines], orderDiscount, billId: activeBillId },
         `${line.product.name} dihapus dari pesanan.`,

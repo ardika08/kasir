@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Check, PackageSearch } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, ChevronLeft, ChevronRight, PackageSearch } from "lucide-react";
 import { categories, type Product } from "../../data/mock";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import ProductCard from "./ProductCard";
@@ -39,11 +39,42 @@ export default function ProductGrid({
   onShortcutHelp,
 }: ProductGridProps) {
   const [inStockOnly, setInStockOnly] = useState(false);
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
   const displayedProducts = inStockOnly
     ? products.filter((product) => product.stock > 0)
     : products;
   // Dibacakan setelah ketikan berhenti, bukan di setiap huruf pencarian.
   const announcedCount = useDebouncedValue(`Menampilkan ${displayedProducts.length} produk`);
+
+  const updateTabsOverflow = () => {
+    const el = tabsRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 1);
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
+  };
+
+  useEffect(() => {
+    updateTabsOverflow();
+    const el = tabsRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(updateTabsOverflow);
+    observer.observe(el);
+    window.addEventListener("resize", updateTabsOverflow);
+    void document.fonts.ready.then(updateTabsOverflow);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", updateTabsOverflow);
+    };
+  }, []);
+
+  const scrollTabs = (direction: -1 | 1) => {
+    const el = tabsRef.current;
+    if (!el) return;
+    el.scrollLeft += direction * Math.max(el.clientWidth - 44, 44);
+    updateTabsOverflow();
+  };
 
   return (
     <section aria-label="Pilih produk" className="flex min-w-0 flex-col">
@@ -58,38 +89,63 @@ export default function ProductGrid({
       />
 
       <div className="mt-3 flex items-stretch border-b border-line">
-        <div
-          className="-mb-px flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] lg:[mask-image:none] xl:[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]"
-          role="group"
-          aria-label="Kategori produk"
-        >
-          {categories.map((category) => {
-            const active = category.id === activeCategory;
-            const count =
-              category.id === "all"
-                ? allProducts.length
-                : allProducts.filter((product) => product.categoryId === category.id).length;
+        <div className="relative -mb-px flex min-w-0 flex-1">
+          <div
+            ref={tabsRef}
+            onScroll={updateTabsOverflow}
+            className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] max-sm:[mask-image:none] lg:[mask-image:none] xl:[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]"
+            role="group"
+            aria-label="Kategori produk"
+          >
+            {categories.map((category) => {
+              const active = category.id === activeCategory;
+              const count =
+                category.id === "all"
+                  ? allProducts.length
+                  : allProducts.filter((product) => product.categoryId === category.id).length;
 
-            return (
-              <button
-                key={category.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => onCategoryChange(category.id)}
-                className={[
-                  // Tablet landscape (lg–xl): sidebar menciut, jadi hemat lebar tab
-                  // dengan padding lebih rapat dan menyembunyikan jumlah (muncul lagi ≥1280px).
-                  "inline-flex h-11 shrink-0 items-center gap-1 border-b-[3px] px-1.5 text-[15px] transition-colors focus-visible:outline-offset-[-2px] sm:gap-1.5 sm:px-3 lg:px-2 xl:px-3",
-                  active
-                    ? "border-brand font-bold text-brand"
-                    : "border-transparent font-medium text-muted hover:text-foreground",
-                ].join(" ")}
-              >
-                {category.name}
-                <span className="text-[13px] font-medium text-muted tabular lg:hidden xl:inline">{count}</span>
-              </button>
-            );
-          })}
+              return (
+                <button
+                  key={category.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => onCategoryChange(category.id)}
+                  className={[
+                    // Tablet landscape (lg–xl): sidebar menciut, jadi hemat lebar tab
+                    // dengan padding lebih rapat dan menyembunyikan jumlah (muncul lagi ≥1280px).
+                    "inline-flex h-11 shrink-0 items-center gap-1 border-b-[3px] px-1.5 text-[15px] transition-colors focus-visible:outline-offset-[-2px] sm:gap-1.5 sm:px-3 lg:px-2 xl:px-3",
+                    active
+                      ? "border-brand font-bold text-brand"
+                      : "border-transparent font-medium text-muted hover:text-foreground",
+                  ].join(" ")}
+                >
+                  {category.name}
+                  <span className="text-[13px] font-medium text-muted tabular lg:hidden xl:inline">{count}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {canScrollLeft && (
+            <button
+              type="button"
+              onClick={() => scrollTabs(-1)}
+              aria-label="Kategori sebelumnya"
+              className="absolute left-0 top-0 z-10 grid size-11 place-items-center border-r border-line bg-surface text-foreground focus-visible:outline-offset-[-2px] sm:hidden"
+            >
+              <ChevronLeft className="size-5" aria-hidden />
+            </button>
+          )}
+          {canScrollRight && (
+            <button
+              type="button"
+              onClick={() => scrollTabs(1)}
+              aria-label="Kategori berikutnya"
+              className="absolute right-0 top-0 z-10 grid size-11 place-items-center border-l border-line bg-surface text-foreground focus-visible:outline-offset-[-2px] sm:hidden"
+            >
+              <ChevronRight className="size-5" aria-hidden />
+            </button>
+          )}
         </div>
 
         <button

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type ComponentType, type FormEvent } from 
 import { Banknote, Check, CreditCard, Landmark, MessageCircle, Printer, QrCode, X } from "lucide-react";
 import ReceiptWatermark from "../receipt/ReceiptWatermark";
 import { storeProfile } from "../../data/mock";
-import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { lineDiscountAmount, lineNet, type CartLine } from "../../lib/cart";
 import { formatDateTime, formatNumber, formatRupiah } from "../../lib/format";
@@ -187,13 +186,30 @@ export default function PaymentModal({
   const cashShort = cashInput !== "" && change < 0;
 
   // Dibacakan setelah kasir berhenti mengetik, bukan di setiap digit.
-  const cashAnnouncement = useDebouncedValue(
-    cashInput === ""
-      ? ""
-      : change < 0
+  // Saat input kosong (mis. setelah Esc) state & live region langsung dikosongkan,
+  // bukan menunggu debounce, supaya nominal kembalian lama tidak tertinggal.
+  const [cashAnnouncement, setCashAnnouncement] = useState("");
+  useEffect(() => {
+    if (cashInput === "") {
+      setCashAnnouncement("");
+      return;
+    }
+    const message =
+      change < 0
         ? `Uang kurang ${formatRupiah(Math.abs(change))}`
-        : `Kembalian ${formatRupiah(change)}`,
-  );
+        : `Kembalian ${formatRupiah(change)}`;
+    const timer = window.setTimeout(() => setCashAnnouncement(message), 700);
+    return () => window.clearTimeout(timer);
+  }, [cashInput, change]);
+
+  // F4: chip "000" mati bila input kosong, angka sudah ≥ 5 digit (mis. 50.000
+  // tidak bisa jadi 50.000.000), atau hasilnya > 10× total belanja sekaligus
+  // > Rp1.000.000. Ketik 50 lalu 000 = 50.000 dan 150 lalu 000 = 150.000 tetap jalan.
+  const cashWithZeros = `${cashInput}000`;
+  const canAppendZeros =
+    cashInput !== "" &&
+    cashInput.length < 5 &&
+    !(Number(cashWithZeros) > total * 10 && Number(cashWithZeros) > 1_000_000);
 
   useEffect(() => {
     if (result) doneRef.current?.focus();
@@ -462,10 +478,11 @@ export default function PaymentModal({
                     <button
                       type="button"
                       onClick={() => {
-                        if (cashInput !== "") setCashInput(`${cashInput}000`.slice(0, 12));
+                        if (canAppendZeros) setCashInput(cashWithZeros.slice(0, 12));
                         cashRef.current?.focus();
                       }}
-                      disabled={cashInput === ""}
+                      disabled={!canAppendZeros}
+                      aria-label="Tambah tiga nol"
                       className="h-11 rounded-[6px] border border-line px-3 text-[15px] font-semibold tabular transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent"
                     >
                       000
@@ -473,7 +490,7 @@ export default function PaymentModal({
                   </div>
 
                   <p className="sr-only" aria-live="polite">
-                    {cashAnnouncement}
+                    {cashInput === "" ? "" : cashAnnouncement}
                   </p>
                   <div className="mt-4 flex items-end justify-between gap-3 sm:min-h-[4.25rem]">
                     {cashInput === "" ? (
@@ -564,7 +581,7 @@ export default function PaymentModal({
                       );
                     })}
                   </div>
-                  <p className="mt-4 text-[15px] leading-relaxed text-muted">{selected.confirmHint}</p>
+                  <p className="mt-4 text-pretty text-[15px] leading-relaxed text-muted">{selected.confirmHint}</p>
                   <button
                     type="button"
                     onClick={() => completePayment(total)}

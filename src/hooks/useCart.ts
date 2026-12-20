@@ -9,6 +9,7 @@ import {
   loadCartState,
   lineGross,
   normalizeQty,
+  qtyDecreaseStep,
   saveCart,
   type CartLine,
   type LineDiscount,
@@ -118,8 +119,11 @@ export function useCart(products: Product[]) {
     setLines((current) =>
       current.flatMap((line) => {
         if (line.product.id !== productId) return [line];
-        if (line.qty <= 1) return [];
-        return [clampLineDiscount({ ...line, qty: line.qty - 1 })];
+        // Satuan pecahan turun 0,5 saat qty ≤ 1; baris baru dihapus bila hasilnya ≤ 0.
+        const step = qtyDecreaseStep(line.qty, line.product.unit);
+        const next = normalizeQty(line.qty - step, line.product.unit);
+        if (next <= 0) return [];
+        return [clampLineDiscount({ ...line, qty: next })];
       }),
     );
   };

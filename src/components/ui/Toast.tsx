@@ -19,10 +19,14 @@ type ToastProps = {
 
 export default function Toast({ message, tone = "success", action, position = "default" }: ToastProps) {
   const Icon = tone === "success" ? CheckCircle2 : tone === "neutral" ? Info : TriangleAlert;
-  // Geser pusat toast ke kiri sebesar (lebar panel − lebar sidebar ciut + gap) / 2.
-  // Sidebar ciut di Kasir = 76px; panel = 360px (lg) / 400px (xl); gap = 20px.
+  // Geser pusat toast ke kiri sebesar (lebar panel + gap − lebar sidebar) / 2.
+  // --sidebar-w diukur Sidebar dari lebar aslinya (76px ciut / 228px penuh);
+  // panel = 360px (lg) / 400px (xl); gap = 20px. Offset = -190px + sidebar/2
+  // (lg) atau -210px + sidebar/2 (xl); fallback 76px = perilaku lama.
   const columnShift =
-    "left-1/2 -translate-x-1/2 lg:translate-x-[calc(-50%_-_152px)] xl:translate-x-[calc(-50%_-_172px)]";
+    "left-1/2 -translate-x-1/2 lg:translate-x-[calc(-50%_-_190px_+_var(--sidebar-w,76px)_/_2)] xl:translate-x-[calc(-50%_-_210px_+_var(--sidebar-w,76px)_/_2)] " +
+    // Batasi lebar toast ke lebar kolom produk agar pesan panjang tidak masuk ke panel.
+    "lg:max-w-[min(32rem,calc(100vw_-_var(--sidebar-w,76px)_-_48px_-_360px_-_20px))] xl:max-w-[min(32rem,calc(100vw_-_var(--sidebar-w,76px)_-_48px_-_400px_-_20px))]";
 
   return (
     <>

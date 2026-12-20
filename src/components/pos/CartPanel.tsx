@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Minus, Plus, ReceiptText, Tag, Trash2, X } from "lucide-react";
 import {
   allowsDecimalQty,
+  isMinQty,
   isRejectedFraction,
   lineDiscountAmount,
   parseQtyInput,
@@ -54,6 +55,9 @@ function QtyInput({
   onCommit,
   onClamped,
   onRejectFraction,
+  onEdit,
+  invalid,
+  describedBy,
   inputRef,
 }: {
   qty: number;
@@ -63,21 +67,19 @@ function QtyInput({
   onCommit: (value: number) => void;
   onClamped?: () => void;
   onRejectFraction?: () => void;
+  /** Ketikan berubah atau commit sah: dipakai menghapus tanda tolak pecahan. */
+  onEdit?: () => void;
+  invalid?: boolean;
+  describedBy?: string;
   inputRef?: (node: HTMLInputElement | null) => void;
 }) {
   const decimal = allowsDecimalQty(unit);
   const display = formatNumber(qty, decimal ? 2 : 0);
   const [draft, setDraft] = useState(display);
-  // Esc membatalkan ketikan; blur yang menyusul tidak boleh menyimpan draft lama.
-  const cancelRef = useRef(false);
 
   useEffect(() => setDraft(display), [display]);
 
   const commit = () => {
-    if (cancelRef.current) {
-      cancelRef.current = false;
-      return;
-    }
     if (isRejectedFraction(draft, unit)) {
       setDraft(display);
       onRejectFraction?.();
@@ -85,6 +87,7 @@ function QtyInput({
     }
     const value = parseQtyInput(draft, unit);
     if (Number.isFinite(value) && value > 0) {
+      onEdit?.();
       if (value > max) onClamped?.();
       onCommit(Math.min(value, max));
     } else {
@@ -104,6 +107,7 @@ function QtyInput({
       }}
       onChange={(event) => {
         event.currentTarget.dataset.cartUndo = "false";
+        onEdit?.();
         setDraft(event.target.value.replace(/[^\d.,]/g, ""));
       }}
       onBlur={commit}
@@ -114,15 +118,23 @@ function QtyInput({
           const input = event.currentTarget;
           window.setTimeout(() => input.select(), 0);
         } else if (event.key === "Escape") {
+          // Batalkan ketikan tanpa blur: fokus & seleksi tetap di input ini,
+          // dan nilai kembali ke qty semula tanpa commit.
           event.stopPropagation();
+          const input = event.currentTarget;
           setDraft(display);
-          cancelRef.current = true;
-          event.currentTarget.blur();
-          cancelRef.current = false;
+          input.dataset.cartUndo = "true";
+          onEdit?.();
+          window.setTimeout(() => input.select(), 0);
         }
       }}
       aria-label={`Jumlah ${label} (${unit}), maksimal ${formatNumber(max, decimal ? 2 : 0)}`}
-      className="h-11 w-12 bg-transparent text-center text-[16px] font-bold tabular focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-brand"
+      aria-invalid={invalid ? true : undefined}
+      aria-describedby={describedBy}
+      className={[
+        "h-11 w-12 bg-transparent text-center text-[16px] font-bold tabular focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-brand",
+        invalid ? "border border-danger text-danger" : "",
+      ].join(" ")}
     />
   );
 }
@@ -161,6 +173,21 @@ export default function CartPanel({
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const highlightTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(highlightTimer.current), []);
+  // F9: tanda tolak pecahan hanya di baris yang bersangkutan, hilang sendiri.
+  const [fractionNotice, setFractionNotice] = useState<{ productId: string; unit: string } | null>(null);
+  const fractionTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(fractionTimer.current), []);
+
+  const showFractionNotice = (productId: string, unit: string) => {
+    window.clearTimeout(fractionTimer.current);
+    setFractionNotice({ productId, unit });
+    fractionTimer.current = window.setTimeout(() => setFractionNotice(null), 3000);
+  };
+  const dismissFractionNotice = (productId: string) => {
+    if (fractionNotice?.productId !== productId) return;
+    window.clearTimeout(fractionTimer.current);
+    setFractionNotice(null);
+  };
 
   useEffect(() => {
     const changed = lines.find((line) => previousQuantities.current.get(line.product.id) !== line.qty);
@@ -271,7 +298,10 @@ export default function CartPanel({
               const gross = lineGross(line);
               const itemDiscount = lineDiscountAmount(line);
               const net = lineNet(line);
-              const lastOne = qty <= 1;
+              // Satuan pecahan baru dihapus saat di langkah terkecil (mis. 0,5 kg).
+              const lastOne = isMinQty(qty, product.unit);
+              const fractionInvalid = fractionNotice?.productId === product.id;
+              const fractionErrorId = `qty-fraction-${product.id}`;
 
               return (
                 <li
@@ -307,48 +337,64 @@ export default function CartPanel({
                   </div>
 
                   <div className="mt-1 flex items-center justify-between gap-2">
-                    <div className="inline-flex items-center rounded-[6px] border border-line">
-                      <button
-                        type="button"
-                        onClick={() => (lastOne ? removeLine(product.id) : onDecrease(product.id))}
-                        className={[
-                          iconButton,
-                          lastOne ? "hover:bg-danger-soft hover:text-danger" : "",
-                        ].join(" ")}
-                        aria-label={
-                          lastOne ? `Hapus ${product.name} dari pesanan` : `Kurangi jumlah ${product.name}`
-                        }
-                        title={lastOne ? "Hapus" : "Kurangi"}
-                      >
-                        {lastOne ? (
-                          <Trash2 className="size-[18px]" />
-                        ) : (
-                          <Minus className="size-[18px]" strokeWidth={2.4} />
-                        )}
-                      </button>
-                      <QtyInput
-                        qty={qty}
-                        unit={product.unit}
-                        max={product.stock}
-                        label={product.name}
-                        onCommit={(value) => onSetQuantity(product.id, value)}
-                        onClamped={() => onClamped?.(product.name, product.stock, product.unit)}
-                        onRejectFraction={() => onFractionRejected?.(product.name, product.unit)}
-                        inputRef={(node) => {
-                          if (node) qtyRefs.current.set(product.id, node);
-                          else qtyRefs.current.delete(product.id);
-                        }}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => onIncrease(product.id)}
-                        disabled={atStockLimit}
-                        className={iconButton}
-                        aria-label={`Tambah jumlah ${product.name}`}
-                        title={atStockLimit ? "Stok tidak mencukupi" : "Tambah"}
-                      >
-                        <Plus className="size-[18px]" strokeWidth={2.4} />
-                      </button>
+                    <div className="min-w-0">
+                      <div className="inline-flex items-center rounded-[6px] border border-line">
+                        <button
+                          type="button"
+                          onClick={() => (lastOne ? removeLine(product.id) : onDecrease(product.id))}
+                          className={[
+                            iconButton,
+                            lastOne ? "hover:bg-danger-soft hover:text-danger" : "",
+                          ].join(" ")}
+                          aria-label={
+                            lastOne ? `Hapus ${product.name} dari pesanan` : `Kurangi jumlah ${product.name}`
+                          }
+                          title={lastOne ? "Hapus" : "Kurangi"}
+                        >
+                          {lastOne ? (
+                            <Trash2 className="size-[18px]" />
+                          ) : (
+                            <Minus className="size-[18px]" strokeWidth={2.4} />
+                          )}
+                        </button>
+                        <QtyInput
+                          qty={qty}
+                          unit={product.unit}
+                          max={product.stock}
+                          label={product.name}
+                          invalid={fractionInvalid}
+                          describedBy={fractionInvalid ? fractionErrorId : undefined}
+                          onEdit={() => dismissFractionNotice(product.id)}
+                          onCommit={(value) => onSetQuantity(product.id, value)}
+                          onClamped={() => onClamped?.(product.name, product.stock, product.unit)}
+                          onRejectFraction={() => {
+                            showFractionNotice(product.id, product.unit);
+                            onFractionRejected?.(product.name, product.unit);
+                          }}
+                          inputRef={(node) => {
+                            if (node) qtyRefs.current.set(product.id, node);
+                            else qtyRefs.current.delete(product.id);
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => onIncrease(product.id)}
+                          disabled={atStockLimit}
+                          className={iconButton}
+                          aria-label={`Tambah jumlah ${product.name}`}
+                          title={atStockLimit ? "Stok tidak mencukupi" : "Tambah"}
+                        >
+                          <Plus className="size-[18px]" strokeWidth={2.4} />
+                        </button>
+                      </div>
+                      {fractionInvalid && (
+                        <p
+                          id={fractionErrorId}
+                          className="mt-1 text-[13px] font-semibold leading-tight text-danger"
+                        >
+                          Barang {product.unit} tidak bisa pecahan.
+                        </p>
+                      )}
                     </div>
 
                     {atStockLimit && (
@@ -420,12 +466,11 @@ export default function CartPanel({
             <span className="pb-2 text-[16px] font-semibold">Total</span>
             <span className={`text-[clamp(2rem,3.4vw,2.5rem)] font-bold leading-none tabular ${empty ? "" : "garis-dua"}`}>{formatRupiah(total)}</span>
           </div>
-          <div className="mt-2 grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-2">
+          <div className="mt-2 grid grid-cols-[minmax(0,1.15fr)_minmax(0,1.4fr)] gap-2">
             <button type="button" onClick={onSaveBill} disabled={empty}
-              aria-label={updatingBill ? "Perbarui Open Bill" : "Simpan ke Open Bill"}
-              className="min-h-14 whitespace-nowrap rounded-[6px] border border-line px-2 text-[14px] font-semibold leading-tight hover:bg-surface-muted disabled:opacity-45">
-              {/* Label pendek supaya tidak terpecah dua baris di kolom sempit. */}
-              {updatingBill ? "Perbarui bill" : "Simpan bill"}
+              aria-label={updatingBill ? "Perbarui Open Bill" : "Simpan Open Bill"}
+              className="min-h-14 whitespace-nowrap rounded-[6px] border border-line px-1.5 text-[14px] font-semibold leading-tight hover:bg-surface-muted disabled:opacity-45">
+              {updatingBill ? "Perbarui Open Bill" : "Simpan Open Bill"}
             </button>
             <button type="button" onClick={onPay} disabled={empty}
               className="flex h-14 items-center justify-between gap-2 rounded-[6px] bg-brand px-4 text-[18px] font-bold text-on-brand hover:bg-brand-strong disabled:bg-surface-muted disabled:text-muted">

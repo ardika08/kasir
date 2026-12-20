@@ -278,7 +278,7 @@ export default function DiscountDialog({
               }}
               placeholder={type === "percent" ? "10" : "5000"}
               className={[
-                "h-11 w-full rounded-[6px] border bg-surface-muted text-[16px] font-semibold tabular outline-none transition-colors focus:bg-surface focus-visible:outline-none",
+                "h-11 w-full rounded-[6px] border bg-surface-muted text-[16px] font-semibold tabular outline-none transition-colors placeholder:text-muted focus:bg-surface focus-visible:outline-none",
                 type === "nominal" ? "pl-9 pr-3" : "pl-3 pr-8",
                 error
                   ? "border-danger focus:border-danger"

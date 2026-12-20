@@ -33,7 +33,7 @@ export default function MobileNav() {
               end={item.to === "/"}
               className={({ isActive }) =>
                 [
-                  "relative flex min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-[12px] leading-none outline-none transition-colors focus-visible:bg-surface-muted",
+                  "relative flex min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-[12px] leading-none transition-colors focus-visible:bg-surface-muted focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-brand",
                   isActive ? "font-bold text-brand" : "font-medium text-muted",
                 ].join(" ")
               }

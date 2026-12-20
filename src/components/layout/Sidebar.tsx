@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import {
   BarChart3,
   ChevronLeft,
@@ -80,6 +80,24 @@ export default function Sidebar() {
   // Pilihan pengguna untuk membuka sidebar penuh di halaman Kasir walaupun
   // otomatis menciut di bawah 1366px. Tidak disimpan (sesi saja).
   const [kasirExpanded, setKasirExpanded] = useState(false);
+  const asideRef = useRef<HTMLElement>(null);
+
+  // F6: lebar sidebar nyata (76px ciut / 228px penuh, 0 di <768px) ditulis ke
+  // CSS variable agar Toast bisa memusatkan diri di kolom produk.
+  useLayoutEffect(() => {
+    const el = asideRef.current;
+    if (!el) return;
+    const update = () => {
+      document.documentElement.style.setProperty("--sidebar-w", `${el.getBoundingClientRect().width}px`);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      document.documentElement.style.removeProperty("--sidebar-w");
+    };
+  }, []);
 
   // Halaman Kasir di tablet landscape & laptop kecil (1024–1365px): sidebar
   // memakan 228px dan memotong tab kategori (di 1280px "Sembako" terpotong).
@@ -108,6 +126,7 @@ export default function Sidebar() {
 
   return (
     <aside
+      ref={asideRef}
       className={[
         "sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-line bg-surface md:flex",
         effectiveCollapsed ? "w-[76px]" : "w-[76px] lg:w-[228px]",

@@ -46,6 +46,20 @@ export function normalizeQty(qty: number, unit: string): number {
 }
 
 /**
+ * Langkah tombol "−" baris pesanan: 1 bila qty > 1; untuk satuan pecahan
+ * (kg/liter/ons/gram) saat qty ≤ 1 turun 0,5 agar 1 kg → 0,5 kg tidak langsung
+ * menghapus baris.
+ */
+export function qtyDecreaseStep(qty: number, unit: string): number {
+  return allowsDecimalQty(unit) && qty <= 1 ? 0.5 : 1;
+}
+
+/** True bila tombol "−" berikutnya menghapus baris (qty sudah di langkah terkecil). */
+export function isMinQty(qty: number, unit: string): boolean {
+  return qty <= qtyDecreaseStep(qty, unit);
+}
+
+/**
  * Pecah ketikan angka Indonesia menjadi nilai + penanda pecahan.
  * "." = pemisah ribuan ("1.000"), "," = pemisah desimal ("1,5"); toleransi
  * "." desimal gaya Inggris ("1.5") hanya bila bukan pola ribuan.

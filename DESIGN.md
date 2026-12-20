@@ -219,7 +219,7 @@ Semua nominal memakai angka tabular (`.tabular`, `font-variant-numeric: tabular-
 
 ## Layout
 - **Shell:** sidebar 76px (ikon saja) di ≥768px, melebar ke 228px di ≥1024px dan dapat diperkecil; bar atas 64px tetap; navigasi bawah 62px + safe-area di bawah 768px.
-- **Halaman Kasir ≥1024px:** dua kolom `minmax(0,1fr) 360px` (400px di ≥1280px), jarak 20px. Panel Pesanan lengket di atas (top 80px, tinggi `100dvh − 96px`), selalu terlihat.
+- **Halaman Kasir ≥1024px:** dua kolom `minmax(0,1fr) 360px` (400px di ≥1280px), jarak 20px. Panel Pesanan lengket di atas (top 84px = bar atas 64px + padding utama 20px, tinggi `100dvh − 108px`), selalu terlihat.
 - **Halaman Kasir <1024px:** satu kolom; bar bayar tetap di bawah (di atas navigasi HP), lembar Pesanan terbuka dari bawah setinggi 88dvh.
 - **Grid sel produk:** 2 kolom, 3 di ≥640px, 4 di ≥1280px; sel minimal 96px tinggi, padding 10px × 12px.
 - **Ritme:** baris pesanan padding 10px vertikal, 16px kiri; dialog padding 20px; jarak antar tombol bertumpuk 8px.
@@ -260,7 +260,7 @@ Tinggi 48px, border 1.5px tinta hitam 80%, berubah tinta biru saat fokus. Ikon c
 Tinggi 44px, teks 15px, jumlah 13px tinta pudar. Aktif: tebal, tinta biru, garis bawah 3px tinta biru. Bergaris bawah di atas grid, bukan pil. Sakelar "Ada stok" mengikuti pola yang sama dengan kotak centang 18px.
 
 ### Baris Pesanan
-Daftar bergaris rambut. Nama 15px/600, "harga × qty satuan" 13px tabular, potongan dalam hijau lunas; nominal bersih 16px/700 di kanan (kotor dicoret bila ada diskon). Di bawahnya: **stepper 44px** (− / qty 16px bold / +) dalam border garis buku kas 6px; qty bisa diketik langsung dan menerima koma atau titik untuk satuan pecahan. Tombol − berubah menjadi ikon tempat sampah dengan hover merah saat qty 1. Tombol Diskon 44px teks, hijau bila aktif.
+Daftar bergaris rambut. Nama 15px/600, "harga × qty satuan" 13px tabular, potongan dalam hijau lunas; nominal bersih 16px/700 di kanan (kotor dicoret bila ada diskon). Di bawahnya: **stepper 44px** (− / qty 16px bold / +) dalam border garis buku kas 6px; qty bisa diketik langsung dan menerima koma atau titik untuk satuan pecahan. Untuk satuan desimal (kg/liter/ons/gram), tombol − mengurangi 1 bila qty > 1 dan 0,5 bila qty ≤ 1. Tombol − berubah menjadi ikon tempat sampah dengan hover merah di langkah minimum (satuan bulat: qty 1; satuan desimal: qty ≤ 0,5). Pecahan yang diketik untuk satuan bulat ditolak: qty kembali ke nilai semula, input ditandai `aria-invalid` dengan border merah, dan tanda inline merah "Barang {satuan} tidak bisa pecahan." muncul di baris itu (hilang saat diedit atau setelah 3 detik). Tombol Diskon 44px teks, hijau bila aktif.
 
 ### Panel Pesanan
 Header (Pesanan 18px + ringkasan barang/produk), pita Open Bill berbasuh biru bila sedang melanjutkan bill, daftar baris, lalu kaki: Subtotal/Diskon bila ada, tombol baris "Diskon pesanan" 44px, **Total bergaris dua**, tombol Bayar 56px selebar panel dengan nominal dan `kbd` F9, tombol sekunder "Simpan ke Open Bill" 44px.
