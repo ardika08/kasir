@@ -453,7 +453,7 @@ class SyncService
         $product->is_sample = $payload['is_sample'] ?? false;
 
         if ($existing === null) {
-            $product->stock = $payload['stock'] ?? 0;
+            $product->stock = is_numeric($payload['stock'] ?? null) ? round((float) $payload['stock'], 3) : 0;
         }
 
         $product->save();
@@ -496,9 +496,9 @@ class SyncService
         }
 
         $type = (string) $payload['type'];
-        $quantity = (int) $payload['quantity'];
+        $quantity = round((float) $payload['quantity'], 3);
 
-        if ($type === StockService::TYPE_RESTOCK && $quantity < 1) {
+        if ($type === StockService::TYPE_RESTOCK && $quantity <= 0) {
             throw ValidationException::withMessages([
                 'quantity' => 'Jumlah penambahan stok harus lebih dari 0.',
             ]);

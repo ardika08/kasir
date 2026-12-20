@@ -26,7 +26,7 @@ class TransactionListResource extends JsonResource
             'total' => (float) $this->total,
             'paid_total' => (float) $this->paid_total,
             'change_total' => (float) $this->change_total,
-            'item_count' => (int) ($this->items_sum_qty ?? $this->items->sum('qty')),
+            'item_count' => (float) ($this->items_sum_qty ?? $this->items->sum('qty')),
             'payment_methods' => $this->payments
                 ->pluck('method')
                 ->unique()

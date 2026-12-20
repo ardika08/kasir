@@ -21,7 +21,7 @@ class OpenBillItemResource extends JsonResource
             'product_name' => $this->product_name,
             'sku' => $this->sku,
             'unit_name' => $this->unit_name,
-            'qty' => $this->qty,
+            'qty' => (float) $this->qty,
             'unit_price' => (float) $this->unit_price,
             'gross_amount' => (float) $this->gross_amount,
             'discount_type' => $this->discount_type,

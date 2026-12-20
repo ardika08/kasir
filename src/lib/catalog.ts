@@ -115,7 +115,7 @@ export function applyPulledCatalog(
       sku: api.sku ?? meta?.sku ?? "",
       barcode: api.barcode ?? meta?.barcode ?? "",
       price,
-      stock: Math.max(0, serverStock - pendingQty),
+      stock: Math.max(0, Math.round((serverStock - pendingQty) * 1000) / 1000),
       unit: api.unit_abbreviation || meta?.unit || "pcs",
       categoryId: meta?.categoryId ?? "lainnya",
       emoji: meta?.emoji ?? "📦",

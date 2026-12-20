@@ -80,7 +80,7 @@ class OrderConversionService
                     ]);
                 }
 
-                if ((int) $product->stock < (int) $item->quantity) {
+                if ((float) $product->stock + 0.0005 < (float) $item->quantity) {
                     throw ValidationException::withMessages([
                         'items' => "Stok {$item->name} tidak mencukupi.",
                     ]);
@@ -89,7 +89,7 @@ class OrderConversionService
                 $total += (float) $item->subtotal;
             }
 
-            $total = round($total, 2);
+            $total = (float) round($total);
 
             if (abs($total - (float) $locked->total) > 0.01) {
                 throw ValidationException::withMessages([
@@ -149,7 +149,7 @@ class OrderConversionService
                     'unit_name' => $item->unit,
                     'qty' => $item->quantity,
                     'unit_price' => $item->price,
-                    'gross_amount' => $item->subtotal,
+                    'gross_amount' => (float) round((float) $item->price * (float) $item->quantity),
                     'discount_type' => null,
                     'discount_value' => null,
                     'discount_amount' => 0,
@@ -159,7 +159,7 @@ class OrderConversionService
                 $this->stock->applyMovement(
                     $locked->store_id,
                     $item->product_id,
-                    -(int) $item->quantity,
+                    -(float) $item->quantity,
                     StockService::TYPE_SALE,
                     'order',
                     $locked->id,

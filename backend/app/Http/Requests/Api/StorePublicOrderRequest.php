@@ -2,13 +2,69 @@
 
 namespace App\Http\Requests\Api;
 
+use App\Models\Product;
+use App\Models\Store;
+use App\Support\Quantity;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Validator;
 
 class StorePublicOrderRequest extends FormRequest
 {
     public function authorize(): bool
     {
         return true;
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator) {
+            $items = $this->input('items');
+
+            if (! is_array($items)) {
+                return;
+            }
+
+            $slug = $this->route('slug');
+            $store = is_string($slug)
+                ? Store::query()->where('catalog_slug', $slug)->first()
+                : null;
+
+            $productIds = collect($items)
+                ->pluck('product_id')
+                ->filter(fn ($id) => is_string($id) && Str::isUuid($id))
+                ->all();
+
+            $products = Product::query()
+                ->with('unit:id,abbreviation')
+                ->when($store !== null, fn ($query) => $query->where('store_id', $store->id))
+                ->whereIn('id', $productIds)
+                ->get()
+                ->keyBy('id');
+
+            foreach ($items as $index => $item) {
+                if (! is_array($item) || ! array_key_exists('qty', $item)) {
+                    continue;
+                }
+
+                if ($validator->errors()->has("items.{$index}.qty")) {
+                    continue;
+                }
+
+                $product = $products->get($item['product_id'] ?? '');
+                $unit = $product?->unit?->abbreviation;
+                $error = Quantity::positiveError(
+                    $item['qty'],
+                    is_string($unit) ? $unit : null,
+                    'Jumlah item',
+                    10000.0,
+                );
+
+                if ($error !== null) {
+                    $validator->errors()->add("items.{$index}.qty", $error);
+                }
+            }
+        });
     }
 
     /**
@@ -25,7 +81,7 @@ class StorePublicOrderRequest extends FormRequest
 
             'items' => ['required', 'array', 'min:1', 'max:100'],
             'items.*.product_id' => ['required', 'uuid', 'distinct'],
-            'items.*.qty' => ['required', 'integer', 'min:1', 'max:10000'],
+            'items.*.qty' => ['required', 'numeric', 'gt:0', 'max:10000'],
         ];
     }
 
@@ -43,7 +99,8 @@ class StorePublicOrderRequest extends FormRequest
             'items.*.product_id.uuid' => 'ID produk tidak valid.',
             'items.*.product_id.distinct' => 'Produk tidak boleh dipilih lebih dari sekali.',
             'items.*.qty.required' => 'Jumlah item wajib diisi.',
-            'items.*.qty.min' => 'Jumlah item minimal 1.',
+            'items.*.qty.numeric' => 'Jumlah item harus berupa angka.',
+            'items.*.qty.gt' => 'Jumlah item minimal 0,001.',
         ];
     }
 }

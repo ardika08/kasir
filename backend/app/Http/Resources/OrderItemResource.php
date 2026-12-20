@@ -23,7 +23,7 @@ class OrderItemResource extends JsonResource
             'unit' => $this->unit,
             'image_url' => $this->image_url,
             'price' => (float) $this->price,
-            'qty' => $this->quantity,
+            'qty' => (float) $this->quantity,
             'subtotal' => (float) $this->subtotal,
         ];
     }

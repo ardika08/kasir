@@ -143,7 +143,7 @@ class ProductController extends Controller
         ];
 
         $requestedStock = array_key_exists('stock', $data) && $data['stock'] !== null
-            ? (int) $data['stock']
+            ? round((float) $data['stock'], 3)
             : null;
 
         foreach ($optional as $field) {
@@ -168,11 +168,13 @@ class ProductController extends Controller
 
         $product->save();
 
-        if ($requestedStock !== null && $requestedStock !== (int) $product->stock) {
+        $currentStock = round((float) $product->stock, 3);
+
+        if ($requestedStock !== null && abs($requestedStock - $currentStock) > 0.0005) {
             $this->stock->applyMovement(
                 $storeId,
                 $product->id,
-                $requestedStock - (int) $product->stock,
+                round($requestedStock - $currentStock, 3),
                 StockService::TYPE_ADJUSTMENT,
                 'product',
                 $product->id,

@@ -94,7 +94,7 @@ export function decrementProductStock(productId: string, qty: number): Inventory
 
   const next = products.map((product) => {
     if (product.id !== productId) return product;
-    const remaining = Math.max(0, product.stock - amount);
+    const remaining = Math.max(0, Math.round((product.stock - amount) * 1000) / 1000);
     updated = { ...product, stock: remaining };
     return updated;
   });

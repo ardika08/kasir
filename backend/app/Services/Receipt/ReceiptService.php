@@ -29,7 +29,7 @@ class ReceiptService
             'product_name' => $item->product_name,
             'sku' => $item->sku,
             'unit_name' => $item->unit_name,
-            'qty' => (int) $item->qty,
+            'qty' => (float) $item->qty,
             'unit_price' => (float) $item->unit_price,
             'gross_amount' => (float) $item->gross_amount,
             'discount_type' => $item->discount_type,

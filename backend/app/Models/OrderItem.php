@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Casts\NumericQuantity;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -39,7 +40,7 @@ class OrderItem extends Model
     {
         return [
             'price' => 'decimal:2',
-            'quantity' => 'integer',
+            'quantity' => NumericQuantity::class,
             'subtotal' => 'decimal:2',
         ];
     }

@@ -30,7 +30,7 @@ class OpenBillResource extends JsonResource
             'status' => $this->status,
             'completed_transaction_id' => $this->completed_transaction_id,
             'is_sample' => $this->is_sample,
-            'item_count' => (int) ($this->items_sum_qty ?? $this->items->sum('qty')),
+            'item_count' => (float) ($this->items_sum_qty ?? $this->items->sum('qty')),
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
             'deleted_at' => $this->deleted_at?->toIso8601String(),

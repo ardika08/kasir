@@ -2,14 +2,49 @@
 
 namespace App\Http\Requests\Api;
 
+use App\Models\Product;
+use App\Models\Unit;
+use App\Support\Quantity;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class UpdateProductRequest extends FormRequest
 {
     public function authorize(): bool
     {
         return true;
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator) {
+            $stock = $this->input('stock');
+
+            if ($stock === null || ! is_numeric($stock) || $validator->errors()->has('stock')) {
+                return;
+            }
+
+            $unit = null;
+
+            if ($this->exists('unit_id')) {
+                $unitId = $this->input('unit_id');
+                $unit = is_string($unitId)
+                    ? Unit::query()->whereKey($unitId)->value('abbreviation')
+                    : null;
+            } else {
+                $product = $this->route('product');
+                if ($product instanceof Product && $product->unit_id) {
+                    $unit = Unit::query()->whereKey($product->unit_id)->value('abbreviation');
+                }
+            }
+
+            $error = Quantity::nonNegativeError($stock, is_string($unit) ? $unit : null);
+
+            if ($error !== null) {
+                $validator->errors()->add('stock', $error);
+            }
+        });
     }
 
     /**
@@ -56,7 +91,7 @@ class UpdateProductRequest extends FormRequest
             ],
             'price' => ['sometimes', 'required', 'numeric', 'min:0'],
             'cost_price' => ['sometimes', 'nullable', 'numeric', 'min:0'],
-            'stock' => ['sometimes', 'nullable', 'integer', 'min:0'],
+            'stock' => ['sometimes', 'nullable', 'numeric', 'min:0'],
             'min_stock' => ['sometimes', 'nullable', 'integer', 'min:0'],
             'is_active' => ['sometimes', 'nullable', 'boolean'],
             'photo' => ['sometimes', 'nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],

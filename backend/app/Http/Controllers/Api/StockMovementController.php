@@ -56,7 +56,7 @@ class StockMovementController extends Controller
         $movement = $stock->applyMovement(
             $data['store_id'],
             $product->id,
-            (int) $data['quantity'],
+            (float) $data['quantity'],
             $data['type'],
             'manual',
             null,

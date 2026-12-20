@@ -2,13 +2,133 @@
 
 namespace App\Http\Requests\Api;
 
+use App\Models\Product;
+use App\Models\Unit;
+use App\Support\Quantity;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Validator;
 
 class SyncPushRequest extends FormRequest
 {
     public function authorize(): bool
     {
         return true;
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator) {
+            $storeId = $this->input('store_id');
+
+            $productIds = collect()
+                ->merge(collect($this->input('transactions', []))->flatMap(
+                    fn ($tx) => is_array($tx) && is_array($tx['items'] ?? null) ? $tx['items'] : [],
+                ))
+                ->merge(collect($this->input('open_bills', []))->flatMap(
+                    fn ($bill) => is_array($bill) && is_array($bill['items'] ?? null) ? $bill['items'] : [],
+                ))
+                ->merge(collect($this->input('stock_movements', [])))
+                ->pluck('product_id')
+                ->filter(fn ($id) => is_string($id) && Str::isUuid($id))
+                ->unique()
+                ->values()
+                ->all();
+
+            $products = Product::withTrashed()
+                ->with('unit:id,abbreviation')
+                ->whereIn('id', $productIds)
+                ->get()
+                ->keyBy('id');
+
+            foreach (['transactions' => 'items', 'open_bills' => 'items'] as $group => $child) {
+                $entries = $this->input($group, []);
+                if (! is_array($entries)) {
+                    continue;
+                }
+
+                foreach ($entries as $index => $entry) {
+                    $items = is_array($entry) ? ($entry[$child] ?? null) : null;
+                    if (! is_array($items)) {
+                        continue;
+                    }
+
+                    foreach ($items as $itemIndex => $item) {
+                        if (! is_array($item) || ! array_key_exists('qty', $item)) {
+                            continue;
+                        }
+
+                        $field = "{$group}.{$index}.{$child}.{$itemIndex}.qty";
+                        if ($validator->errors()->has($field)) {
+                            continue;
+                        }
+
+                        $product = $products->get($item['product_id'] ?? '');
+                        $unit = $product?->unit?->abbreviation ?? ($item['unit_name'] ?? null);
+                        $error = Quantity::positiveError($item['qty'], is_string($unit) ? $unit : null);
+
+                        if ($error !== null) {
+                            $validator->errors()->add($field, $error);
+                        }
+                    }
+                }
+            }
+
+            $productsPayload = $this->input('products', []);
+            if (is_array($productsPayload)) {
+                $unitIds = collect($productsPayload)->pluck('unit_id')
+                    ->filter(fn ($id) => is_string($id) && Str::isUuid($id))->unique()->values()->all();
+                $units = Unit::query()->whereIn('id', $unitIds)->pluck('abbreviation', 'id');
+
+                foreach ($productsPayload as $index => $productPayload) {
+                    if (! is_array($productPayload) || ! array_key_exists('stock', $productPayload) || $productPayload['stock'] === null) {
+                        continue;
+                    }
+
+                    $field = "products.{$index}.stock";
+                    if ($validator->errors()->has($field)) {
+                        continue;
+                    }
+
+                    $unit = isset($productPayload['unit_id']) ? $units->get($productPayload['unit_id']) : null;
+                    $error = Quantity::nonNegativeError($productPayload['stock'], is_string($unit) ? $unit : null);
+
+                    if ($error !== null) {
+                        $validator->errors()->add($field, $error);
+                    }
+                }
+            }
+
+            $movementsPayload = $this->input('stock_movements', []);
+            if (is_array($movementsPayload)) {
+                foreach ($movementsPayload as $index => $movement) {
+                    if (! is_array($movement) || ! array_key_exists('quantity', $movement)) {
+                        continue;
+                    }
+
+                    $field = "stock_movements.{$index}.quantity";
+                    if ($validator->errors()->has($field)) {
+                        continue;
+                    }
+
+                    $product = $products->get($movement['product_id'] ?? '');
+                    $unit = $product?->unit?->abbreviation;
+                    if ($unit === null) {
+                        $incoming = collect($this->input('products', []))
+                            ->first(fn ($row) => is_array($row) && ($row['id'] ?? null) === ($movement['product_id'] ?? null));
+                        if (is_array($incoming) && is_string($incoming['unit_id'] ?? null)) {
+                            $incomingUnit = Unit::query()->whereKey($incoming['unit_id'])->value('abbreviation');
+                            $unit = is_string($incomingUnit) ? $incomingUnit : null;
+                        }
+                    }
+                    $error = Quantity::movementError($movement['quantity'], is_string($unit) ? $unit : null);
+
+                    if ($error !== null) {
+                        $validator->errors()->add($field, $error);
+                    }
+                }
+            }
+        });
     }
 
     /**
@@ -31,7 +151,7 @@ class SyncPushRequest extends FormRequest
             'transactions.*.is_sample' => ['nullable', 'boolean'],
             'transactions.*.items' => ['required', 'array', 'min:1', 'max:200'],
             'transactions.*.items.*.product_id' => ['required', 'uuid'],
-            'transactions.*.items.*.qty' => ['required', 'integer', 'min:1', 'max:100000'],
+            'transactions.*.items.*.qty' => ['required', 'numeric', 'gt:0', 'max:100000'],
             'transactions.*.items.*.unit_price' => ['nullable', 'numeric', 'min:0'],
             'transactions.*.items.*.unit_name' => ['nullable', 'string', 'max:32'],
             'transactions.*.items.*.discount' => ['nullable', 'array'],
@@ -55,7 +175,7 @@ class SyncPushRequest extends FormRequest
             'open_bills.*.is_sample' => ['nullable', 'boolean'],
             'open_bills.*.items' => ['required', 'array', 'min:1', 'max:200'],
             'open_bills.*.items.*.product_id' => ['required', 'uuid'],
-            'open_bills.*.items.*.qty' => ['required', 'integer', 'min:1', 'max:100000'],
+            'open_bills.*.items.*.qty' => ['required', 'numeric', 'gt:0', 'max:100000'],
             'open_bills.*.items.*.unit_price' => ['nullable', 'numeric', 'min:0'],
             'open_bills.*.items.*.unit_name' => ['nullable', 'string', 'max:32'],
             'open_bills.*.items.*.discount' => ['nullable', 'array'],
@@ -87,7 +207,7 @@ class SyncPushRequest extends FormRequest
             'products.*.supplier_id' => ['nullable', 'uuid'],
             'products.*.price' => ['required', 'numeric', 'min:0'],
             'products.*.cost_price' => ['nullable', 'numeric', 'min:0'],
-            'products.*.stock' => ['nullable', 'integer', 'min:0'],
+            'products.*.stock' => ['nullable', 'numeric', 'min:0'],
             'products.*.min_stock' => ['nullable', 'integer', 'min:0'],
             'products.*.image_url' => ['nullable', 'string', 'max:2048'],
             'products.*.is_active' => ['nullable', 'boolean'],
@@ -98,7 +218,7 @@ class SyncPushRequest extends FormRequest
             'stock_movements.*.product_id' => ['required', 'uuid'],
             'stock_movements.*.user_id' => ['nullable', 'uuid'],
             'stock_movements.*.type' => ['required', 'in:restock,adjustment'],
-            'stock_movements.*.quantity' => ['required', 'integer', 'not_in:0'],
+            'stock_movements.*.quantity' => ['required', 'numeric', 'not_in:0'],
             'stock_movements.*.notes' => ['nullable', 'string', 'max:500'],
             'stock_movements.*.occurred_at' => ['nullable', 'date'],
 

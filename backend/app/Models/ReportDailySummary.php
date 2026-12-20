@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Casts\NumericQuantity;
 use Illuminate\Database\Eloquent\Model;
 
 class ReportDailySummary extends Model
@@ -33,7 +34,7 @@ class ReportDailySummary extends Model
         return [
             'summary_date' => 'date',
             'transactions_count' => 'integer',
-            'items_sold' => 'integer',
+            'items_sold' => NumericQuantity::class,
             'subtotal' => 'decimal:2',
             'discount_total' => 'decimal:2',
             'total' => 'decimal:2',

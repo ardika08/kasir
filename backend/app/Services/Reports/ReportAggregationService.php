@@ -4,6 +4,7 @@ namespace App\Services\Reports;
 
 use App\Models\ReportDailySummary;
 use App\Models\ReportProductSummary;
+use App\Support\Quantity;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -78,7 +79,7 @@ class ReportAggregationService
             'from' => $this->dateString($from),
             'to' => $this->dateString($to),
             'transactions_count' => (int) $rows->sum('transactions_count'),
-            'items_sold' => (int) $rows->sum('items_sold'),
+            'items_sold' => Quantity::number($rows->sum('items_sold')),
             'subtotal' => $this->money($rows->sum(fn ($row) => (float) $row->subtotal)),
             'discount_total' => $this->money($rows->sum(fn ($row) => (float) $row->discount_total)),
             'total' => $this->money($rows->sum(fn ($row) => (float) $row->total)),
@@ -141,7 +142,7 @@ class ReportAggregationService
                     'product_name' => $first->product_name,
                     'sku' => $first->sku,
                     'unit_name' => $first->unit_name,
-                    'qty_sold' => (int) $group->sum('qty_sold'),
+                    'qty_sold' => Quantity::number($group->sum('qty_sold')),
                     'gross_sales' => $this->money($group->sum(fn ($row) => (float) $row->gross_sales)),
                     'discount_total' => $this->money($group->sum(fn ($row) => (float) $row->discount_total)),
                     'net_sales' => $this->money($group->sum(fn ($row) => (float) $row->net_sales)),
@@ -219,7 +220,7 @@ class ReportAggregationService
                 'store_id' => $storeId,
                 'summary_date' => $row->summary_date,
                 'transactions_count' => (int) $row->transactions_count,
-                'items_sold' => (int) ($itemsByDate[$row->summary_date] ?? 0),
+                'items_sold' => round((float) ($itemsByDate[$row->summary_date] ?? 0), 3),
                 'subtotal' => $this->money((float) $row->subtotal),
                 'discount_total' => $this->money((float) $row->discount_total),
                 'total' => $this->money((float) $row->total),
@@ -269,7 +270,7 @@ class ReportAggregationService
             'product_name' => $row->product_name,
             'sku' => $row->sku,
             'unit_name' => $row->unit_name,
-            'qty_sold' => (int) $row->qty_sold,
+            'qty_sold' => round((float) $row->qty_sold, 3),
             'gross_sales' => $this->money((float) $row->gross_sales),
             'discount_total' => $this->money((float) $row->discount_total),
             'net_sales' => $this->money((float) $row->net_sales),

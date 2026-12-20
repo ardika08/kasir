@@ -28,7 +28,7 @@ class ProductResource extends JsonResource
             'sku' => $this->sku,
             'barcode' => $this->barcode,
             'price' => (float) $this->price,
-            'stock' => $this->stock,
+            'stock' => (float) $this->stock,
             'min_stock' => $this->min_stock,
             'image_url' => $this->image_url,
             'is_active' => $this->is_active,

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Casts\NumericQuantity;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -30,7 +31,7 @@ class OpenBillItem extends Model
     protected function casts(): array
     {
         return [
-            'qty' => 'integer',
+            'qty' => NumericQuantity::class,
             'unit_price' => 'decimal:2',
             'gross_amount' => 'decimal:2',
             'discount_value' => 'decimal:2',

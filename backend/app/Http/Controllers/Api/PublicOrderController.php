@@ -77,15 +77,15 @@ class PublicOrderController extends Controller
 
         foreach ($requested as $productId => $line) {
             $product = $products->get($productId);
-            $qty = (int) $line['qty'];
+            $qty = round((float) $line['qty'], 3);
 
-            if ($qty > $product->stock) {
+            if ($qty > (float) $product->stock + 0.0005) {
                 throw ValidationException::withMessages([
                     'items' => "Stok {$product->name} tidak mencukupi.",
                 ]);
             }
 
-            $subtotal = round((float) $product->price * $qty, 2);
+            $subtotal = (float) round((float) $product->price * $qty);
 
             $orderItems[] = [
                 'id' => (string) Str::uuid(),
@@ -126,8 +126,8 @@ class PublicOrderController extends Controller
                 'notes' => isset($data['notes']) && trim($data['notes']) !== ''
                     ? trim($data['notes'])
                     : null,
-                'subtotal' => round($total, 2),
-                'total' => round($total, 2),
+                'subtotal' => round($total),
+                'total' => round($total),
                 'item_count' => $itemCount,
                 'placed_at' => $placedAt,
             ]);

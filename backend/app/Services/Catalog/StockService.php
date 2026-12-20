@@ -21,7 +21,7 @@ class StockService
     public function applyMovement(
         string $storeId,
         string $productId,
-        int $quantityChange,
+        float $quantityChange,
         string $type,
         ?string $referenceType = null,
         ?string $referenceId = null,
@@ -30,7 +30,9 @@ class StockService
         ?string $userId = null,
         ?string $movementId = null,
     ): StockMovement {
-        if ($quantityChange === 0) {
+        $quantityChange = round($quantityChange, 3);
+
+        if (abs($quantityChange) < 0.0005) {
             throw ValidationException::withMessages([
                 'quantity' => 'Jumlah perubahan stok tidak boleh 0.',
             ]);
@@ -60,14 +62,16 @@ class StockService
                 ]);
             }
 
-            $before = (int) $product->stock;
-            $after = $before + $quantityChange;
+            $before = round((float) $product->stock, 3);
+            $after = round($before + $quantityChange, 3);
 
-            if ($after < 0) {
+            if ($after < -0.0005) {
                 throw ValidationException::withMessages([
                     'quantity' => 'Stok tidak mencukupi. Sisa stok saat ini '.$before.'.',
                 ]);
             }
+
+            $after = max(0.0, $after);
 
             $product->stock = $after;
             $product->save();
@@ -91,7 +95,7 @@ class StockService
 
     public function recordInitial(Product $product, ?string $userId = null): ?StockMovement
     {
-        $stock = (int) $product->stock;
+        $stock = round((float) $product->stock, 3);
 
         if ($stock <= 0) {
             return null;

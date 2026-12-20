@@ -20,6 +20,7 @@ class CheckoutLineBuilder
         $productIds = collect($items)->pluck('product_id')->unique()->values();
 
         $products = Product::query()
+            ->with('unit:id,name,abbreviation')
             ->where('store_id', $storeId)
             ->whereIn('id', $productIds)
             ->get()
@@ -49,6 +50,7 @@ class CheckoutLineBuilder
 
             return [
                 'qty' => $item['qty'],
+                'unit' => $product->unit?->abbreviation ?? ($item['unit_name'] ?? null),
                 'unit_price' => $unitPrice,
                 'discount' => $item['discount'] ?? null,
             ];

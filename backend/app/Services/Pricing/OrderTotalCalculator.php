@@ -2,13 +2,15 @@
 
 namespace App\Services\Pricing;
 
+use App\Support\Quantity;
 use Illuminate\Validation\ValidationException;
 
 /**
  * Menghitung total transaksi POS beserta diskon per item dan diskon pesanan.
  *
- * Semua nominal dikembalikan sebagai float dengan presisi 2 desimal agar
- * konsisten dengan kolom decimal pada tabel transaksi.
+ * Nominal rupiah selalu dibulatkan ke bilangan bulat, sama dengan frontend
+ * (src/lib/cart.ts): Math.round(price * qty) dan Math.round(raw discount).
+ * Qty pecahan hanya untuk satuan timbang/takar (kg/liter/ons/gram).
  */
 class OrderTotalCalculator
 {
@@ -17,7 +19,7 @@ class OrderTotalCalculator
     public const DISCOUNT_PERCENT = 'percent';
 
     /**
-     * @param  array<int, array{qty?: mixed, unit_price?: mixed, discount?: array{type?: mixed, value?: mixed}|null}>  $items
+     * @param  array<int, array{qty?: mixed, unit?: mixed, unit_price?: mixed, discount?: array{type?: mixed, value?: mixed}|null}>  $items
      * @param  array{type?: mixed, value?: mixed}|null  $orderDiscount
      * @return array{
      *     items: array<int, array{
@@ -59,7 +61,8 @@ class OrderTotalCalculator
                 ]);
             }
 
-            $qty = $this->positiveInteger($item['qty'] ?? null, "items.{$index}.qty");
+            $unit = isset($item['unit']) && is_string($item['unit']) ? $item['unit'] : null;
+            $qty = $this->positiveQuantity($item['qty'] ?? null, $unit, "items.{$index}.qty");
             $unitPrice = $this->nonNegativeAmount($item['unit_price'] ?? null, "items.{$index}.unit_price");
             $gross = $this->money($qty * $unitPrice);
 
@@ -170,23 +173,17 @@ class OrderTotalCalculator
         return [$type, $value, $this->money(min($amount, $base))];
     }
 
-    private function positiveInteger(mixed $value, string $field): int
+    private function positiveQuantity(mixed $value, ?string $unit, string $field): float
     {
-        if (! is_numeric($value)) {
+        $error = Quantity::positiveError($value, $unit);
+
+        if ($error !== null) {
             throw ValidationException::withMessages([
-                "{$field}" => 'Jumlah item harus berupa angka.',
+                "{$field}" => $error,
             ]);
         }
 
-        $numeric = (float) $value;
-
-        if ($numeric < 1 || floor($numeric) !== $numeric) {
-            throw ValidationException::withMessages([
-                "{$field}" => 'Jumlah item minimal 1 dan harus bilangan bulat.',
-            ]);
-        }
-
-        return (int) $numeric;
+        return round((float) $value, 3);
     }
 
     private function nonNegativeAmount(mixed $value, string $field): float
@@ -208,8 +205,9 @@ class OrderTotalCalculator
         return $amount;
     }
 
+    /** Rupiah selalu bulat; samakan dengan Math.round di frontend. */
     private function money(float $value): float
     {
-        return round($value, 2);
+        return (float) round($value);
     }
 }

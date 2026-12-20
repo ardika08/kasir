@@ -26,7 +26,7 @@ class OrderResource extends JsonResource
             'notes' => $this->notes,
             'subtotal' => (float) $this->subtotal,
             'total' => (float) $this->total,
-            'item_count' => $this->item_count,
+            'item_count' => (float) $this->item_count,
             'transaction_id' => $this->transaction_id,
             'placed_at' => $this->placed_at?->toIso8601String(),
             'processed_at' => $this->processed_at?->toIso8601String(),

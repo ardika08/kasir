@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Cloud, CloudUpload, Moon, Sun, WifiOff } from "lucide-react";
+import { AlertTriangle, Check, Cloud, CloudUpload, Moon, Sun, WifiOff } from "lucide-react";
 import { useCurrentUser } from "../../context/CurrentUserContext";
 import { roleLabels, roleOptions } from "../../data/users";
 import { useSyncQueue } from "../../hooks/useSyncQueue";
@@ -7,6 +7,7 @@ import { getInitials } from "../../lib/format";
 import { useOnlineStatus } from "../../lib/hooks";
 import { todayLabel } from "../../data/mock";
 import TopBarStore from "./TopBarStore";
+import SyncFailedDialog from "./SyncFailedDialog";
 
 type TopBarProps = {
   theme: "light" | "dark";
@@ -15,9 +16,10 @@ type TopBarProps = {
 
 export default function TopBar({ theme, onToggleTheme }: TopBarProps) {
   const online = useOnlineStatus();
-  const { pendingCount } = useSyncQueue();
+  const { pendingCount, failedCount } = useSyncQueue();
   const { currentUser, role, setRole } = useCurrentUser();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [failedDialogOpen, setFailedDialogOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -45,7 +47,25 @@ export default function TopBar({ theme, onToggleTheme }: TopBarProps) {
   // Satu indikator sync yang jujur dan selalu berlabel. Di HP ia tampil di bawah
   // nama toko (menggantikan alamat), supaya nama toko tidak terpotong.
   const syncStatus = (className: string) =>
-    !online ? (
+    failedCount > 0 ? (
+      <span className={`${className} items-center gap-2 whitespace-nowrap`}>
+        <button
+          type="button"
+          onClick={() => setFailedDialogOpen(true)}
+          aria-haspopup="dialog"
+          title="Lihat transaksi yang gagal terkirim dan pilih tindakan."
+          className="-mx-1 inline-flex min-h-11 items-center gap-1.5 rounded-[6px] px-1 text-[14px] font-semibold text-danger transition-colors hover:bg-danger-soft"
+        >
+          <AlertTriangle className="size-4" aria-hidden />
+          <span className="tabular">{failedCount} gagal terkirim</span>
+        </button>
+        {online && pendingCount > 0 && (
+          <span className="tabular text-[13px] font-medium text-brand">
+            {pendingCount} belum terkirim
+          </span>
+        )}
+      </span>
+    ) : !online ? (
       <span
         className={`${className} items-center gap-1.5 whitespace-nowrap text-[14px] font-semibold text-warning`}
         title="Aplikasi tetap berjalan tanpa internet. Transaksi dikirim otomatis saat online."
@@ -60,7 +80,7 @@ export default function TopBar({ theme, onToggleTheme }: TopBarProps) {
         title="Transaksi dikirim ke cloud secara otomatis."
       >
         <CloudUpload className="size-4" aria-hidden />
-        <span className="tabular">{pendingCount} transaksi belum terkirim</span>
+        <span className="tabular">{pendingCount} belum terkirim</span>
       </span>
     ) : (
       <span
@@ -73,7 +93,8 @@ export default function TopBar({ theme, onToggleTheme }: TopBarProps) {
     );
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line bg-surface px-4 md:px-6">
+    <>
+    <header className="sticky top-0 z-30 flex min-h-16 shrink-0 items-center justify-between gap-3 border-b border-line bg-surface px-4 py-1 md:px-6">
       <TopBarStore status={syncStatus("flex sm:hidden")} />
 
       <div className="flex items-center gap-1 sm:gap-2">
@@ -180,5 +201,7 @@ export default function TopBar({ theme, onToggleTheme }: TopBarProps) {
         </div>
       </div>
     </header>
+    {failedDialogOpen && <SyncFailedDialog onClose={() => setFailedDialogOpen(false)} />}
+    </>
   );
 }

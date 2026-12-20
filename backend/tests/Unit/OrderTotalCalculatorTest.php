@@ -60,8 +60,8 @@ class OrderTotalCalculatorTest extends TestCase
         ]);
 
         $this->assertSame(9_999.0, $result['subtotal']);
-        $this->assertSame(999.9, $result['item_discount_total']);
-        $this->assertSame(8_999.1, $result['total']);
+        $this->assertSame(1_000.0, $result['item_discount_total']);
+        $this->assertSame(8_999.0, $result['total']);
     }
 
     public function test_it_applies_order_discount_after_item_discounts(): void

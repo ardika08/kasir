@@ -8,8 +8,14 @@ export function useSyncQueue() {
     return subscribeSyncQueue(() => setItems(loadSyncQueue()));
   }, []);
 
+  const pendingItems = items.filter((item) => item.status !== "failed");
+  const failedItems = items.filter((item) => item.status === "failed");
+
   return {
     items,
-    pendingCount: items.length,
+    pendingItems,
+    failedItems,
+    pendingCount: pendingItems.length,
+    failedCount: failedItems.length,
   };
 }
