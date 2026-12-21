@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { Download, Loader2, WifiOff } from "lucide-react";
+import { Download, Loader2, RefreshCw, TriangleAlert, WifiOff } from "lucide-react";
 import PeriodPicker from "../components/reports/PeriodPicker";
 import TodaySummary from "../components/reports/TodaySummary";
 import TopProducts from "../components/reports/TopProducts";
 import TrendChart from "../components/reports/TrendChart";
 import Toast from "../components/ui/Toast";
-import { dailyTrend, monthlyTrend, topProducts } from "../data/reports";
 import { useSyncQueue } from "../hooks/useSyncQueue";
+import { useReportPeriod } from "../hooks/useReportPeriod";
 import { useTodaySummary } from "../hooks/useTodaySummary";
 import { useOnlineStatus } from "../lib/hooks";
 import { createRange, type DateRange } from "../lib/date-range";
@@ -16,9 +16,14 @@ import {
   downloadCsvFile,
 } from "../lib/export-report";
 import { formatDateTime } from "../lib/format";
+import {
+  describeReportError,
+  downloadBlobFile,
+  fetchReportCsv,
+} from "../lib/reports-api";
 
 type ExportToast = {
-  tone: "success" | "error";
+  tone: "success" | "warning" | "error";
   message: string;
 };
 
@@ -27,51 +32,77 @@ export default function LaporanPage() {
   const online = useOnlineStatus();
   const { pendingCount } = useSyncQueue();
   const [range, setRange] = useState<DateRange>(() => createRange("today"));
+  const report = useReportPeriod(range);
   const [exporting, setExporting] = useState(false);
   const [toast, setToast] = useState<ExportToast | null>(null);
 
   useEffect(() => {
     if (!toast) return;
 
-    const timer = window.setTimeout(() => setToast(null), 4200);
+    const timer = window.setTimeout(() => setToast(null), 5200);
     return () => window.clearTimeout(timer);
   }, [toast]);
 
   const handleExport = async () => {
+    const data = report.data;
+    if (exporting || !data) return;
+
     setExporting(true);
     setToast(null);
 
-    try {
-      await new Promise((resolve) => window.setTimeout(resolve, 300));
-
+    const exportLocalCsv = () => {
       const filename = createReportFilename(range);
       const csv = buildReportCsv({
         range,
-        generatedAt: formatDateTime(new Date().toISOString()),
-        summary: {
-          transactions: summary.transactions,
-          revenue: summary.revenue,
-          cashIn: summary.cashIn,
-          transactionsDelta: summary.transactionsDelta,
-          revenueDelta: summary.revenueDelta,
-          cashInDelta: summary.cashInDelta,
-        },
-        daily: dailyTrend,
-        monthly: monthlyTrend,
-        products: topProducts,
+        generatedAt: new Date().toISOString(),
+        data,
       });
-
       downloadCsvFile(filename, csv);
-      setToast({ tone: "success", message: `Laporan diunduh: ${filename}` });
-    } catch {
-      setToast({
-        tone: "error",
-        message: "Ekspor gagal. Periksa penyimpanan perangkat lalu coba lagi.",
-      });
+      return filename;
+    };
+
+    try {
+      // Antrean lokal belum ada di CSV backend; pakai cadangan lokal agar angka file = layar.
+      const mustUseLocal =
+        !online || report.source !== "server" || data.localCount > 0;
+
+      if (mustUseLocal) {
+        const filename = exportLocalCsv();
+        setToast({
+          tone: "warning",
+          message:
+            data.localCount > 0
+              ? `Laporan lokal diunduh (termasuk ${data.localCount} transaksi belum terkirim): ${filename}`
+              : `Laporan dari data tersimpan diunduh: ${filename}`,
+        });
+        return;
+      }
+
+      try {
+        const { filename, blob } = await fetchReportCsv(range);
+        downloadBlobFile(filename, blob);
+        setToast({ tone: "success", message: `Laporan diunduh: ${filename}` });
+      } catch {
+        const filename = exportLocalCsv();
+        setToast({
+          tone: "warning",
+          message: `Server belum bisa diekspor; laporan diunduh dari data di layar: ${filename}`,
+        });
+      }
+    } catch (error) {
+      const info = describeReportError(error);
+      setToast({ tone: "error", message: `Ekspor gagal: ${info.message}` });
     } finally {
       setExporting(false);
     }
   };
+
+  const error = report.error;
+  const hasReportData = report.data !== null;
+  const showLoadingPanel = report.loading && !hasReportData;
+  const showErrorPanel = !report.loading && error !== null && !hasReportData;
+  const showStaleBanner = error !== null && hasReportData;
+  const data = report.data;
 
   return (
     <div className="flex flex-col gap-5">
@@ -86,7 +117,7 @@ export default function LaporanPage() {
         <button
           type="button"
           onClick={handleExport}
-          disabled={exporting}
+          disabled={exporting || !hasReportData}
           className="inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-4 text-[15px] font-semibold text-on-brand transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-45"
         >
           {exporting ? (
@@ -98,18 +129,49 @@ export default function LaporanPage() {
         </button>
       </div>
 
-      {!online && (
-        <div className="flex items-start gap-2.5 rounded-[6px] border border-warning/55 bg-warning-soft px-3.5 py-3">
-          <WifiOff className="mt-0.5 size-4 shrink-0 text-warning" />
-          <div>
-            <p className="text-[14px] font-semibold text-warning">Mode offline</p>
-            <p className="mt-0.5 text-[13px] leading-relaxed text-warning/90">
-              Laporan tetap tampil lengkap dari data di perangkat
-              {pendingCount > 0
-                ? ` · ${pendingCount} transaksi menunggu sinkronisasi.`
-                : "."}
+      {showStaleBanner && error && (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-[6px] border border-warning/55 bg-warning-soft px-3.5 py-3"
+        >
+          {error.kind === "server" ? (
+            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" />
+          ) : (
+            <WifiOff className="mt-0.5 size-4 shrink-0 text-warning" />
+          )}
+          <div className="min-w-0">
+            <p className="text-[14px] font-semibold text-warning">
+              {error.kind === "offline" ? "Mode offline" : error.title}
             </p>
+            <p className="mt-0.5 text-[13px] leading-relaxed text-warning/90">
+              {error.message} Menampilkan laporan tersimpan
+              {report.savedAt ? ` (${formatDateTime(report.savedAt)})` : ""}.
+              {pendingCount > 0
+                ? ` ${pendingCount} transaksi belum terkirim dan sudah dihitung di angka laporan.`
+                : ""}
+            </p>
+            <button
+              type="button"
+              onClick={report.refresh}
+              className="mt-2 inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-warning/40 bg-surface px-3 text-[13px] font-semibold text-foreground transition-colors hover:bg-surface-muted"
+            >
+              <RefreshCw className="size-3.5" aria-hidden />
+              Coba lagi
+            </button>
           </div>
+        </div>
+      )}
+
+      {!error && pendingCount > 0 && (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-[6px] border border-warning/40 bg-warning-soft px-3.5 py-3 text-warning"
+        >
+          <RefreshCw className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <p className="text-[13px] leading-relaxed">
+            {pendingCount} transaksi belum terkirim ke server. Angka laporan sudah termasuk
+            transaksi tersebut dan akan menyatu otomatis setelah sinkronisasi.
+          </p>
         </div>
       )}
 
@@ -118,14 +180,52 @@ export default function LaporanPage() {
 
         <TodaySummary summary={summary} />
 
-        <div className="flex flex-col gap-5 xl:grid xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] xl:gap-10">
-          <TrendChart range={range} />
-          <TopProducts range={range} />
-        </div>
+        {showLoadingPanel ? (
+          <div
+            role="status"
+            className="flex min-h-52 flex-col items-center justify-center gap-2 border-t border-line py-10 text-center"
+          >
+            <Loader2 className="size-5 animate-spin text-muted" aria-hidden />
+            <p className="text-[15px] font-medium text-muted">Memuat laporan…</p>
+          </div>
+        ) : showErrorPanel && error ? (
+          <div className="border-t border-line px-4 py-12 text-center" role="alert">
+            <p className="text-[16px] font-semibold">{error.title}</p>
+            <p className="mx-auto mt-1 max-w-sm text-[14px] leading-relaxed text-muted">
+              {error.message}
+            </p>
+            <button
+              type="button"
+              onClick={report.refresh}
+              className="mt-4 inline-flex h-11 items-center gap-1.5 rounded-[6px] border border-line px-3.5 text-[14px] font-semibold text-foreground transition-colors hover:bg-surface-muted"
+            >
+              <RefreshCw className="size-4" aria-hidden />
+              Coba lagi
+            </button>
+          </div>
+        ) : data ? (
+          <div className="flex flex-col gap-5 xl:grid xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] xl:gap-10">
+            <TrendChart
+              range={range}
+              dailySeries={data.dailySeries}
+              monthlySeries={data.monthlySeries}
+              previousDailySeries={data.previousDailySeries}
+              previousMonthlySeries={data.previousMonthlySeries}
+              loading={report.loading}
+              localCount={data.localCount}
+            />
+            <TopProducts
+              range={range}
+              products={data.topProducts}
+              loading={report.loading}
+              localCount={data.localCount}
+            />
+          </div>
+        ) : null}
       </div>
 
       <p className="text-center text-[12px] text-muted">
-        Angka pada halaman ini memakai data tiruan dan tidak dihitung sebagai omzet nyata.
+        Laporan hanya menghitung transaksi berstatus selesai. Data contoh tidak dihitung.
       </p>
 
       {toast && <Toast tone={toast.tone} message={toast.message} />}

@@ -44,7 +44,7 @@ class CheckoutService
 
         return DB::transaction(function () use ($data, $storeId, $lines, $totals, $paymentRows) {
             $occurredAt = isset($data['occurred_at'])
-                ? Carbon::parse($data['occurred_at'])
+                ? Carbon::parse($data['occurred_at'])->utc()
                 : now();
 
             $payload = [

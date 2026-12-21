@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Payment;
 use App\Models\Product;
+use App\Models\Store;
 use App\Models\Transaction;
 use App\Models\TransactionItem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -128,6 +129,121 @@ class ReportSummaryEndpointTest extends TestCase
         // Tepat 366 hari (selisih 365 hari) masih diterima.
         $this->getJson($this->url('2026-01-01', '2027-01-01'))
             ->assertOk();
+    }
+
+    public function test_it_uses_store_timezone_boundaries_and_daily_grouping(): void
+    {
+        Store::factory()->create([
+            'id' => $this->storeId,
+            'timezone' => 'Asia/Jakarta',
+        ]);
+
+        $coffee = $this->createProduct('Kopi Susu', 18_000);
+
+        // 18:30 UTC = 19 Oktober 01:30 WIB.
+        $this->createTransaction('2026-10-18 18:30:00', 36_000, 0, 36_000, 36_000, ['qris' => 36_000], [
+            [$coffee, 2, 18_000, 0, 36_000],
+        ]);
+        // 16:30 UTC = 18 Oktober 23:30 WIB.
+        $this->createTransaction('2026-10-18 16:30:00', 18_000, 0, 18_000, 18_000, ['cash' => 18_000], [
+            [$coffee, 1, 18_000, 0, 18_000],
+        ]);
+
+        $this->getJson($this->url('2026-10-18', '2026-10-18'))
+            ->assertOk()
+            ->assertJsonPath('data.summary.transactions_count', 1)
+            ->assertJsonPath('data.summary.total', 18_000)
+            ->assertJsonPath('data.summary.by_method.cash', 18_000)
+            ->assertJsonPath('data.summary.by_method.qris', 0)
+            ->assertJsonPath('data.daily_trend.0.date', '2026-10-18')
+            ->assertJsonPath('data.daily_trend.0.total', 18_000);
+
+        $this->getJson($this->url('2026-10-19', '2026-10-19'))
+            ->assertOk()
+            ->assertJsonPath('data.summary.transactions_count', 1)
+            ->assertJsonPath('data.summary.total', 36_000)
+            ->assertJsonPath('data.summary.by_method.qris', 36_000)
+            ->assertJsonPath('data.daily_trend.0.date', '2026-10-19');
+
+        $this->getJson('/api/reports/top-products?'.http_build_query([
+            'store_id' => $this->storeId,
+            'from' => '2026-10-18',
+            'to' => '2026-10-19',
+        ]))
+            ->assertOk()
+            ->assertJsonPath('data.0.product_id', $coffee->id)
+            ->assertJsonPath('data.0.qty_sold', 3)
+            ->assertJsonPath('data.0.net_sales', 54_000);
+    }
+
+    public function test_it_excludes_soft_deleted_and_open_transactions_like_history(): void
+    {
+        $deleted = $this->createTransaction('2026-10-17 09:00:00', 50_000, 0, 50_000, 50_000, ['cash' => 50_000], []);
+        $deleted->delete();
+        $this->createTransaction('2026-10-17 10:00:00', 40_000, 0, 40_000, 0, [], [], 'open');
+        $this->createTransaction('2026-10-17 11:00:00', 30_000, 0, 30_000, 30_000, ['cash' => 30_000], []);
+
+        $this->getJson($this->url('2026-10-17', '2026-10-17'))
+            ->assertOk()
+            ->assertJsonPath('data.summary.transactions_count', 1)
+            ->assertJsonPath('data.summary.total', 30_000)
+            ->assertJsonPath('data.summary.cash_in', 30_000);
+    }
+
+    public function test_it_counts_synced_offline_transactions_and_matches_history_totals(): void
+    {
+        Store::factory()->create([
+            'id' => $this->storeId,
+            'timezone' => 'Asia/Jakarta',
+        ]);
+
+        $coffee = $this->createProduct('Kopi Susu', 18_000);
+
+        // 18:30 UTC = 19 Oktober 01:30 WIB → masuk laporan tanggal 19 lokal toko.
+        $this->postJson('/api/sync/push', [
+            'store_id' => $this->storeId,
+            'transactions' => [[
+                'id' => (string) Str::uuid(),
+                'occurred_at' => '2026-10-18T18:30:00Z',
+                'items' => [['product_id' => $coffee->id, 'qty' => 2]],
+                'payments' => [['method' => 'qris', 'amount' => 36_000]],
+            ]],
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.transactions.0.status', 'created');
+
+        // Transaksi void & open pada hari yang sama tidak boleh ikut dihitung.
+        $this->createTransaction('2026-10-19 04:00:00', 50_000, 0, 50_000, 50_000, ['cash' => 50_000], [
+            [$coffee, 1, 18_000, 0, 18_000],
+        ], 'voided');
+        $this->createTransaction('2026-10-19 05:00:00', 40_000, 0, 40_000, 0, [], [], 'open');
+
+        $report = $this->getJson($this->url('2026-10-19', '2026-10-19'))
+            ->assertOk()
+            ->assertJsonPath('data.summary.transactions_count', 1)
+            ->assertJsonPath('data.summary.total', 36_000)
+            ->assertJsonPath('data.summary.cash_in', 36_000)
+            ->assertJsonPath('data.summary.by_method.qris', 36_000)
+            ->assertJsonPath('data.summary.by_method.cash', 0);
+
+        $history = $this->getJson('/api/transactions?'.http_build_query([
+            'store_id' => $this->storeId,
+            'data_mode' => 'real',
+            'from' => '2026-10-19',
+            'to' => '2026-10-19',
+        ]))
+            ->assertOk()
+            ->assertJsonPath('meta.status_counts.completed', 1);
+
+        $this->assertEquals(
+            (float) $history->json('meta.summary.completed_revenue'),
+            (float) $report->json('data.summary.total'),
+        );
+
+        // Tanggal UTC (18 Okt) tidak boleh ikut memuat transaksi yang di lokal toko jatuh 19 Okt.
+        $this->getJson($this->url('2026-10-18', '2026-10-18'))
+            ->assertOk()
+            ->assertJsonPath('data.summary.transactions_count', 0);
     }
 
     private function url(string $from, string $to): string

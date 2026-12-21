@@ -4,33 +4,40 @@ namespace App\Services\Reports;
 
 use App\Models\ReportDailySummary;
 use App\Models\ReportProductSummary;
+use App\Models\Store;
 use App\Support\Quantity;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Throwable;
 
 class ReportAggregationService
 {
     /**
      * Bangun ulang agregasi laporan harian & produk untuk rentang tanggal.
      *
-     * Idempotent: agregasi lama pada rentang yang sama dihapus lalu dihitung ulang.
+     * Tanggal `from`/`to` adalah tanggal lokal toko (zona waktu toko), sama
+     * seperti filter Riwayat. Idempotent: agregasi lama pada rentang yang sama
+     * dihapus lalu dihitung ulang dari tabel transaksi.
      */
     public function rebuild(string $storeId, CarbonInterface $from, CarbonInterface $to): void
     {
-        $fromDate = CarbonImmutable::parse($from)->startOfDay();
-        $toDate = CarbonImmutable::parse($to)->endOfDay();
+        $dateFrom = $this->dateString($from);
+        $dateTo = $this->dateString($to);
 
-        if ($fromDate->greaterThan($toDate)) {
+        if ($dateFrom > $dateTo) {
             return;
         }
 
-        DB::transaction(function () use ($storeId, $fromDate, $toDate) {
-            $dateFrom = $fromDate->toDateString();
-            $dateTo = $toDate->toDateString();
+        $timezone = $this->storeTimezone($storeId);
+        $fromLocal = CarbonImmutable::createFromFormat('!Y-m-d', $dateFrom, $timezone)->startOfDay();
+        $toLocal = CarbonImmutable::createFromFormat('!Y-m-d', $dateTo, $timezone)->endOfDay();
+        $utcStart = $fromLocal->utc()->toDateTimeString();
+        $utcEnd = $toLocal->utc()->toDateTimeString();
 
+        DB::transaction(function () use ($storeId, $dateFrom, $dateTo, $utcStart, $utcEnd, $timezone) {
             ReportDailySummary::query()
                 ->where('store_id', $storeId)
                 ->whereBetween('summary_date', [$dateFrom, $dateTo])
@@ -41,8 +48,8 @@ class ReportAggregationService
                 ->whereBetween('summary_date', [$dateFrom, $dateTo])
                 ->delete();
 
-            $dailyRows = $this->buildDailyRows($storeId, $fromDate, $toDate);
-            $productRows = $this->buildProductRows($storeId, $fromDate, $toDate);
+            $dailyRows = $this->buildDailyRows($storeId, $utcStart, $utcEnd, $timezone);
+            $productRows = $this->buildProductRows($storeId, $utcStart, $utcEnd, $timezone);
 
             if ($dailyRows !== []) {
                 ReportDailySummary::insert($dailyRows);
@@ -168,115 +175,242 @@ class ReportAggregationService
     /**
      * @return array<int, array<string, mixed>>
      */
-    private function buildDailyRows(string $storeId, CarbonImmutable $from, CarbonImmutable $to): array
-    {
-        $baseRows = DB::table('transactions')
+    private function buildDailyRows(
+        string $storeId,
+        string $utcStart,
+        string $utcEnd,
+        string $timezone,
+    ): array {
+        $transactions = DB::table('transactions')
             ->where('store_id', $storeId)
+            ->whereNull('deleted_at')
             ->where('status', 'completed')
             ->where('is_sample', false)
-            ->whereBetween('occurred_at', [$from->toDateTimeString(), $to->toDateTimeString()])
-            ->selectRaw(
-                'DATE(occurred_at) as summary_date, COUNT(*) as transactions_count, '
-                .'COALESCE(SUM(subtotal), 0) as subtotal, '
-                .'COALESCE(SUM(discount_total), 0) as discount_total, '
-                .'COALESCE(SUM(total), 0) as total, '
-                .'COALESCE(SUM(paid_total), 0) as cash_in',
-            )
-            ->groupByRaw('DATE(occurred_at)')
+            ->whereBetween('occurred_at', [$utcStart, $utcEnd])
+            ->select(['occurred_at', 'subtotal', 'discount_total', 'total', 'paid_total'])
             ->get();
 
-        $itemsByDate = DB::table('transaction_items')
+        $daily = [];
+
+        foreach ($transactions as $transaction) {
+            $date = $this->localDate($transaction->occurred_at, $timezone);
+
+            if ($date === null) {
+                continue;
+            }
+
+            if (! isset($daily[$date])) {
+                $daily[$date] = [
+                    'transactions_count' => 0,
+                    'items_sold' => 0.0,
+                    'subtotal' => 0.0,
+                    'discount_total' => 0.0,
+                    'total' => 0.0,
+                    'cash_in' => 0.0,
+                    'cash_total' => 0.0,
+                    'qris_total' => 0.0,
+                    'transfer_total' => 0.0,
+                    'card_total' => 0.0,
+                ];
+            }
+
+            $daily[$date]['transactions_count'] += 1;
+            $daily[$date]['subtotal'] += (float) $transaction->subtotal;
+            $daily[$date]['discount_total'] += (float) $transaction->discount_total;
+            $daily[$date]['total'] += (float) $transaction->total;
+            $daily[$date]['cash_in'] += (float) $transaction->paid_total;
+        }
+
+        $itemRows = DB::table('transaction_items')
             ->join('transactions', 'transactions.id', '=', 'transaction_items.transaction_id')
             ->where('transactions.store_id', $storeId)
+            ->whereNull('transactions.deleted_at')
             ->where('transactions.status', 'completed')
             ->where('transactions.is_sample', false)
-            ->whereBetween('transactions.occurred_at', [$from->toDateTimeString(), $to->toDateTimeString()])
-            ->selectRaw('DATE(transactions.occurred_at) as summary_date, COALESCE(SUM(transaction_items.qty), 0) as items_sold')
-            ->groupByRaw('DATE(transactions.occurred_at)')
-            ->pluck('items_sold', 'summary_date');
+            ->whereBetween('transactions.occurred_at', [$utcStart, $utcEnd])
+            ->select(['transactions.occurred_at', 'transaction_items.qty'])
+            ->get();
+
+        foreach ($itemRows as $item) {
+            $date = $this->localDate($item->occurred_at, $timezone);
+
+            if ($date === null || ! isset($daily[$date])) {
+                continue;
+            }
+
+            $daily[$date]['items_sold'] += (float) $item->qty;
+        }
+
+        $methodColumns = [
+            'cash' => 'cash_total',
+            'qris' => 'qris_total',
+            'transfer' => 'transfer_total',
+            'card' => 'card_total',
+        ];
 
         $paymentRows = DB::table('payments')
             ->join('transactions', 'transactions.id', '=', 'payments.transaction_id')
             ->where('transactions.store_id', $storeId)
+            ->whereNull('transactions.deleted_at')
             ->where('transactions.status', 'completed')
             ->where('transactions.is_sample', false)
-            ->whereBetween('transactions.occurred_at', [$from->toDateTimeString(), $to->toDateTimeString()])
-            ->selectRaw('DATE(transactions.occurred_at) as summary_date, payments.method, COALESCE(SUM(payments.amount), 0) as amount')
-            ->groupByRaw('DATE(transactions.occurred_at), payments.method')
+            ->whereBetween('transactions.occurred_at', [$utcStart, $utcEnd])
+            ->select(['transactions.occurred_at', 'payments.method', 'payments.amount'])
             ->get();
 
-        $methodTotals = [];
         foreach ($paymentRows as $payment) {
-            $methodTotals[$payment->summary_date][$payment->method] = (float) $payment->amount;
+            $date = $this->localDate($payment->occurred_at, $timezone);
+            $column = $methodColumns[$payment->method] ?? null;
+
+            if ($date === null || $column === null || ! isset($daily[$date])) {
+                continue;
+            }
+
+            $daily[$date][$column] += (float) $payment->amount;
         }
+
+        ksort($daily);
 
         $now = now();
 
-        return $baseRows->map(function ($row) use ($itemsByDate, $methodTotals, $storeId, $now) {
-            $methods = $methodTotals[$row->summary_date] ?? [];
-
-            return [
+        $rows = [];
+        foreach ($daily as $date => $values) {
+            $rows[] = [
                 'id' => (string) Str::uuid(),
                 'store_id' => $storeId,
-                'summary_date' => $row->summary_date,
-                'transactions_count' => (int) $row->transactions_count,
-                'items_sold' => round((float) ($itemsByDate[$row->summary_date] ?? 0), 3),
-                'subtotal' => $this->money((float) $row->subtotal),
-                'discount_total' => $this->money((float) $row->discount_total),
-                'total' => $this->money((float) $row->total),
-                'cash_in' => $this->money((float) $row->cash_in),
-                'cash_total' => $this->money($methods['cash'] ?? 0),
-                'qris_total' => $this->money($methods['qris'] ?? 0),
-                'transfer_total' => $this->money($methods['transfer'] ?? 0),
-                'card_total' => $this->money($methods['card'] ?? 0),
+                'summary_date' => $date,
+                'transactions_count' => (int) $values['transactions_count'],
+                'items_sold' => round($values['items_sold'], 3),
+                'subtotal' => $this->money($values['subtotal']),
+                'discount_total' => $this->money($values['discount_total']),
+                'total' => $this->money($values['total']),
+                'cash_in' => $this->money($values['cash_in']),
+                'cash_total' => $this->money($values['cash_total']),
+                'qris_total' => $this->money($values['qris_total']),
+                'transfer_total' => $this->money($values['transfer_total']),
+                'card_total' => $this->money($values['card_total']),
                 'created_at' => $now,
                 'updated_at' => $now,
             ];
-        })->all();
+        }
+
+        return $rows;
     }
 
     /**
      * @return array<int, array<string, mixed>>
      */
-    private function buildProductRows(string $storeId, CarbonImmutable $from, CarbonImmutable $to): array
-    {
+    private function buildProductRows(
+        string $storeId,
+        string $utcStart,
+        string $utcEnd,
+        string $timezone,
+    ): array {
         $rows = DB::table('transaction_items')
             ->join('transactions', 'transactions.id', '=', 'transaction_items.transaction_id')
             ->where('transactions.store_id', $storeId)
+            ->whereNull('transactions.deleted_at')
             ->where('transactions.status', 'completed')
             ->where('transactions.is_sample', false)
-            ->whereBetween('transactions.occurred_at', [$from->toDateTimeString(), $to->toDateTimeString()])
-            ->selectRaw(
-                'DATE(transactions.occurred_at) as summary_date, '
-                .'transaction_items.product_id, '
-                .'MAX(transaction_items.product_name) as product_name, '
-                .'MAX(transaction_items.sku) as sku, '
-                .'MAX(transaction_items.unit_name) as unit_name, '
-                .'COALESCE(SUM(transaction_items.qty), 0) as qty_sold, '
-                .'COALESCE(SUM(transaction_items.gross_amount), 0) as gross_sales, '
-                .'COALESCE(SUM(transaction_items.discount_amount), 0) as discount_total, '
-                .'COALESCE(SUM(transaction_items.subtotal), 0) as net_sales',
-            )
-            ->groupByRaw('DATE(transactions.occurred_at), transaction_items.product_id')
+            ->whereBetween('transactions.occurred_at', [$utcStart, $utcEnd])
+            ->select([
+                'transactions.occurred_at',
+                'transaction_items.product_id',
+                'transaction_items.product_name',
+                'transaction_items.sku',
+                'transaction_items.unit_name',
+                'transaction_items.qty',
+                'transaction_items.gross_amount',
+                'transaction_items.discount_amount',
+                'transaction_items.subtotal',
+            ])
             ->get();
+
+        $grouped = [];
+
+        foreach ($rows as $row) {
+            $date = $this->localDate($row->occurred_at, $timezone);
+
+            if ($date === null) {
+                continue;
+            }
+
+            $productId = $row->product_id !== null ? (string) $row->product_id : null;
+            $key = $date.'|'.($productId ?? 'name:'.$row->product_name);
+
+            if (! isset($grouped[$key])) {
+                $grouped[$key] = [
+                    'summary_date' => $date,
+                    'product_id' => $productId,
+                    'product_name' => $row->product_name,
+                    'sku' => $row->sku,
+                    'unit_name' => $row->unit_name,
+                    'qty_sold' => 0.0,
+                    'gross_sales' => 0.0,
+                    'discount_total' => 0.0,
+                    'net_sales' => 0.0,
+                ];
+            } else {
+                if ($grouped[$key]['sku'] === null && $row->sku !== null) {
+                    $grouped[$key]['sku'] = $row->sku;
+                }
+                if ($grouped[$key]['unit_name'] === null && $row->unit_name !== null) {
+                    $grouped[$key]['unit_name'] = $row->unit_name;
+                }
+            }
+
+            $grouped[$key]['qty_sold'] += (float) $row->qty;
+            $grouped[$key]['gross_sales'] += (float) $row->gross_amount;
+            $grouped[$key]['discount_total'] += (float) $row->discount_amount;
+            $grouped[$key]['net_sales'] += (float) $row->subtotal;
+        }
+
+        ksort($grouped);
 
         $now = now();
 
-        return $rows->map(fn ($row) => [
+        return array_map(fn (array $row) => [
             'id' => (string) Str::uuid(),
             'store_id' => $storeId,
-            'product_id' => $row->product_id,
-            'summary_date' => $row->summary_date,
-            'product_name' => $row->product_name,
-            'sku' => $row->sku,
-            'unit_name' => $row->unit_name,
-            'qty_sold' => round((float) $row->qty_sold, 3),
-            'gross_sales' => $this->money((float) $row->gross_sales),
-            'discount_total' => $this->money((float) $row->discount_total),
-            'net_sales' => $this->money((float) $row->net_sales),
+            'product_id' => $row['product_id'],
+            'summary_date' => $row['summary_date'],
+            'product_name' => $row['product_name'],
+            'sku' => $row['sku'],
+            'unit_name' => $row['unit_name'],
+            'qty_sold' => round($row['qty_sold'], 3),
+            'gross_sales' => $this->money($row['gross_sales']),
+            'discount_total' => $this->money($row['discount_total']),
+            'net_sales' => $this->money($row['net_sales']),
             'created_at' => $now,
             'updated_at' => $now,
-        ])->all();
+        ], array_values($grouped));
+    }
+
+    private function storeTimezone(string $storeId): string
+    {
+        $timezone = Store::query()->whereKey($storeId)->value('timezone');
+        $fallback = (string) config('app.timezone', 'UTC');
+
+        if (is_string($timezone) && $timezone !== '' && in_array($timezone, timezone_identifiers_list(), true)) {
+            return $timezone;
+        }
+
+        return $fallback;
+    }
+
+    private function localDate(?string $value, string $timezone): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        try {
+            return CarbonImmutable::parse($value, 'UTC')
+                ->setTimezone($timezone)
+                ->toDateString();
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     private function dateString(CarbonInterface $date): string

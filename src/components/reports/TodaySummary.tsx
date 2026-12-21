@@ -1,6 +1,5 @@
-import { ArrowUpRight } from "lucide-react";
 import type { useTodaySummary } from "../../hooks/useTodaySummary";
-import { formatNumber, formatRupiah } from "../../lib/format";
+import { formatDateTime, formatNumber, formatRupiah } from "../../lib/format";
 
 type TodaySummaryData = ReturnType<typeof useTodaySummary>;
 
@@ -9,28 +8,27 @@ type TodaySummaryProps = {
 };
 
 export default function TodaySummary({ summary }: TodaySummaryProps) {
+  const loading = summary.loading && !summary.hasData;
+
   const cards = [
     {
       key: "transactions",
       label: "Transaksi",
-      value: summary.hasData ? formatNumber(summary.transactions) : "0",
-      delta: summary.transactionsDelta,
+      value: loading ? "…" : formatNumber(summary.transactions),
       helper: "transaksi hari ini",
       figure: false,
     },
     {
       key: "revenue",
       label: "Omzet",
-      value: formatRupiah(summary.hasData ? summary.revenue : 0),
-      delta: summary.revenueDelta,
+      value: loading ? "…" : formatRupiah(summary.hasData ? summary.revenue : 0),
       helper: "total penjualan",
       figure: true,
     },
     {
       key: "cashIn",
       label: "Uang Masuk",
-      value: formatRupiah(summary.hasData ? summary.cashIn : 0),
-      delta: summary.cashInDelta,
+      value: loading ? "…" : formatRupiah(summary.hasData ? summary.cashIn : 0),
       helper: "pembayaran diterima",
       figure: false,
     },
@@ -40,11 +38,18 @@ export default function TodaySummary({ summary }: TodaySummaryProps) {
     <section aria-label="Ringkasan hari ini" className="border-y border-line">
       <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 pt-3">
         <h2 className="text-[13px] font-semibold text-muted">Ringkasan Hari Ini</h2>
-        {summary.localCount > 0 && (
-          <span className="text-[13px] font-semibold text-success">
-            +{formatNumber(summary.localCount)} transaksi baru
-          </span>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {summary.source === "cache" && summary.savedAt && (
+            <span className="text-[12px] text-muted">
+              Tersimpan {formatDateTime(summary.savedAt)}
+            </span>
+          )}
+          {summary.localCount > 0 && (
+            <span className="text-[12px] font-semibold text-warning">
+              +{formatNumber(summary.localCount)} transaksi belum terkirim
+            </span>
+          )}
+        </div>
       </div>
 
       <div className="mt-2 grid grid-cols-2 xl:grid-cols-3">
@@ -75,16 +80,8 @@ export default function TodaySummary({ summary }: TodaySummaryProps) {
                 {card.figure ? <span className="garis-dua inline-block">{card.value}</span> : card.value}
               </p>
 
-              <p className="mt-1 flex items-center gap-1 text-[12px] text-muted">
-                {summary.hasData ? (
-                  <span className="inline-flex items-center gap-0.5 text-success">
-                    <ArrowUpRight className="size-2.5" strokeWidth={2.5} />
-                    {card.delta.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%
-                  </span>
-                ) : (
-                  "—"
-                )}
-                <span className="truncate">{card.helper}</span>
+              <p className="mt-1 truncate text-[12px] text-muted">
+                {loading ? "memuat data…" : card.helper}
               </p>
             </div>
           );

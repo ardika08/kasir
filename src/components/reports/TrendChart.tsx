@@ -1,12 +1,6 @@
 import { useMemo, useState } from "react";
 import { BarChart3 } from "lucide-react";
-import {
-  dailyTrend,
-  monthlyTrend,
-  previousDailyTrend,
-  previousMonthlyTrend,
-  type TrendPoint,
-} from "../../data/reports";
+import type { ReportTrendPoint } from "../../lib/reports-api";
 import { formatRangeLabel, type DateRange } from "../../lib/date-range";
 import { formatRupiah } from "../../lib/format";
 
@@ -14,6 +8,12 @@ type ChartMode = "daily" | "monthly";
 
 type TrendChartProps = {
   range: DateRange;
+  dailySeries: ReportTrendPoint[];
+  monthlySeries: ReportTrendPoint[];
+  previousDailySeries: ReportTrendPoint[];
+  previousMonthlySeries: ReportTrendPoint[];
+  loading?: boolean;
+  localCount?: number;
 };
 
 function formatCompact(value: number): string {
@@ -53,7 +53,7 @@ function buildSmoothPath(points: Point[]): string {
   return path;
 }
 
-function mapPoints(series: TrendPoint[], maxValue: number): Point[] {
+function mapPoints(series: ReportTrendPoint[], maxValue: number): Point[] {
   if (series.length === 1) {
     return [{ x: 50, y: 100 - (series[0].value / maxValue) * 100 }];
   }
@@ -64,12 +64,20 @@ function mapPoints(series: TrendPoint[], maxValue: number): Point[] {
   }));
 }
 
-export default function TrendChart({ range }: TrendChartProps) {
+export default function TrendChart({
+  range,
+  dailySeries,
+  monthlySeries,
+  previousDailySeries,
+  previousMonthlySeries,
+  loading = false,
+  localCount = 0,
+}: TrendChartProps) {
   const [mode, setMode] = useState<ChartMode>("daily");
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
-  const series = mode === "daily" ? dailyTrend : monthlyTrend;
-  const previousSeries = mode === "daily" ? previousDailyTrend : previousMonthlyTrend;
+  const series = mode === "daily" ? dailySeries : monthlySeries;
+  const previousSeries = mode === "daily" ? previousDailySeries : previousMonthlySeries;
 
   const { currentPoints, previousPoints, yMax, total, previousTotal, delta } = useMemo(() => {
     const maxValue = Math.max(
@@ -94,7 +102,7 @@ export default function TrendChart({ range }: TrendChartProps) {
   const currentPath = buildSmoothPath(currentPoints);
   const previousPath = buildSmoothPath(previousPoints);
 
-  const periodLabel = mode === "daily" ? "7 hari terakhir" : "6 bulan terakhir";
+  const unitLabel = mode === "daily" ? "hari" : "bulan";
   const activePoint = activeIndex !== null ? series[activeIndex] : null;
   const activePrevious = activeIndex !== null ? previousSeries[activeIndex] : null;
   const activePosition = activeIndex !== null ? currentPoints[activeIndex] : null;
@@ -132,9 +140,7 @@ export default function TrendChart({ range }: TrendChartProps) {
       <div className="flex flex-wrap items-end justify-between gap-3 pt-3">
         <div className="min-w-0">
           <h2 className="text-[16px] font-bold leading-tight">Tren Penjualan</h2>
-          <p className="mt-0.5 text-[13px] text-muted">
-            {periodLabel} · {formatRangeLabel(range)}
-          </p>
+          <p className="mt-0.5 text-[13px] text-muted">{formatRangeLabel(range)}</p>
         </div>
 
         <div className="flex items-center gap-0.5 border-b border-line" role="group" aria-label="Tampilan grafik">
@@ -165,18 +171,22 @@ export default function TrendChart({ range }: TrendChartProps) {
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
         <p className="text-[22px] font-bold leading-tight tabular">{formatRupiah(total)}</p>
-        <span
-          className={[
-            "text-[13px] font-semibold",
-            delta >= 0 ? "text-success" : "text-danger",
-          ].join(" ")}
-        >
-          {delta >= 0 ? "+" : ""}
-          {delta.toLocaleString("id-ID", { maximumFractionDigits: 1 })}% dari periode lalu
-        </span>
+        {previousTotal > 0 ? (
+          <span
+            className={[
+              "text-[13px] font-semibold",
+              delta >= 0 ? "text-success" : "text-danger",
+            ].join(" ")}
+          >
+            {delta >= 0 ? "+" : ""}
+            {delta.toLocaleString("id-ID", { maximumFractionDigits: 1 })}% dari periode lalu
+          </span>
+        ) : (
+          <span className="text-[13px] font-semibold text-muted">Belum ada pembanding</span>
+        )}
       </div>
 
-      <div className="mt-1 flex items-center gap-4 text-[12px] text-muted">
+      <div className="mt-1 flex flex-wrap items-center gap-4 text-[12px] text-muted">
         <span className="inline-flex items-center gap-1.5">
           <span className="size-2 rounded-full bg-brand" aria-hidden />
           Periode ini
@@ -185,9 +195,18 @@ export default function TrendChart({ range }: TrendChartProps) {
           <span className="size-2 rounded-full bg-muted" aria-hidden />
           Periode lalu
         </span>
+        {localCount > 0 && (
+          <span className="font-medium text-warning">
+            Termasuk {localCount} transaksi belum terkirim
+          </span>
+        )}
       </div>
 
-      {series.length === 0 ? (
+      {loading && series.length === 0 ? (
+        <div className="grid min-h-52 flex-1 place-items-center py-8 text-center" role="status">
+          <p className="text-[15px] font-medium text-muted">Memuat tren penjualan…</p>
+        </div>
+      ) : series.length === 0 ? (
         <div className="grid min-h-52 flex-1 place-items-center py-8 text-center">
           <div>
             <BarChart3 className="mx-auto size-6 text-muted" aria-hidden />
@@ -254,10 +273,23 @@ export default function TrendChart({ range }: TrendChartProps) {
                   />
                 </svg>
 
+                {/* Satu titik tidak membentuk garis; gambar sebagai batang agar tetap terlihat. */}
+                {series.length === 1 && (
+                  <div className="pointer-events-none absolute inset-0 flex items-end justify-center gap-2" aria-hidden>
+                    {previousTotal > 0 && (
+                      <span
+                        className="w-10 bg-muted/50"
+                        style={{ height: `${100 - (previousPoints[0]?.y ?? 100)}%` }}
+                      />
+                    )}
+                    <span className="w-10 bg-brand" style={{ height: `${100 - currentPoints[0].y}%` }} />
+                  </div>
+                )}
+
                 <div className="absolute inset-0 flex">
                   {series.map((point, index) => (
                     <button
-                      key={`hit-${mode}-${point.label}`}
+                      key={`hit-${mode}-${point.fullLabel}-${index}`}
                       type="button"
                       onMouseEnter={() => setActiveIndex(index)}
                       onMouseLeave={() => setActiveIndex(null)}
@@ -314,9 +346,9 @@ export default function TrendChart({ range }: TrendChartProps) {
               </div>
 
               <div className="mt-2 grid" style={{ gridTemplateColumns: `repeat(${series.length}, 1fr)` }}>
-                {series.map((point) => (
+                {series.map((point, index) => (
                   <span
-                    key={`label-${mode}-${point.label}`}
+                    key={`label-${mode}-${point.fullLabel}-${index}`}
                     className="truncate text-center text-[12px] text-muted"
                   >
                     {point.label}
@@ -328,7 +360,7 @@ export default function TrendChart({ range }: TrendChartProps) {
 
           <div className="mt-3 flex items-center justify-between border-t border-line py-2.5 text-[13px] text-muted">
             <span>
-              Total {mode === "daily" ? "7 hari" : "6 bulan"} · periode lalu{" "}
+              Total {series.length} {unitLabel} · periode lalu{" "}
               <span className="tabular">{formatRupiah(previousTotal)}</span>
             </span>
             <span className="font-semibold text-foreground tabular">{formatRupiah(total)}</span>

@@ -232,6 +232,14 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 
   if (response.status >= 500) {
+    // Proxy Vite membalas 500 tanpa body saat backend mati; itu "tidak terjangkau",
+    // bukan server yang sedang bermasalah.
+    if (payload === null) {
+      throw new ApiError("network", "Server tidak dapat dijangkau. Pastikan backend berjalan.", {
+        status: response.status,
+      });
+    }
+
     throw new ApiError("server", messageFromPayload(payload, "Server sedang bermasalah."), {
       status: response.status,
     });

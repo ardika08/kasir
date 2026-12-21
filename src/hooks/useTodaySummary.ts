@@ -1,39 +1,26 @@
-import { useSyncQueue } from "./useSyncQueue";
-import { reportSummary } from "../data/reports";
+import { useMemo } from "react";
+import { createRange } from "../lib/date-range";
+import { useReportPeriod } from "./useReportPeriod";
 
-function isSameLocalDay(iso: string, reference: Date): boolean {
-  const date = new Date(iso);
-
-  if (Number.isNaN(date.getTime())) return false;
-
-  return (
-    date.getFullYear() === reference.getFullYear() &&
-    date.getMonth() === reference.getMonth() &&
-    date.getDate() === reference.getDate()
-  );
-}
-
+/**
+ * Ringkasan hari ini = backend (/api/reports/summary) + transaksi lokal hari
+ * ini yang masih ada di antrean sinkronisasi (belum terkirim ke server).
+ */
 export function useTodaySummary() {
-  const { items } = useSyncQueue();
-
-  const today = new Date();
-  const localTransactions = items.filter((item) => isSameLocalDay(item.createdAt, today));
-
-  const localRevenue = localTransactions.reduce((total, item) => {
-    const value = Number(item.payload.total);
-    return total + (Number.isFinite(value) ? value : 0);
-  }, 0);
-
-  const localCount = localTransactions.length;
+  const todayRange = useMemo(() => createRange("today"), []);
+  const report = useReportPeriod(todayRange);
+  const summary = report.data?.summary;
 
   return {
-    transactions: reportSummary.transactions + localCount,
-    revenue: reportSummary.revenue + localRevenue,
-    cashIn: reportSummary.cashIn + localRevenue,
-    transactionsDelta: reportSummary.transactionsDelta,
-    revenueDelta: reportSummary.revenueDelta,
-    cashInDelta: reportSummary.cashInDelta,
-    localCount,
-    hasData: reportSummary.transactions + localCount > 0,
+    transactions: summary?.transactionsCount ?? 0,
+    revenue: summary?.total ?? 0,
+    cashIn: summary?.cashIn ?? 0,
+    localCount: report.data?.localCount ?? 0,
+    hasData: (summary?.transactionsCount ?? 0) > 0,
+    loading: report.loading,
+    error: report.error,
+    source: report.source,
+    savedAt: report.savedAt,
+    refresh: report.refresh,
   };
 }

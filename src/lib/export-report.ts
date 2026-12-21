@@ -1,14 +1,10 @@
-import type { ReportSummary, TopProduct, TrendPoint } from "../data/reports";
+import type { ReportPeriodData } from "./reports-api";
 import type { DateRange } from "./date-range";
-import { formatRangeLabel } from "./date-range";
 
 export type ReportExportPayload = {
   range: DateRange;
   generatedAt: string;
-  summary: ReportSummary;
-  daily: TrendPoint[];
-  monthly: TrendPoint[];
-  products: TopProduct[];
+  data: ReportPeriodData;
 };
 
 function csvCell(value: string | number): string {
@@ -25,35 +21,77 @@ function csvRow(cells: (string | number)[]): string {
   return cells.map(csvCell).join(",");
 }
 
+function amount(value: number): string {
+  if (!Number.isFinite(value)) return "0";
+  if (Number.isInteger(value)) return String(value);
+  return value.toFixed(2);
+}
+
+function quantity(value: number): string {
+  if (!Number.isFinite(value)) return "0";
+  return String(Number(value.toFixed(3)));
+}
+
+/**
+ * Cadangan ekspor offline: meniru format CSV backend (/api/reports/export)
+ * dari angka yang sedang tampil di layar (termasuk antrean lokal).
+ */
 export function buildReportCsv(payload: ReportExportPayload): string {
+  const { data } = payload;
+  const summary = data.summary;
+  const products = [...data.topProducts].sort((a, b) => b.qty - a.qty);
+
   const lines: string[] = [
     csvRow(["Laporan Penjualan KasirPro"]),
-    csvRow(["Periode", formatRangeLabel(payload.range)]),
+    csvRow(["Periode", `${summary.from} s.d. ${summary.to}`]),
     csvRow(["Dibuat", payload.generatedAt]),
     "",
     csvRow(["Ringkasan"]),
     csvRow(["Metrik", "Nilai"]),
-    csvRow(["Transaksi", payload.summary.transactions]),
-    csvRow(["Omzet", payload.summary.revenue]),
-    csvRow(["Uang Masuk", payload.summary.cashIn]),
+    csvRow(["Transaksi", summary.transactionsCount]),
+    csvRow(["Item Terjual", quantity(summary.itemsSold)]),
+    csvRow(["Subtotal", amount(summary.subtotal)]),
+    csvRow(["Diskon", amount(summary.discountTotal)]),
+    csvRow(["Omzet", amount(summary.total)]),
+    csvRow(["Uang Masuk", amount(summary.cashIn)]),
+    "",
+    csvRow(["Pembayaran per Metode"]),
+    csvRow(["Metode", "Nominal"]),
+    csvRow(["Tunai", amount(summary.byMethod.cash)]),
+    csvRow(["QRIS", amount(summary.byMethod.qris)]),
+    csvRow(["Transfer", amount(summary.byMethod.transfer)]),
+    csvRow(["Kartu", amount(summary.byMethod.card)]),
     "",
     csvRow(["Tren Harian"]),
-    csvRow(["Tanggal", "Omzet"]),
-    ...payload.daily.map((point) => csvRow([point.fullLabel, point.value])),
+    csvRow(["Tanggal", "Transaksi", "Omzet"]),
+    ...[...data.dailyTrend]
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .map((point) => csvRow([point.date, point.transactionsCount, amount(point.total)])),
     "",
     csvRow(["Tren Bulanan"]),
-    csvRow(["Periode", "Omzet"]),
-    ...payload.monthly.map((point) => csvRow([point.fullLabel, point.value])),
+    csvRow(["Periode", "Transaksi", "Omzet"]),
+    ...[...data.monthlyTrend]
+      .sort((a, b) => a.period.localeCompare(b.period))
+      .map((point) => csvRow([point.period, point.transactionsCount, amount(point.total)])),
     "",
     csvRow(["Produk Terlaris"]),
     csvRow(["Peringkat", "Produk", "Jumlah Terjual", "Satuan", "Omzet"]),
-    ...[...payload.products]
-      .sort((a, b) => b.qty - a.qty)
-      .map((product, index) =>
-        csvRow([index + 1, product.name, product.qty, product.unit, product.revenue]),
-      ),
+    ...products.map((product, index) =>
+      csvRow([
+        index + 1,
+        product.name,
+        quantity(product.qty),
+        product.unit ?? "",
+        amount(product.netSales),
+      ]),
+    ),
     "",
-    csvRow(["Catatan", "Angka pada laporan ini memakai data tiruan."]),
+    csvRow([
+      "Catatan",
+      data.localCount > 0
+        ? `Termasuk ${data.localCount} transaksi belum terkirim. Data contoh tidak dihitung dalam laporan ini.`
+        : "Data contoh tidak dihitung dalam laporan ini.",
+    ]),
   ];
 
   return lines.join("\r\n");
