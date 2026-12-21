@@ -2,8 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, RotateCcw, Trash2, X } from "lucide-react";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { useSyncQueue } from "../../hooks/useSyncQueue";
-import { formatDateTime, formatRupiah } from "../../lib/format";
-import { translateSyncError } from "../../lib/sync-errors";
+import { formatDateTime, formatNumber, formatRupiah } from "../../lib/format";
+import {
+  syncDataTypeLabel,
+  syncFailureLabels,
+  syncSubjectForItemType,
+  translateSyncError,
+  type SyncErrorSubject,
+} from "../../lib/sync-errors";
 import { removeSyncItem, updateSyncItem, type SyncQueueItem } from "../../lib/sync-queue";
 import { triggerSync } from "../../lib/sync-engine";
 import ConfirmDialog from "../ui/ConfirmDialog";
@@ -22,12 +28,36 @@ function payloadTotal(item: SyncQueueItem): number {
   return Number.isFinite(total) ? total : 0;
 }
 
-function isOpenBillItem(item: SyncQueueItem): boolean {
-  return item.type !== "transaction";
+function asString(value: unknown): string {
+  return typeof value === "string" ? value : "";
 }
 
-function itemErrorSubject(item: SyncQueueItem): "transaksi" | "Open Bill" {
-  return isOpenBillItem(item) ? "Open Bill" : "transaksi";
+function asRecord(value: unknown): Record<string, unknown> {
+  return value !== null && typeof value === "object" ? (value as Record<string, unknown>) : {};
+}
+
+function hasAmount(item: SyncQueueItem): boolean {
+  return item.type === "transaction" || item.type === "open_bill_upsert";
+}
+
+function itemErrorSubject(item: SyncQueueItem): SyncErrorSubject {
+  return syncSubjectForItemType(item.type);
+}
+
+function catalogItemName(item: SyncQueueItem): string {
+  const payload = asRecord(item.payload);
+  switch (item.type) {
+    case "unit_upsert":
+      return asString(asRecord(payload.unit ?? payload).name) || "Satuan";
+    case "supplier_upsert":
+      return asString(asRecord(payload.supplier ?? payload).name) || "Supplier";
+    case "product_upsert":
+      return asString(asRecord(payload.product ?? payload).name) || "Produk";
+    case "stock_movement":
+      return asString(payload.productName) || "Pergerakan stok";
+    default:
+      return asString(payload.name) || asString(payload.abbreviation) || syncDataTypeLabel(item.type);
+  }
 }
 
 function itemTitle(item: SyncQueueItem): string {
@@ -39,13 +69,53 @@ function itemTitle(item: SyncQueueItem): string {
   if (item.type === "open_bill_delete") {
     return "Hapus Open Bill";
   }
-  return payloadNumber(item);
+  if (item.type === "transaction") {
+    return payloadNumber(item);
+  }
+  if (item.type === "product_delete") {
+    return `Hapus produk ${catalogItemName(item)}`;
+  }
+  if (item.type === "unit_delete") {
+    return `Hapus satuan ${catalogItemName(item)}`;
+  }
+  if (item.type === "supplier_delete") {
+    return `Hapus supplier ${catalogItemName(item)}`;
+  }
+  return catalogItemName(item);
 }
 
 function itemSubtitle(item: SyncQueueItem): string {
-  if (item.type === "open_bill_upsert") return "Simpan perubahan Open Bill";
-  if (item.type === "open_bill_delete") return "Hapus Open Bill";
-  return payloadNumber(item);
+  const payload = asRecord(item.payload);
+  switch (item.type) {
+    case "open_bill_upsert":
+      return "Simpan perubahan Open Bill";
+    case "open_bill_delete":
+      return "Hapus Open Bill";
+    case "product_upsert":
+      return "Simpan data produk";
+    case "product_delete":
+      return "Hapus produk";
+    case "unit_upsert":
+      return "Simpan data satuan";
+    case "unit_delete":
+      return "Hapus satuan";
+    case "supplier_upsert":
+      return "Simpan data supplier";
+    case "supplier_delete":
+      return "Hapus supplier";
+    case "stock_movement": {
+      const quantity = Number(payload.quantity) || 0;
+      const kind =
+        asString(payload.type) === "restock"
+          ? "Stok masuk"
+          : quantity < 0
+            ? "Stok keluar"
+            : "Koreksi stok";
+      return `${kind} ${formatNumber(Math.abs(quantity), 3)}`;
+    }
+    default:
+      return payloadNumber(item);
+  }
 }
 
 export default function SyncFailedDialog({ onClose }: SyncFailedDialogProps) {
@@ -54,14 +124,8 @@ export default function SyncFailedDialog({ onClose }: SyncFailedDialogProps) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const [deleteTarget, setDeleteTarget] = useState<SyncQueueItem | null>(null);
 
-  const hasOpenBillFailed = failedItems.some(isOpenBillItem);
-  const hasTransactionFailed = failedItems.some((item) => item.type === "transaction");
-  const failedLabel =
-    hasOpenBillFailed && hasTransactionFailed
-      ? "Transaksi & Open Bill"
-      : hasOpenBillFailed
-        ? "Open Bill"
-        : "Transaksi";
+  const failedTypes = syncFailureLabels(failedItems);
+  const failedLabel = failedTypes.join(" & ") || "Data";
 
   useEffect(() => {
     window.setTimeout(() => closeRef.current?.focus(), 0);
@@ -92,12 +156,17 @@ export default function SyncFailedDialog({ onClose }: SyncFailedDialogProps) {
     if (!deleteTarget) return;
     removeSyncItem(deleteTarget.id);
     setDeleteTarget(null);
+    triggerSync();
   };
 
   const deleteMessage = deleteTarget
-    ? isOpenBillItem(deleteTarget)
+    ? deleteTarget.type === "open_bill_upsert" || deleteTarget.type === "open_bill_delete"
       ? `${itemTitle(deleteTarget)} akan dihapus dari antrean dan tidak dikirim ke cloud. Perubahan Open Bill di perangkat ini tidak lagi disinkronkan.`
-      : `Transaksi ${payloadNumber(deleteTarget)} akan dihapus dari antrean dan tidak dikirim ke cloud. Stok yang sudah terpotong di perangkat tidak dikembalikan.`
+      : deleteTarget.type === "transaction"
+        ? `Transaksi ${payloadNumber(deleteTarget)} akan dihapus dari antrean dan tidak dikirim ke cloud. Stok yang sudah terpotong di perangkat tidak dikembalikan.`
+        : deleteTarget.type === "stock_movement"
+          ? `${itemTitle(deleteTarget)} akan dihapus dari antrean dan tidak dikirim ke cloud. Perubahan stok di perangkat ini tidak dikembalikan otomatis.`
+          : `${itemTitle(deleteTarget)} akan dihapus dari antrean dan tidak dikirim ke cloud. Perubahan ${syncDataTypeLabel(deleteTarget.type).toLowerCase()} di perangkat ini tidak lagi disinkronkan.`
     : "";
 
   return (
@@ -123,8 +192,8 @@ export default function SyncFailedDialog({ onClose }: SyncFailedDialogProps) {
               </h2>
               <p className="mt-1 text-[13px] leading-snug text-muted">
                 {failedItems.length > 0
-                  ? `${failedItems.length} ${failedLabel} ditolak server dan belum masuk ke cloud.`
-                  : "Tidak ada transaksi atau Open Bill yang gagal saat ini."}
+                  ? `${failedItems.length} data (${failedLabel}) ditolak server dan belum masuk ke cloud.`
+                  : "Tidak ada data perubahan yang gagal saat ini."}
               </p>
             </div>
             <button
@@ -141,8 +210,8 @@ export default function SyncFailedDialog({ onClose }: SyncFailedDialogProps) {
           <div className="min-h-0 flex-1 overflow-y-auto p-5">
             {failedItems.length === 0 ? (
               <p className="text-[14px] leading-relaxed text-muted">
-                Semua transaksi dan Open Bill di antrean sedang diproses atau sudah terkirim. Tutup
-                dialog ini untuk melihat status terbaru di bilah atas.
+                Semua perubahan di antrean sedang diproses atau sudah terkirim. Tutup dialog ini
+                untuk melihat status terbaru di bilah atas.
               </p>
             ) : (
               <ul className="flex flex-col gap-3">
@@ -151,21 +220,21 @@ export default function SyncFailedDialog({ onClose }: SyncFailedDialogProps) {
                     <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                       <div className="min-w-0">
                         <p className="text-[12px] font-semibold uppercase tracking-wide text-muted">
-                          {isOpenBillItem(item) ? "Open Bill" : "Transaksi"}
+                          {syncDataTypeLabel(item.type)}
                         </p>
                         <p className="text-[14px] font-semibold text-foreground">
                           {itemTitle(item)}
                         </p>
-                        {item.type === "open_bill_upsert" && (
+                        {item.type !== "transaction" && (
                           <p className="mt-0.5 text-[13px] text-muted">{itemSubtitle(item)}</p>
                         )}
                       </div>
-                      {item.type === "open_bill_delete" ? (
-                        <span className="text-[13px] text-muted">Tanpa nominal</span>
-                      ) : (
+                      {hasAmount(item) ? (
                         <p className="tabular text-[14px] font-semibold text-foreground">
                           {formatRupiah(payloadTotal(item))}
                         </p>
+                      ) : (
+                        <span className="text-[13px] text-muted">Tanpa nominal</span>
                       )}
                     </div>
                     <p className="mt-1 text-[13px] text-muted">

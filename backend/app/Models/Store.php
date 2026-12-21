@@ -12,9 +12,21 @@ class Store extends Model
     use HasFactory;
     use HasUuids;
 
+    protected static function booted(): void
+    {
+        static::created(function (Store $store) {
+            Unit::provisionDefaultsForStore($store->id);
+        });
+    }
+
     public function products(): HasMany
     {
         return $this->hasMany(Product::class);
+    }
+
+    public function units(): HasMany
+    {
+        return $this->hasMany(Unit::class);
     }
 
     public function suppliers(): HasMany

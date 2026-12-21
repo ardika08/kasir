@@ -12,19 +12,21 @@ class UnitCrudEndpointTest extends TestCase
 {
     use RefreshDatabase;
 
+    private string $storeId;
+
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->authenticate();
+        $this->storeId = $this->authenticate()->store_id;
     }
 
     public function test_it_lists_units_with_product_usage_count(): void
     {
-        $pcs = Unit::where('abbreviation', 'pcs')->firstOrFail();
+        $pcs = Unit::where('store_id', $this->storeId)->where('abbreviation', 'pcs')->firstOrFail();
 
         Product::factory()->create([
-            'store_id' => (string) \Illuminate\Support\Str::uuid(),
+            'store_id' => $this->storeId,
             'unit_id' => $pcs->id,
         ]);
 
@@ -85,6 +87,7 @@ class UnitCrudEndpointTest extends TestCase
     public function test_it_shows_and_updates_a_unit(): void
     {
         $unit = Unit::factory()->create([
+            'store_id' => $this->storeId,
             'name' => 'Dus',
             'abbreviation' => 'dus',
             'is_default' => false,
@@ -103,7 +106,11 @@ class UnitCrudEndpointTest extends TestCase
             ->assertJsonPath('data.name', 'Dus Besar')
             ->assertJsonPath('data.abbreviation', 'dus');
 
-        $other = Unit::factory()->create(['name' => 'Lain', 'abbreviation' => 'lain']);
+        $other = Unit::factory()->create([
+            'store_id' => $this->storeId,
+            'name' => 'Lain',
+            'abbreviation' => 'lain',
+        ]);
 
         $this->putJson("/api/units/{$unit->id}", [
             'abbreviation' => 'lain',
@@ -115,9 +122,38 @@ class UnitCrudEndpointTest extends TestCase
         $this->assertNotSame($unit->id, $other->id);
     }
 
+    public function test_unit_name_and_abbreviation_are_unique_per_store_only(): void
+    {
+        $otherStore = Store::factory()->create();
+        Unit::factory()->create([
+            'store_id' => $otherStore->id,
+            'name' => 'Mililiter',
+            'abbreviation' => 'ml',
+        ]);
+
+        $this->postJson('/api/units', [
+            'name' => 'Mililiter',
+            'abbreviation' => 'ml',
+        ])
+            ->assertCreated()
+            ->assertJsonPath('data.store_id', $this->storeId)
+            ->assertJsonPath('data.abbreviation', 'ml');
+
+        $this->postJson('/api/units', [
+            'name' => 'Mililiter',
+            'abbreviation' => 'ml',
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['name', 'abbreviation']);
+    }
+
     public function test_it_deletes_an_unused_unit(): void
     {
-        $unit = Unit::factory()->create(['name' => 'Unused', 'abbreviation' => 'unq']);
+        $unit = Unit::factory()->create([
+            'store_id' => $this->storeId,
+            'name' => 'Unused',
+            'abbreviation' => 'unq',
+        ]);
 
         $this->deleteJson("/api/units/{$unit->id}")->assertNoContent();
 
@@ -126,10 +162,10 @@ class UnitCrudEndpointTest extends TestCase
 
     public function test_it_rejects_deleting_a_unit_used_by_products(): void
     {
-        $unit = Unit::where('abbreviation', 'pcs')->firstOrFail();
+        $unit = Unit::where('store_id', $this->storeId)->where('abbreviation', 'pcs')->firstOrFail();
 
         Product::factory()->count(2)->create([
-            'store_id' => (string) \Illuminate\Support\Str::uuid(),
+            'store_id' => $this->storeId,
             'unit_id' => $unit->id,
         ]);
 

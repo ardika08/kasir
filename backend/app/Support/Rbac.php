@@ -38,6 +38,7 @@ class Rbac
 
     public const SYNC_CATALOG_TYPES = [
         'units',
+        'deleted_units',
         'suppliers',
         'products',
         'stock_movements',

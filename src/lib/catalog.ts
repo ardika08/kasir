@@ -1,7 +1,15 @@
 import type { InventoryProduct } from "../data/inventory";
-import type { ApiProduct } from "./api";
-import { loadInventoryProducts, saveInventoryProducts } from "./inventory-storage";
+import type { Supplier } from "../data/suppliers";
+import type { UnitOption } from "../data/units";
+import type { ApiProduct, ApiSupplier, ApiUnit } from "./api";
+import {
+  loadInventoryProducts,
+  saveInventoryProducts,
+} from "./inventory-storage";
 import { readStorage, writeStorage } from "./storage";
+import { loadSuppliers, saveSuppliers } from "./supplier-storage";
+import { loadUnits, saveUnits } from "./unit-storage";
+import { stableUuidFromString } from "./uuid";
 
 export const CATALOG_MAP_STORAGE_KEY = "kasirpro:catalog-map:v1";
 
@@ -11,6 +19,16 @@ type StoredCatalogMap = {
   version: 1;
   /** id produk lokal/frontend -> id produk backend (UUID). */
   links: Record<string, string>;
+  /** id satuan lokal/frontend (atau singkatan) -> id satuan backend (UUID). */
+  unitLinks?: Record<string, string>;
+  /** id supplier lokal/frontend -> id supplier backend (UUID). */
+  supplierLinks?: Record<string, string>;
+};
+
+type CatalogMap = {
+  links: Record<string, string>;
+  unitLinks: Record<string, string>;
+  supplierLinks: Record<string, string>;
 };
 
 export type PendingStockItem = {
@@ -18,61 +36,395 @@ export type PendingStockItem = {
   qty: number;
 };
 
+export type PendingStockDelta = {
+  productId: string;
+  delta: number;
+};
+
+/**
+ * Perubahan lokal yang belum terkirim; dipakai agar tarik data server tidak
+ * menimpa data yang masih menunggu di antrean.
+ */
+export type PendingCatalogState = {
+  pendingSaleItems: PendingStockItem[];
+  pendingStockDeltas: PendingStockDelta[];
+  pendingProductUpserts: Set<string>;
+  pendingProductDeletes: Set<string>;
+  pendingSupplierUpserts: Set<string>;
+  pendingSupplierDeletes: Set<string>;
+  pendingUnitUpserts: Set<string>;
+  pendingUnitDeletes: Set<string>;
+};
+
+export type ApplyPullOptions = {
+  /** true hanya bila respons tarik sudah lengkap sampai halaman terakhir. */
+  fullSnapshot?: boolean;
+};
+
+export function emptyPendingCatalogState(): PendingCatalogState {
+  return {
+    pendingSaleItems: [],
+    pendingStockDeltas: [],
+    pendingProductUpserts: new Set(),
+    pendingProductDeletes: new Set(),
+    pendingSupplierUpserts: new Set(),
+    pendingSupplierDeletes: new Set(),
+    pendingUnitUpserts: new Set(),
+    pendingUnitDeletes: new Set(),
+  };
+}
+
 export function isUuid(value: string): boolean {
   return UUID_PATTERN.test(value);
 }
 
-function loadCatalogMap(): Record<string, string> {
-  const stored = readStorage<Partial<StoredCatalogMap> | null>(CATALOG_MAP_STORAGE_KEY, null);
-  if (!stored || stored.version !== 1 || !stored.links || typeof stored.links !== "object") {
-    return {};
-  }
-
+function sanitizeLinks(value: unknown): Record<string, string> {
+  if (!value || typeof value !== "object") return {};
   const links: Record<string, string> = {};
-  for (const [key, value] of Object.entries(stored.links)) {
-    if (typeof value === "string" && isUuid(value)) {
-      links[key] = value;
+  for (const [key, linked] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof linked === "string" && isUuid(linked)) {
+      links[key] = linked;
     }
   }
   return links;
 }
 
-function saveCatalogMap(links: Record<string, string>): void {
-  const payload: StoredCatalogMap = { version: 1, links };
+function readCatalogMap(): CatalogMap {
+  const stored = readStorage<Partial<StoredCatalogMap> | null>(CATALOG_MAP_STORAGE_KEY, null);
+  if (!stored || stored.version !== 1) {
+    return { links: {}, unitLinks: {}, supplierLinks: {} };
+  }
+
+  return {
+    links: sanitizeLinks(stored.links),
+    unitLinks: sanitizeLinks(stored.unitLinks),
+    supplierLinks: sanitizeLinks(stored.supplierLinks),
+  };
+}
+
+function writeCatalogMap(map: CatalogMap): void {
+  const payload: StoredCatalogMap = {
+    version: 1,
+    links: map.links,
+    unitLinks: map.unitLinks,
+    supplierLinks: map.supplierLinks,
+  };
   writeStorage(CATALOG_MAP_STORAGE_KEY, payload);
+}
+
+function hasPending(set: Set<string>, ...ids: Array<string | null | undefined>): boolean {
+  return ids.some((id) => typeof id === "string" && id !== "" && set.has(id));
+}
+
+function findReverse(links: Record<string, string>, backendId: string): string | undefined {
+  for (const [frontendId, linkedBackendId] of Object.entries(links)) {
+    if (linkedBackendId === backendId) return frontendId;
+  }
+  return undefined;
 }
 
 /** Petakan id produk frontend (mis. prd-001) ke id produk backend (UUID). */
 export function resolveBackendProductId(frontendProductId: string): string {
-  const links = loadCatalogMap();
-  if (links[frontendProductId]) return links[frontendProductId];
-  return frontendProductId;
+  if (!frontendProductId) return frontendProductId;
+  const map = readCatalogMap();
+  if (map.links[frontendProductId]) return map.links[frontendProductId];
+  const derived = isUuid(frontendProductId)
+    ? frontendProductId
+    : stableUuidFromString(`product:${frontendProductId}`);
+  map.links[frontendProductId] = derived;
+  writeCatalogMap(map);
+  return derived;
 }
 
 /** Petakan id produk backend (UUID) kembali ke id produk lokal/frontend. */
 export function resolveFrontendProductId(backendProductId: string): string {
-  const links = loadCatalogMap();
-  for (const [frontendId, linkedBackendId] of Object.entries(links)) {
-    if (linkedBackendId === backendProductId) return frontendId;
+  const map = readCatalogMap();
+  return findReverse(map.links, backendProductId) ?? backendProductId;
+}
+
+/** Petakan id/singkatan satuan lokal ke id satuan backend (UUID). */
+export function resolveBackendUnitId(unitRef: string): string {
+  if (!unitRef) return unitRef;
+  const map = readCatalogMap();
+  if (map.unitLinks[unitRef]) return map.unitLinks[unitRef];
+
+  const units = loadUnits();
+  const unit =
+    units.find((item) => item.id === unitRef) ??
+    units.find((item) => item.abbreviation.toLowerCase() === unitRef.toLowerCase());
+  const localId = unit?.id ?? unitRef;
+  if (map.unitLinks[localId]) return map.unitLinks[localId];
+
+  const derived = isUuid(localId) ? localId : stableUuidFromString(`unit:${localId}`);
+  map.unitLinks[localId] = derived;
+  writeCatalogMap(map);
+  return derived;
+}
+
+/** Petakan id satuan backend (UUID) ke id satuan frontend; fallback ke singkatan lokal. */
+export function resolveFrontendUnitId(
+  backendUnitId: string | null | undefined,
+  abbreviation?: string | null,
+): string | null {
+  if (!backendUnitId) {
+    if (!abbreviation) return null;
+    const local = loadUnits().find(
+      (item) => item.abbreviation.toLowerCase() === abbreviation.toLowerCase(),
+    );
+    return local?.id ?? null;
   }
-  return backendProductId;
+
+  const map = readCatalogMap();
+  const mapped = findReverse(map.unitLinks, backendUnitId);
+  if (mapped) return mapped;
+
+  const units = loadUnits();
+  if (units.some((item) => item.id === backendUnitId)) return backendUnitId;
+  if (abbreviation) {
+    const local = units.find(
+      (item) => item.abbreviation.toLowerCase() === abbreviation.toLowerCase(),
+    );
+    if (local) return local.id;
+  }
+  return backendUnitId;
+}
+
+/** Petakan id supplier lokal ke id supplier backend (UUID). */
+export function resolveBackendSupplierId(supplierRef: string): string {
+  if (!supplierRef) return supplierRef;
+  const map = readCatalogMap();
+  if (map.supplierLinks[supplierRef]) return map.supplierLinks[supplierRef];
+
+  const suppliers = loadSuppliers();
+  const supplier = suppliers.find((item) => item.id === supplierRef);
+  const localId = supplier?.id ?? supplierRef;
+  if (map.supplierLinks[localId]) return map.supplierLinks[localId];
+
+  const derived = isUuid(localId) ? localId : stableUuidFromString(`supplier:${localId}`);
+  map.supplierLinks[localId] = derived;
+  writeCatalogMap(map);
+  return derived;
+}
+
+/** Petakan id supplier backend (UUID) ke id supplier frontend; fallback ke nama lokal. */
+export function resolveFrontendSupplierId(
+  backendSupplierId: string | null | undefined,
+  name?: string | null,
+): string | null {
+  if (!backendSupplierId) return null;
+
+  const map = readCatalogMap();
+  const mapped = findReverse(map.supplierLinks, backendSupplierId);
+  if (mapped) return mapped;
+
+  const suppliers = loadSuppliers();
+  if (suppliers.some((item) => item.id === backendSupplierId)) return backendSupplierId;
+  if (name) {
+    const local = suppliers.find(
+      (item) => item.name.trim().toLowerCase() === name.trim().toLowerCase(),
+    );
+    if (local) return local.id;
+  }
+  return backendSupplierId;
 }
 
 const DEFAULT_TINT = "from-slate-100 to-slate-50 dark:from-slate-500/15 dark:to-slate-500/5";
+
+function normalizeCategory(value: unknown): string {
+  if (typeof value === "string" && value.trim() !== "") return value.trim();
+  return "lainnya";
+}
+
+export function applyPulledUnits(
+  apiUnits: ApiUnit[],
+  state: PendingCatalogState,
+  options: ApplyPullOptions = {},
+): UnitOption[] {
+  const existing = loadUnits();
+  const map = readCatalogMap();
+  const nextLinks: Record<string, string> = { ...map.unitLinks };
+
+  const existingById = new Map(existing.map((unit) => [unit.id, unit]));
+  const existingByAbbr = new Map(
+    existing.map((unit) => [unit.abbreviation.trim().toLowerCase(), unit]),
+  );
+
+  const output: UnitOption[] = [];
+  const outputIds = new Set<string>();
+  const seenLocalIds = new Set<string>();
+
+  const protectedUpserts = new Set(
+    existing
+      .filter((unit) => hasPending(state.pendingUnitUpserts, unit.id))
+      .map((unit) => unit.id),
+  );
+
+  for (const api of apiUnits) {
+    const reverse = findReverse(map.unitLinks, api.id);
+    const matched =
+      (reverse ? existingById.get(reverse) : undefined) ??
+      existingById.get(api.id) ??
+      existingByAbbr.get(api.abbreviation.trim().toLowerCase());
+    const localId = reverse ?? matched?.id ?? api.id;
+
+    if (hasPending(state.pendingUnitDeletes, localId, api.id)) {
+      seenLocalIds.add(localId);
+      continue;
+    }
+
+    if (protectedUpserts.has(localId) || hasPending(state.pendingUnitUpserts, localId, api.id)) {
+      const local = existingById.get(localId) ?? matched;
+      if (local) {
+        nextLinks[local.id] = api.id;
+        seenLocalIds.add(local.id);
+      }
+      continue;
+    }
+
+    nextLinks[localId] = api.id;
+    seenLocalIds.add(localId);
+    if (!outputIds.has(localId)) {
+      outputIds.add(localId);
+      output.push({
+        id: localId,
+        name: api.name,
+        abbreviation: api.abbreviation,
+        isDefault: Boolean(api.is_default),
+      });
+    }
+  }
+
+  for (const local of existing) {
+    if (protectedUpserts.has(local.id) || hasPending(state.pendingUnitUpserts, local.id)) {
+      if (!outputIds.has(local.id)) {
+        outputIds.add(local.id);
+        output.push(local);
+      }
+      continue;
+    }
+    if (seenLocalIds.has(local.id)) continue;
+    if (hasPending(state.pendingUnitDeletes, local.id)) continue;
+    if (options.fullSnapshot) continue;
+    if (!outputIds.has(local.id)) {
+      outputIds.add(local.id);
+      output.push(local);
+    }
+  }
+
+  map.unitLinks = nextLinks;
+  writeCatalogMap(map);
+  saveUnits(output);
+  return output;
+}
+
+export function applyPulledSuppliers(
+  apiSuppliers: ApiSupplier[],
+  state: PendingCatalogState,
+  options: ApplyPullOptions = {},
+): Supplier[] {
+  const existing = loadSuppliers();
+  const map = readCatalogMap();
+  const nextLinks: Record<string, string> = { ...map.supplierLinks };
+
+  const existingById = new Map(existing.map((supplier) => [supplier.id, supplier]));
+  const existingByName = new Map(
+    existing.map((supplier) => [supplier.name.trim().toLowerCase(), supplier]),
+  );
+
+  const output: Supplier[] = [];
+  const outputIds = new Set<string>();
+  const seenLocalIds = new Set<string>();
+
+  const protectedUpserts = new Set(
+    existing
+      .filter((supplier) => hasPending(state.pendingSupplierUpserts, supplier.id))
+      .map((supplier) => supplier.id),
+  );
+
+  for (const api of apiSuppliers) {
+    if (!api || typeof api.id !== "string") continue;
+    const reverse = findReverse(map.supplierLinks, api.id);
+    const matched =
+      (reverse ? existingById.get(reverse) : undefined) ??
+      existingById.get(api.id) ??
+      existingByName.get(api.name.trim().toLowerCase());
+    const localId = reverse ?? matched?.id ?? api.id;
+
+    if (hasPending(state.pendingSupplierDeletes, localId, api.id)) {
+      seenLocalIds.add(localId);
+      continue;
+    }
+
+    if (protectedUpserts.has(localId) || hasPending(state.pendingSupplierUpserts, localId, api.id)) {
+      const local = existingById.get(localId) ?? matched;
+      if (local) {
+        nextLinks[local.id] = api.id;
+        seenLocalIds.add(local.id);
+      }
+      continue;
+    }
+
+    if (api.deleted_at) {
+      seenLocalIds.add(localId);
+      continue;
+    }
+
+    nextLinks[localId] = api.id;
+    seenLocalIds.add(localId);
+    if (!outputIds.has(localId)) {
+      outputIds.add(localId);
+      output.push({
+        id: localId,
+        name: api.name,
+        contact: api.contact ?? "",
+        notes: api.notes ?? "",
+        isDefault: Boolean(api.is_default),
+      });
+    }
+  }
+
+  for (const local of existing) {
+    if (protectedUpserts.has(local.id) || hasPending(state.pendingSupplierUpserts, local.id)) {
+      if (!outputIds.has(local.id)) {
+        outputIds.add(local.id);
+        output.push(local);
+      }
+      continue;
+    }
+    if (seenLocalIds.has(local.id)) continue;
+    if (hasPending(state.pendingSupplierDeletes, local.id)) continue;
+    if (options.fullSnapshot) continue;
+    if (!outputIds.has(local.id)) {
+      outputIds.add(local.id);
+      output.push(local);
+    }
+  }
+
+  map.supplierLinks = nextLinks;
+  writeCatalogMap(map);
+  saveSuppliers(output);
+  return output;
+}
 
 /**
  * Ubah katalog produk dari backend menjadi cache inventory frontend.
  * - Mempertahankan id lokal yang sudah dikenal (berdasarkan peta id / SKU / barcode / nama)
  *   supaya keranjang & open bill lama tetap valid, dan mencatat pemetaan id ke backend.
- * - Stok server dianggap kebenaran, lalu dikurangi qty transaksi lokal yang masih menunggu
- *   (belum failed) agar stok yang sudah terpotong di perangkat tidak melonjak kembali.
+ * - Stok server dianggap kebenaran, lalu disesuaikan dengan transaksi & pergerakan stok
+ *   lokal yang masih menunggu agar perubahan yang belum terkirim tidak hilang.
+ * - Field yang belum tampil di UI tidak dikarang; nilai diambil dari resource backend.
  */
 export function applyPulledCatalog(
   apiProducts: ApiProduct[],
-  pendingItems: PendingStockItem[],
+  state: PendingCatalogState,
+  options: ApplyPullOptions = {},
 ): InventoryProduct[] {
   const existingProducts = loadInventoryProducts();
-  const oldLinks = loadCatalogMap();
+  const map = readCatalogMap();
+  const oldLinks = map.links;
+  const nextLinks: Record<string, string> = { ...oldLinks };
+  const units = loadUnits();
+  const suppliers = loadSuppliers();
 
   const existingById = new Map(existingProducts.map((product) => [product.id, product]));
   const existingByBarcode = new Map<string, InventoryProduct>();
@@ -84,62 +436,142 @@ export function applyPulledCatalog(
     existingByName.set(product.name.toLowerCase(), product);
   }
 
-  const reverseLinks = new Map<string, string>();
-  for (const [frontendId, backendId] of Object.entries(oldLinks)) {
-    if (!reverseLinks.has(backendId)) reverseLinks.set(backendId, frontendId);
-  }
+  const protectedUpserts = new Set(
+    existingProducts
+      .filter((product) => hasPending(state.pendingProductUpserts, product.id))
+      .map((product) => product.id),
+  );
 
-  const nextLinks: Record<string, string> = { ...oldLinks };
-  const mapped: InventoryProduct[] = [];
+  const matchesProduct = (
+    ref: string,
+    apiId: string,
+    frontendId: string,
+    matchedId?: string,
+  ): boolean =>
+    ref === apiId ||
+    ref === frontendId ||
+    (matchedId !== undefined && ref === matchedId) ||
+    oldLinks[ref] === apiId ||
+    nextLinks[ref] === apiId;
+
+  const output: InventoryProduct[] = [];
+  const outputIds = new Set<string>();
+  const seenLocalIds = new Set<string>();
 
   for (const api of apiProducts) {
-    if (api.deleted_at) continue;
+    if (!api || typeof api.id !== "string") continue;
 
+    const reverse = findReverse(oldLinks, api.id);
     const matched =
+      (reverse ? existingById.get(reverse) : undefined) ??
       (api.barcode ? existingByBarcode.get(api.barcode) : undefined) ??
       (api.sku ? existingBySku.get(api.sku) : undefined) ??
       existingByName.get(api.name.toLowerCase()) ??
-      (reverseLinks.has(api.id) ? existingById.get(reverseLinks.get(api.id)!) : undefined);
+      existingById.get(api.id);
+    const frontendId = reverse ?? matched?.id ?? api.id;
 
-    const frontendId = reverseLinks.get(api.id) ?? matched?.id ?? api.id;
+    if (hasPending(state.pendingProductDeletes, frontendId, api.id, matched?.id)) {
+      seenLocalIds.add(frontendId);
+      continue;
+    }
+
+    if (
+      protectedUpserts.has(frontendId) ||
+      hasPending(state.pendingProductUpserts, frontendId, api.id, matched?.id)
+    ) {
+      const local = existingById.get(frontendId) ?? matched;
+      if (local) {
+        nextLinks[local.id] = api.id;
+        seenLocalIds.add(local.id);
+      }
+      continue;
+    }
+
+    if (api.deleted_at) {
+      seenLocalIds.add(frontendId);
+      continue;
+    }
+
     const meta = existingById.get(frontendId) ?? matched;
-
     nextLinks[frontendId] = api.id;
+    seenLocalIds.add(frontendId);
 
-    const pendingQty = pendingItems.reduce((sum, item) => {
-      const sameProduct =
-        item.productId === api.id ||
-        item.productId === frontendId ||
-        item.productId === matched?.id ||
-        resolveBackendProductId(item.productId) === api.id;
-      return sameProduct ? sum + item.qty : sum;
+    if (outputIds.has(frontendId)) continue;
+
+    const pendingQty = state.pendingSaleItems.reduce((sum, item) => {
+      return matchesProduct(item.productId, api.id, frontendId, matched?.id)
+        ? sum + item.qty
+        : sum;
     }, 0);
 
-    const serverStock = Math.max(0, Number(api.stock) || 0);
-    const price = Math.max(0, Math.round(Number(api.price) || 0));
+    const pendingDelta = state.pendingStockDeltas.reduce((sum, item) => {
+      return matchesProduct(item.productId, api.id, frontendId, matched?.id)
+        ? sum + item.delta
+        : sum;
+    }, 0);
 
-    mapped.push({
+    const unitId = resolveFrontendUnitId(api.unit_id, api.unit_abbreviation);
+    const localUnit = unitId ? units.find((unit) => unit.id === unitId) : undefined;
+    const unitAbbreviation =
+      api.unit_abbreviation ??
+      localUnit?.abbreviation ??
+      (unitId ? units.find((item) => item.abbreviation.toLowerCase() === unitId.toLowerCase())?.abbreviation : undefined) ??
+      meta?.unit ??
+      "";
+
+    const supplierId = api.supplier_id
+      ? resolveFrontendSupplierId(api.supplier_id, api.supplier_name)
+      : null;
+    const supplierName =
+      api.supplier_name ??
+      (supplierId ? suppliers.find((supplier) => supplier.id === supplierId)?.name : null) ??
+      null;
+
+    const serverStock = Math.max(0, Number(api.stock) || 0);
+    const stock = Math.max(0, Math.round((serverStock + pendingDelta - pendingQty) * 1000) / 1000);
+
+    outputIds.add(frontendId);
+    output.push({
       id: frontendId,
       name: api.name,
       sku: api.sku ?? meta?.sku ?? "",
       barcode: api.barcode ?? meta?.barcode ?? "",
-      price,
-      stock: Math.max(0, Math.round((serverStock - pendingQty) * 1000) / 1000),
-      unit: api.unit_abbreviation || meta?.unit || "pcs",
-      categoryId: meta?.categoryId ?? "lainnya",
+      price: Math.max(0, Math.round(Number(api.price) || 0)),
+      stock,
+      unit: unitAbbreviation,
+      unitId: unitId ?? null,
+      categoryId: normalizeCategory(api.category ?? meta?.categoryId),
       emoji: meta?.emoji ?? "📦",
       tint: meta?.tint ?? DEFAULT_TINT,
-      costPrice: meta?.costPrice ?? Math.round(price * 0.68),
+      costPrice: Math.max(0, Math.round(Number(api.cost_price ?? 0) || 0)),
       minStock: Math.max(0, Math.round(Number(api.min_stock) || 0)),
       isActive: api.is_active !== false,
-      supplierId: api.supplier_id ?? null,
-      supplierName: api.supplier_name ?? null,
+      supplierId,
+      supplierName,
       sold30d: meta?.sold30d ?? 0,
-      imageUrl: api.image_url ?? undefined,
+      imageUrl: api.image_url ?? meta?.imageUrl,
     });
   }
 
-  saveCatalogMap(nextLinks);
-  saveInventoryProducts(mapped);
-  return mapped;
+  for (const local of existingProducts) {
+    if (protectedUpserts.has(local.id) || hasPending(state.pendingProductUpserts, local.id)) {
+      if (!outputIds.has(local.id)) {
+        outputIds.add(local.id);
+        output.push(local);
+      }
+      continue;
+    }
+    if (seenLocalIds.has(local.id)) continue;
+    if (hasPending(state.pendingProductDeletes, local.id)) continue;
+    if (options.fullSnapshot) continue;
+    if (!outputIds.has(local.id)) {
+      outputIds.add(local.id);
+      output.push(local);
+    }
+  }
+
+  map.links = nextLinks;
+  writeCatalogMap(map);
+  saveInventoryProducts(output);
+  return output;
 }

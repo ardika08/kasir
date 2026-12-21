@@ -3,16 +3,101 @@
  * bisa dipahami pemilik toko. Pesan validasi backend yang sudah Indonesia
  * dirapikan; pesan teknis berbahasa Inggris dipetakan ke penyebab umum.
  */
+import type { SyncQueueItem, SyncQueueItemType } from "./sync-queue";
+
+export type SyncErrorSubject =
+  | "transaksi"
+  | "Open Bill"
+  | "produk"
+  | "satuan"
+  | "supplier"
+  | "stok";
+
+const SUBJECT_BY_TYPE: Record<SyncQueueItemType, SyncErrorSubject> = {
+  transaction: "transaksi",
+  open_bill_upsert: "Open Bill",
+  open_bill_delete: "Open Bill",
+  unit_upsert: "satuan",
+  unit_delete: "satuan",
+  supplier_upsert: "supplier",
+  supplier_delete: "supplier",
+  product_upsert: "produk",
+  product_delete: "produk",
+  stock_movement: "stok",
+};
+
+const LABEL_BY_SUBJECT: Record<SyncErrorSubject, string> = {
+  transaksi: "Transaksi",
+  "Open Bill": "Open Bill",
+  produk: "Produk",
+  satuan: "Satuan",
+  supplier: "Supplier",
+  stok: "Stok",
+};
+
+const SUBJECT_ORDER: SyncErrorSubject[] = [
+  "transaksi",
+  "Open Bill",
+  "produk",
+  "satuan",
+  "supplier",
+  "stok",
+];
+
+export function syncSubjectForItemType(type: SyncQueueItemType): SyncErrorSubject {
+  return SUBJECT_BY_TYPE[type] ?? "transaksi";
+}
+
+export function syncDataTypeLabel(type: SyncQueueItemType): string {
+  return LABEL_BY_SUBJECT[syncSubjectForItemType(type)];
+}
+
+/** Label jenis data yang gagal, unik dan berurutan (mis. "Produk & Satuan"). */
+export function syncFailureLabels(items: SyncQueueItem[]): string[] {
+  const subjects = new Set<SyncErrorSubject>();
+  for (const item of items) {
+    subjects.add(syncSubjectForItemType(item.type));
+  }
+  return SUBJECT_ORDER.filter((subject) => subjects.has(subject)).map(
+    (subject) => LABEL_BY_SUBJECT[subject],
+  );
+}
+
+const SUBJECT_FALLBACK: Record<SyncErrorSubject, string> = {
+  transaksi: "Transaksi ditolak server. Periksa kembali data transaksi.",
+  "Open Bill": "Open Bill ditolak server. Periksa kembali data Open Bill.",
+  produk: "Produk ditolak server. Periksa kembali data produk.",
+  satuan: "Satuan ditolak server. Periksa kembali data satuan.",
+  supplier: "Supplier ditolak server. Periksa kembali data supplier.",
+  stok: "Pergerakan stok ditolak server. Periksa kembali jumlah stok.",
+};
+
+const SUBJECT_INVALID_FALLBACK: Record<SyncErrorSubject, string> = {
+  transaksi: "Data transaksi ditolak server. Periksa kembali isi transaksi.",
+  "Open Bill": "Data Open Bill ditolak server. Periksa kembali isi Open Bill.",
+  produk: "Data produk ditolak server. Periksa kembali isi produk.",
+  satuan: "Data satuan ditolak server. Periksa kembali nama dan singkatannya.",
+  supplier: "Data supplier ditolak server. Periksa kembali data supplier.",
+  stok: "Pergerakan stok ditolak server. Periksa kembali jumlah stok.",
+};
+
+const SUBJECT_INCOMPLETE_FALLBACK: Record<SyncErrorSubject, string> = {
+  transaksi: "Data transaksi belum lengkap atau formatnya tidak sesuai.",
+  "Open Bill": "Data Open Bill belum lengkap atau formatnya tidak sesuai.",
+  produk: "Data produk belum lengkap atau formatnya tidak sesuai.",
+  satuan: "Data satuan belum lengkap atau formatnya tidak sesuai.",
+  supplier: "Data supplier belum lengkap atau formatnya tidak sesuai.",
+  stok: "Data pergerakan stok belum lengkap atau formatnya tidak sesuai.",
+};
+
 export function translateSyncError(
   raw: string | undefined | null,
-  subject: "transaksi" | "Open Bill" = "transaksi",
+  subject: SyncErrorSubject = "transaksi",
 ): string {
   const message = (raw ?? "").trim();
 
   if (!message) {
-    return subject === "Open Bill"
-      ? "Open Bill ditolak server. Periksa kembali data Open Bill."
-      : "Transaksi ditolak server. Periksa kembali data transaksi.";
+    return SUBJECT_FALLBACK[subject];
   }
 
   const normalized = message.toLowerCase();
@@ -75,15 +160,16 @@ export function translateSyncError(
     normalized.includes("required") ||
     normalized.includes("the given data was invalid")
   ) {
-    return subject === "Open Bill"
-      ? "Data Open Bill belum lengkap atau formatnya tidak sesuai."
-      : "Data transaksi belum lengkap atau formatnya tidak sesuai.";
+    return SUBJECT_INCOMPLETE_FALLBACK[subject];
   }
 
   if (normalized.includes("tidak boleh") || normalized.includes("not valid") || normalized.includes("invalid")) {
-    return subject === "Open Bill"
-      ? "Data Open Bill ditolak server. Periksa kembali isi Open Bill."
-      : "Data transaksi ditolak server. Periksa kembali isi transaksi.";
+    return SUBJECT_INVALID_FALLBACK[subject];
+  }
+
+  // Supplier/satuan masih dipakai produk: pesan backend sudah jelas, pertahankan.
+  if (normalized.includes("masih dipakai")) {
+    return message.length > 160 ? `${message.slice(0, 157)}...` : message;
   }
 
   // Pesan dari backend sudah berbahasa Indonesia dan cukup jelas.

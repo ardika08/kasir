@@ -22,6 +22,7 @@ class Product extends Model
         'store_id',
         'unit_id',
         'category_id',
+        'category',
         'supplier_id',
         'name',
         'sku',

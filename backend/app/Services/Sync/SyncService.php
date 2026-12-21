@@ -26,6 +26,7 @@ class SyncService
      */
     private const TYPE_LABELS = [
         'units' => 'satuan',
+        'deleted_units' => 'hapus satuan',
         'suppliers' => 'supplier',
         'products' => 'produk',
         'stock_movements' => 'pergerakan stok',
@@ -56,6 +57,7 @@ class SyncService
         $stockPayloads = $data['stock_movements'] ?? [];
         $transactionPayloads = $data['transactions'] ?? [];
         $openBillPayloads = $data['open_bills'] ?? [];
+        $deletedUnits = $data['deleted_units'] ?? [];
         $deletedProducts = $data['deleted_products'] ?? [];
         $deletedSuppliers = $data['deleted_suppliers'] ?? [];
         $deletedOpenBills = $data['deleted_open_bills'] ?? [];
@@ -68,6 +70,7 @@ class SyncService
             'stock_movements' => $stockPayloads,
             'transactions' => $transactionPayloads,
             'open_bills' => $openBillPayloads,
+            'deleted_units' => $deletedUnits,
             'deleted_products' => $deletedProducts,
             'deleted_suppliers' => $deletedSuppliers,
             'deleted_open_bills' => $deletedOpenBills,
@@ -95,6 +98,7 @@ class SyncService
             && $stockPayloads === []
             && $transactionPayloads === []
             && $openBillPayloads === []
+            && $deletedUnits === []
             && $deletedProducts === []
             && $deletedSuppliers === []
             && $deletedOpenBills === []
@@ -111,6 +115,7 @@ class SyncService
             'stock_movements' => [],
             'transactions' => [],
             'open_bills' => [],
+            'deleted_units' => [],
             'deleted_products' => [],
             'deleted_suppliers' => [],
             'deleted_open_bills' => [],
@@ -125,6 +130,7 @@ class SyncService
             $stockPayloads,
             $transactionPayloads,
             $openBillPayloads,
+            $deletedUnits,
             $deletedProducts,
             $deletedSuppliers,
             $deletedOpenBills,
@@ -132,7 +138,7 @@ class SyncService
         ) {
             foreach ($unitPayloads as $index => $payload) {
                 try {
-                    $results['units'][] = $this->pushUnit($payload);
+                    $results['units'][] = $this->pushUnit($storeId, $payload);
                 } catch (ValidationException $exception) {
                     throw $this->prefixErrors($exception, "units.{$index}");
                 }
@@ -252,6 +258,10 @@ class SyncService
                 ];
             }
 
+            foreach ($deletedUnits as $id) {
+                $results['deleted_units'][] = $this->deleteUnit($storeId, (string) $id);
+            }
+
             foreach ($deletedProducts as $id) {
                 $results['deleted_products'][] = $this->deleteProduct($storeId, (string) $id);
             }
@@ -295,45 +305,55 @@ class SyncService
     public function pull(array $data, User $user): array
     {
         $storeId = (string) $user->store_id;
-        $since = isset($data['since']) ? Carbon::parse($data['since']) : null;
+        $since = null;
+        $sinceId = null;
+        if (isset($data['since']) && is_string($data['since']) && trim($data['since']) !== '') {
+            $rawSince = trim($data['since']);
+            if (str_contains($rawSince, '|')) {
+                [$timestamp, $cursorId] = explode('|', $rawSince, 2);
+                $since = Carbon::parse($timestamp);
+                $sinceId = $cursorId;
+            } else {
+                $since = Carbon::parse($rawSince);
+            }
+        }
         $limit = (int) ($data['limit'] ?? 200);
         $snapshot = now();
         $canCatalog = Rbac::canManageCatalog($user);
         $canTransactions = Rbac::canManageTransactions($user);
 
         // Hanya jenis data yang boleh dilihat peran ini yang dikirim.
-        $units = Unit::query()
-            ->where('updated_at', '<=', $snapshot)
-            ->when($since !== null, fn ($query) => $query->where('updated_at', '>=', $since))
-            ->orderBy('name')
-            ->get();
+        $units = $this->pullQuery(Unit::query(), $storeId, $since, $sinceId, $snapshot, $limit)->get();
         $suppliers = $canCatalog
-            ? $this->pullQuery(Supplier::withTrashed(), $storeId, $since, $snapshot, $limit)->get()
+            ? $this->pullQuery(Supplier::withTrashed(), $storeId, $since, $sinceId, $snapshot, $limit)->get()
             : collect();
         $products = $this->pullQuery(
             Product::withTrashed()->with(['unit:id,name,abbreviation', 'supplier:id,name']),
             $storeId,
             $since,
+            $sinceId,
             $snapshot,
             $limit,
         )->get();
         $stockMovements = $canCatalog
-            ? $this->pullQuery(StockMovement::query(), $storeId, $since, $snapshot, $limit)->get()
+            ? $this->pullQuery(StockMovement::query(), $storeId, $since, $sinceId, $snapshot, $limit)->get()
             : collect();
         $openBills = $canTransactions
-            ? $this->pullQuery(OpenBill::withTrashed()->with('items'), $storeId, $since, $snapshot, $limit)->get()
+            ? $this->pullQuery(OpenBill::withTrashed()->with('items'), $storeId, $since, $sinceId, $snapshot, $limit)->get()
             : collect();
         $transactions = $canTransactions
             ? $this->pullQuery(
                 Transaction::withTrashed()->with(['items', 'payments']),
                 $storeId,
                 $since,
+                $sinceId,
                 $snapshot,
                 $limit,
             )->get()
             : collect();
 
         $merged = collect()
+            ->merge($units->map(fn (Unit $unit) => $this->sortable('unit', $unit)))
             ->merge($suppliers->map(fn (Supplier $supplier) => $this->sortable('supplier', $supplier)))
             ->merge($products->map(fn (Product $product) => $this->sortable('product', $product)))
             ->merge($stockMovements->map(fn (StockMovement $movement) => $this->sortable('stock_movement', $movement)))
@@ -343,11 +363,14 @@ class SyncService
             ->values();
 
         $selected = $merged->take($limit);
-        $hasMore = $merged->count() >= $limit;
+        $hasMore = $merged->count() > $limit;
         $last = $selected->last();
-        $nextCursor = $last !== null ? $last['model']->updated_at : $snapshot;
+        $nextCursor = $last !== null
+            ? ($last['model']->updated_at?->format('Y-m-d\TH:i:s.uP') ?? $snapshot->format('Y-m-d\TH:i:s.uP'))
+                .'|'.$last['model']->id
+            : $snapshot->format('Y-m-d\TH:i:s.uP');
 
-        $selectedUnits = $units;
+        $selectedUnits = $selected->where('type', 'unit')->pluck('model')->values();
         $selectedSuppliers = $selected->where('type', 'supplier')->pluck('model')->values();
         $selectedProducts = $selected->where('type', 'product')->pluck('model')->values();
         $selectedStock = $selected->where('type', 'stock_movement')->pluck('model')->values();
@@ -363,7 +386,7 @@ class SyncService
             'transactions' => $selectedTransactions,
             'meta' => [
                 'since' => $since?->toIso8601String(),
-                'next_cursor' => $nextCursor?->toIso8601String() ?? $snapshot->toIso8601String(),
+                'next_cursor' => $nextCursor,
                 'server_time' => $snapshot->toIso8601String(),
                 'limit' => $limit,
                 'has_more' => $hasMore,
@@ -383,14 +406,21 @@ class SyncService
      * @param  array<string, mixed>  $payload
      * @return array{id: string, status: string}
      */
-    private function pushUnit(array $payload): array
+    private function pushUnit(string $storeId, array $payload): array
     {
         $id = (string) $payload['id'];
         $name = trim((string) $payload['name']);
         $abbreviation = strtolower(trim((string) $payload['abbreviation']));
         $existing = Unit::query()->whereKey($id)->first();
 
+        if ($existing !== null && $existing->store_id !== $storeId) {
+            throw ValidationException::withMessages([
+                'id' => 'ID satuan sudah digunakan.',
+            ]);
+        }
+
         $conflict = Unit::query()
+            ->where('store_id', $storeId)
             ->where('abbreviation', $abbreviation)
             ->when($existing !== null, fn ($query) => $query->where('id', '!=', $id))
             ->exists();
@@ -402,6 +432,7 @@ class SyncService
         }
 
         $nameConflict = Unit::query()
+            ->where('store_id', $storeId)
             ->where('name', $name)
             ->when($existing !== null, fn ($query) => $query->where('id', '!=', $id))
             ->exists();
@@ -420,6 +451,7 @@ class SyncService
 
         Unit::create([
             'id' => $id,
+            'store_id' => $storeId,
             'name' => $name,
             'abbreviation' => $abbreviation,
             'is_default' => (bool) ($payload['is_default'] ?? false),
@@ -492,8 +524,11 @@ class SyncService
             ->first();
 
         $unitId = $payload['unit_id'] ?? null;
-        if ($unitId !== null && ! Unit::query()->whereKey($unitId)->exists()) {
-            throw ValidationException::withMessages(['unit_id' => 'Satuan tidak ditemukan.']);
+        if ($unitId !== null && ! Unit::query()
+            ->where('store_id', $storeId)
+            ->whereKey($unitId)
+            ->exists()) {
+            throw ValidationException::withMessages(['unit_id' => 'Satuan tidak ditemukan pada toko ini.']);
         }
 
         $supplierId = $payload['supplier_id'] ?? null;
@@ -547,6 +582,7 @@ class SyncService
         $product->barcode = $barcode !== '' ? $barcode : null;
         $product->unit_id = $unitId;
         $product->category_id = $payload['category_id'] ?? null;
+        $product->category = $payload['category'] ?? null;
         $product->supplier_id = $supplierId;
         $product->price = $payload['price'];
         $product->cost_price = $payload['cost_price'] ?? 0;
@@ -781,6 +817,33 @@ class SyncService
     /**
      * @return array{id: string, status: string}
      */
+    private function deleteUnit(string $storeId, string $unitId): array
+    {
+        $unit = Unit::query()
+            ->where('store_id', $storeId)
+            ->whereKey($unitId)
+            ->first();
+
+        if ($unit === null) {
+            return ['id' => $unitId, 'status' => 'missing'];
+        }
+
+        $usageCount = $unit->products()->count();
+
+        if ($usageCount > 0) {
+            throw ValidationException::withMessages([
+                'unit' => "Satuan \"{$unit->name}\" masih dipakai oleh {$usageCount} produk dan tidak bisa dihapus.",
+            ]);
+        }
+
+        $unit->delete();
+
+        return ['id' => $unitId, 'status' => 'deleted'];
+    }
+
+    /**
+     * @return array{id: string, status: string}
+     */
     private function deleteProduct(string $storeId, string $productId): array
     {
         $product = Product::withTrashed()
@@ -819,10 +882,16 @@ class SyncService
             return ['id' => $supplierId, 'status' => 'existing'];
         }
 
-        Product::withTrashed()
+        $usageCount = Product::query()
             ->where('store_id', $storeId)
             ->where('supplier_id', $supplier->id)
-            ->update(['supplier_id' => null]);
+            ->count();
+
+        if ($usageCount > 0) {
+            throw ValidationException::withMessages([
+                'supplier' => "Supplier \"{$supplier->name}\" masih dipakai oleh {$usageCount} produk dan tidak bisa dihapus.",
+            ]);
+        }
 
         $supplier->delete();
 
@@ -834,7 +903,7 @@ class SyncService
      */
     private function sortable(
         string $type,
-        Supplier|Product|StockMovement|OpenBill|Transaction $model,
+        Unit|Supplier|Product|StockMovement|OpenBill|Transaction $model,
     ): array {
         return [
             'type' => $type,
@@ -847,13 +916,27 @@ class SyncService
         \Illuminate\Database\Eloquent\Builder $query,
         ?string $storeId,
         ?Carbon $since,
+        ?string $sinceId,
         Carbon $snapshot,
         int $limit,
     ): \Illuminate\Database\Eloquent\Builder {
         return $query
             ->when($storeId !== null, fn ($query) => $query->where('store_id', $storeId))
             ->where('updated_at', '<=', $snapshot)
-            ->when($since !== null, fn ($query) => $query->where('updated_at', '>=', $since))
+            ->when($since !== null, function ($query) use ($since, $sinceId) {
+                if ($sinceId === null) {
+                    $query->where('updated_at', '>=', $since);
+
+                    return;
+                }
+
+                $query->where(function ($query) use ($since, $sinceId) {
+                    $query->where('updated_at', '>', $since)
+                        ->orWhere(function ($query) use ($since, $sinceId) {
+                            $query->where('updated_at', '=', $since)->where('id', '>', $sinceId);
+                        });
+                });
+            })
             ->orderBy('updated_at')
             ->orderBy('id')
             ->limit($limit);

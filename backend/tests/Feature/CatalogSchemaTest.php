@@ -14,18 +14,45 @@ class CatalogSchemaTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_units_table_has_columns_and_default_units(): void
+    public function test_units_table_is_scoped_per_store_with_default_units(): void
     {
-        foreach (['id', 'name', 'abbreviation', 'is_default', 'created_at', 'updated_at'] as $column) {
+        foreach (['id', 'store_id', 'name', 'abbreviation', 'is_default', 'created_at', 'updated_at'] as $column) {
             $this->assertTrue(Schema::hasColumn('units', $column), "Kolom {$column} tidak ada.");
         }
 
-        $this->assertSame(8, Unit::count());
+        $store = Store::factory()->create();
+        $otherStore = Store::factory()->create();
+
+        $this->assertSame(8, Unit::where('store_id', $store->id)->count());
+        $this->assertSame(8, Unit::where('store_id', $otherStore->id)->count());
         $this->assertSame(
             ['botol', 'bungkus', 'karung', 'kg', 'kotak', 'liter', 'pcs', 'porsi'],
-            Unit::orderBy('abbreviation')->pluck('abbreviation')->all(),
+            Unit::where('store_id', $store->id)->orderBy('abbreviation')->pluck('abbreviation')->all(),
         );
-        $this->assertTrue(Unit::where('abbreviation', 'pcs')->firstOrFail()->is_default);
+        $this->assertTrue(
+            Unit::where('store_id', $store->id)->where('abbreviation', 'pcs')->firstOrFail()->is_default,
+        );
+
+        $indexes = collect(Schema::getIndexes('units'));
+        foreach ([['store_id', 'name'], ['store_id', 'abbreviation']] as $columns) {
+            $this->assertTrue($indexes->contains(
+                fn (array $index) => $index['unique'] === true && $index['columns'] === $columns,
+            ));
+        }
+
+        // Dua toko boleh memiliki singkatan yang sama.
+        Unit::factory()->create([
+            'store_id' => $store->id,
+            'name' => 'Satuan Khusus',
+            'abbreviation' => 'khs',
+        ]);
+        Unit::factory()->create([
+            'store_id' => $otherStore->id,
+            'name' => 'Satuan Khusus',
+            'abbreviation' => 'khs',
+        ]);
+
+        $this->assertSame(2, Unit::where('abbreviation', 'khs')->count());
     }
 
     public function test_suppliers_table_has_columns_and_store_unique_constraint(): void
@@ -57,7 +84,7 @@ class CatalogSchemaTest extends TestCase
     public function test_product_relates_to_store_unit_and_supplier(): void
     {
         $store = Store::factory()->create();
-        $unit = Unit::factory()->create();
+        $unit = Unit::where('store_id', $store->id)->where('abbreviation', 'pcs')->firstOrFail();
         $supplier = Supplier::factory()->create(['store_id' => $store->id]);
 
         $product = Product::factory()->create([

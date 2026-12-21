@@ -17,6 +17,7 @@ class UnitResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'store_id' => $this->store_id,
             'name' => $this->name,
             'abbreviation' => $this->abbreviation,
             'is_default' => $this->is_default,

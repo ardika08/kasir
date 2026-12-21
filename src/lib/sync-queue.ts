@@ -6,7 +6,17 @@ const SYNC_QUEUE_EVENT = "kasirpro:sync-queue-changed";
 
 export type SyncQueueItemStatus = "pending" | "failed";
 
-export type SyncQueueItemType = "transaction" | "open_bill_upsert" | "open_bill_delete";
+export type SyncQueueItemType =
+  | "transaction"
+  | "open_bill_upsert"
+  | "open_bill_delete"
+  | "unit_upsert"
+  | "unit_delete"
+  | "supplier_upsert"
+  | "supplier_delete"
+  | "product_upsert"
+  | "product_delete"
+  | "stock_movement";
 
 export type SyncQueueItem = {
   id: string;
@@ -23,6 +33,13 @@ const SUPPORTED_QUEUE_TYPES: SyncQueueItemType[] = [
   "transaction",
   "open_bill_upsert",
   "open_bill_delete",
+  "unit_upsert",
+  "unit_delete",
+  "supplier_upsert",
+  "supplier_delete",
+  "product_upsert",
+  "product_delete",
+  "stock_movement",
 ];
 
 function isSupportedQueueType(value: unknown): value is SyncQueueItemType {

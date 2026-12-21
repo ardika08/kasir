@@ -44,6 +44,7 @@ class ProductCrudEndpointTest extends TestCase
             'unit_id' => $this->unit->id,
             'supplier_id' => $this->supplier->id,
             'category_id' => (string) Str::uuid(),
+            'category' => 'minuman',
             'barcode' => '8991002100011',
         ]);
 
@@ -56,6 +57,7 @@ class ProductCrudEndpointTest extends TestCase
             ->assertJsonPath('data.stock', 10)
             ->assertJsonPath('data.min_stock', 5)
             ->assertJsonPath('data.is_active', true)
+            ->assertJsonPath('data.category', 'minuman')
             ->assertJsonPath('data.barcode', '8991002100011');
 
         $this->assertMatchesRegularExpression('/^SKU-[A-Z0-9]{6,10}$/', $response->json('data.sku'));

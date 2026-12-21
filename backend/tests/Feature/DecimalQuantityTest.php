@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\OpenBill;
 use App\Models\Product;
 use App\Models\StockMovement;
+use App\Models\Store;
 use App\Models\Transaction;
 use App\Models\TransactionItem;
 use App\Models\Unit;
@@ -24,7 +25,7 @@ class DecimalQuantityTest extends TestCase
     {
         parent::setUp();
 
-        $this->storeId = (string) Str::uuid();
+        $this->storeId = Store::factory()->create()->id;
         $this->authenticate($this->storeId);
     }
 
@@ -204,7 +205,10 @@ class DecimalQuantityTest extends TestCase
             ->assertJsonValidationErrors(['quantity']);
 
         $newProductId = (string) Str::uuid();
-        $kgUnitId = Unit::query()->where('abbreviation', 'kg')->value('id');
+        $kgUnitId = Unit::query()
+            ->where('store_id', $this->storeId)
+            ->where('abbreviation', 'kg')
+            ->value('id');
 
         $this->postJson('/api/sync/push', [
             'store_id' => $this->storeId,
@@ -270,11 +274,15 @@ class DecimalQuantityTest extends TestCase
         $unitId = null;
 
         if ($unitAbbreviation !== null) {
-            $unitId = Unit::query()->where('abbreviation', $unitAbbreviation)->value('id');
+            $unitId = Unit::query()
+                ->where('store_id', $this->storeId)
+                ->where('abbreviation', $unitAbbreviation)
+                ->value('id');
 
             if ($unitId === null) {
                 $unitId = Unit::create([
                     'id' => (string) Str::uuid(),
+                    'store_id' => $this->storeId,
                     'name' => $unitAbbreviation,
                     'abbreviation' => $unitAbbreviation,
                     'is_default' => false,

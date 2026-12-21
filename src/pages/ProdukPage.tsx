@@ -24,6 +24,7 @@ import {
 import { useInventory, type ProductFormValues } from "../hooks/useInventory";
 import { useSuppliers } from "../hooks/useSuppliers";
 import { useSyncQueue } from "../hooks/useSyncQueue";
+import { useCurrentUser } from "../context/CurrentUserContext";
 import { useOnlineStatus } from "../lib/hooks";
 import { formatNumber, formatRupiah } from "../lib/format";
 
@@ -40,7 +41,7 @@ function StockLabel({ product }: { product: InventoryProduct }) {
   const status = productStockStatus(product);
   return (
     <span className="inline-flex items-baseline gap-1.5">
-      <span className="text-[15px] font-bold tabular">{formatNumber(product.stock)}</span>
+      <span className="text-[15px] font-bold tabular">{formatNumber(product.stock, 3)}</span>
       {status === "out" && <span className="text-[13px] font-semibold text-danger">Habis</span>}
       {status === "low" && <span className="text-[13px] font-semibold text-warning">Menipis</span>}
     </span>
@@ -56,6 +57,8 @@ function StatusText({ active }: { active: boolean }) {
 }
 
 export default function ProdukPage() {
+  const { role } = useCurrentUser();
+  const canManage = role === "owner" || role === "admin" || role === "warehouse";
   const { products, saveProduct, deleteProduct } = useInventory();
   const { suppliers } = useSuppliers();
   const [filter, setFilter] = useState<ActiveFilter>("all");
@@ -84,6 +87,7 @@ export default function ProdukPage() {
   };
 
   const openEdit = (product: InventoryProduct) => {
+    if (!canManage) return;
     setEditing(product);
     setFormOpen(true);
   };
@@ -207,30 +211,32 @@ export default function ProdukPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            to="/produk/satuan"
-            className="inline-flex h-11 items-center gap-1.5 rounded-[6px] border border-line bg-surface px-3.5 text-[15px] font-semibold text-foreground transition-colors hover:bg-surface-muted"
-          >
-            <Ruler className="size-4" />
-            Master Satuan
-          </Link>
-          <Link
-            to="/produk/supplier"
-            className="inline-flex h-11 items-center gap-1.5 rounded-[6px] border border-line bg-surface px-3.5 text-[15px] font-semibold text-foreground transition-colors hover:bg-surface-muted"
-          >
-            <Truck className="size-4" />
-            Supplier
-          </Link>
-          <button
-            type="button"
-            onClick={openAdd}
-            className="inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-4 text-[15px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
-          >
-            <Plus className="size-4" strokeWidth={2.2} />
-            Tambah Produk
-          </button>
-        </div>
+        {canManage && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/produk/satuan"
+              className="inline-flex h-11 items-center gap-1.5 rounded-[6px] border border-line bg-surface px-3.5 text-[15px] font-semibold text-foreground transition-colors hover:bg-surface-muted"
+            >
+              <Ruler className="size-4" />
+              Master Satuan
+            </Link>
+            <Link
+              to="/produk/supplier"
+              className="inline-flex h-11 items-center gap-1.5 rounded-[6px] border border-line bg-surface px-3.5 text-[15px] font-semibold text-foreground transition-colors hover:bg-surface-muted"
+            >
+              <Truck className="size-4" />
+              Supplier
+            </Link>
+            <button
+              type="button"
+              onClick={openAdd}
+              className="inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-4 text-[15px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
+            >
+              <Plus className="size-4" strokeWidth={2.2} />
+              Tambah Produk
+            </button>
+          </div>
+        )}
       </div>
 
       {!online && (
@@ -239,8 +245,8 @@ export default function ProdukPage() {
           <div>
             <p className="text-[14px] font-semibold text-warning">Mode offline</p>
             <p className="mt-0.5 text-[13px] leading-relaxed text-warning/90">
-              Produk dan stok tetap bisa dikelola, perubahan disimpan di perangkat
-              {pendingCount > 0 ? ` · ${pendingCount} transaksi menunggu sinkronisasi.` : "."}
+              Produk dan stok tetap bisa {canManage ? "dikelola" : "dilihat"}, perubahan disimpan di perangkat
+              {pendingCount > 0 ? ` · ${pendingCount} perubahan menunggu sinkronisasi.` : "."}
             </p>
           </div>
         </div>
@@ -386,7 +392,7 @@ export default function ProdukPage() {
                     ? "Semua produk saat ini aktif dan bisa dipilih di kasir."
                     : "Produk yang ditambahkan akan muncul di sini dan siap dipilih di layar Kasir."}
             </p>
-            {products.length === 0 && (
+            {products.length === 0 && canManage && (
               <button
                 type="button"
                 onClick={openAdd}
@@ -419,7 +425,10 @@ export default function ProdukPage() {
                     <tr
                       key={product.id}
                       onClick={() => openEdit(product)}
-                      className="cursor-pointer transition-colors hover:bg-surface-muted/60"
+                      className={[
+                        "transition-colors",
+                        canManage ? "cursor-pointer hover:bg-surface-muted/60" : "",
+                      ].join(" ")}
                     >
                       <td className="px-4 py-2.5">
                         <div className="flex items-center gap-2.5">
@@ -462,17 +471,19 @@ export default function ProdukPage() {
                         <StatusText active={product.isActive} />
                       </td>
                       <td className="px-2 py-2.5">
-                        <button
-                          type="button"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            openEdit(product);
-                          }}
-                          className="grid size-11 place-items-center rounded-[6px] text-muted transition-colors hover:bg-brand-soft hover:text-brand"
-                          aria-label={`Ubah ${product.name}`}
-                        >
-                          <Pencil className="size-4" />
-                        </button>
+                        {canManage && (
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              openEdit(product);
+                            }}
+                            className="grid size-11 place-items-center rounded-[6px] text-muted transition-colors hover:bg-brand-soft hover:text-brand"
+                            aria-label={`Ubah ${product.name}`}
+                          >
+                            <Pencil className="size-4" />
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -486,7 +497,11 @@ export default function ProdukPage() {
                   <button
                     type="button"
                     onClick={() => openEdit(product)}
-                    className="w-full px-4 py-3 text-left transition-colors active:bg-surface-muted/60"
+                    disabled={!canManage}
+                    className={[
+                      "w-full px-4 py-3 text-left transition-colors",
+                      canManage ? "active:bg-surface-muted/60" : "cursor-default",
+                    ].join(" ")}
                   >
                     <div className="flex items-start gap-2.5">
                       {product.imageUrl && (
@@ -537,7 +552,11 @@ export default function ProdukPage() {
           <span>
             Menampilkan {filtered.length} dari {products.length} produk
           </span>
-          <span>Perubahan tersimpan di perangkat</span>
+          <span>
+            {canManage
+              ? "Perubahan tersimpan di perangkat & dikirim otomatis"
+              : "Hanya lihat katalog"}
+          </span>
         </div>
       </section>
 

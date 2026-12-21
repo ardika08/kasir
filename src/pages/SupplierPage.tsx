@@ -16,6 +16,7 @@ import SupplierFormModal from "../components/products/SupplierFormModal";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import Toast from "../components/ui/Toast";
 import type { Supplier } from "../data/suppliers";
+import { useInventory } from "../hooks/useInventory";
 import { useSuppliers, type SupplierFormValues } from "../hooks/useSuppliers";
 import { formatNumber, getInitials } from "../lib/format";
 
@@ -26,6 +27,7 @@ type SupplierToast = {
 
 export default function SupplierPage() {
   const { suppliers, saveSupplier, deleteSupplier } = useSuppliers();
+  const { products } = useInventory();
   const [query, setQuery] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Supplier | null>(null);
@@ -103,6 +105,27 @@ export default function SupplierPage() {
       tone: "success",
       message: editing ? "Supplier diperbarui." : "Supplier ditambahkan.",
     });
+  };
+
+  const supplierUsageCount = (supplier: Supplier) =>
+    products.filter(
+      (product) =>
+        product.supplierId === supplier.id ||
+        (!product.supplierId &&
+          product.supplierName !== null &&
+          product.supplierName.trim().toLowerCase() === supplier.name.trim().toLowerCase()),
+    ).length;
+
+  const requestDelete = (supplier: Supplier) => {
+    const count = supplierUsageCount(supplier);
+    if (count > 0) {
+      setToast({
+        tone: "error",
+        message: `Supplier "${supplier.name}" masih dipakai oleh ${formatNumber(count)} produk dan tidak bisa dihapus.`,
+      });
+      return;
+    }
+    setDeleteTarget(supplier);
   };
 
   const confirmDelete = () => {
@@ -269,7 +292,7 @@ export default function SupplierPage() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => setDeleteTarget(supplier)}
+                            onClick={() => requestDelete(supplier)}
                             className="grid size-11 place-items-center rounded-[6px] text-muted transition-colors hover:bg-danger-soft hover:text-danger"
                             aria-label={`Hapus supplier ${supplier.name}`}
                             title="Hapus supplier"
@@ -311,7 +334,7 @@ export default function SupplierPage() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setDeleteTarget(supplier)}
+                        onClick={() => requestDelete(supplier)}
                         className="grid size-11 place-items-center rounded-[6px] text-muted transition-colors hover:bg-danger-soft hover:text-danger"
                         aria-label={`Hapus supplier ${supplier.name}`}
                       >
@@ -331,12 +354,13 @@ export default function SupplierPage() {
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3 text-[13px] text-muted">
-          <span>Supplier bisa ditautkan ke produk.</span>
-          <span>Perubahan tersimpan di perangkat</span>
+          <span>Supplier yang dipakai produk tidak bisa dihapus.</span>
+          <span>Perubahan tersimpan di perangkat & dikirim otomatis</span>
         </div>
       </section>
 
-      {formOpen && (        <SupplierFormModal
+      {formOpen && (
+        <SupplierFormModal
           key={editing?.id ?? "new"}
           supplier={editing}
           existingSuppliers={suppliers}

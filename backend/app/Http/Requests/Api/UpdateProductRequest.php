@@ -25,17 +25,21 @@ class UpdateProductRequest extends FormRequest
                 return;
             }
 
+            $storeId = $this->user()?->store_id ?? $this->input('store_id');
             $unit = null;
 
             if ($this->exists('unit_id')) {
                 $unitId = $this->input('unit_id');
                 $unit = is_string($unitId)
-                    ? Unit::query()->whereKey($unitId)->value('abbreviation')
+                    ? Unit::query()->where('store_id', $storeId)->whereKey($unitId)->value('abbreviation')
                     : null;
             } else {
                 $product = $this->route('product');
                 if ($product instanceof Product && $product->unit_id) {
-                    $unit = Unit::query()->whereKey($product->unit_id)->value('abbreviation');
+                    $unit = Unit::query()
+                        ->where('store_id', $storeId)
+                        ->whereKey($product->unit_id)
+                        ->value('abbreviation');
                 }
             }
 
@@ -52,7 +56,7 @@ class UpdateProductRequest extends FormRequest
      */
     public function rules(): array
     {
-        $storeId = $this->input('store_id');
+        $storeId = $this->user()?->store_id ?? $this->input('store_id');
         $product = $this->route('product');
         $productId = $product instanceof \App\Models\Product ? $product->id : $product;
 
@@ -77,8 +81,14 @@ class UpdateProductRequest extends FormRequest
                     ->where(fn ($query) => $query->where('store_id', $storeId))
                     ->ignore($productId),
             ],
-            'unit_id' => ['sometimes', 'nullable', 'uuid', Rule::exists('units', 'id')],
+            'unit_id' => [
+                'sometimes',
+                'nullable',
+                'uuid',
+                Rule::exists('units', 'id')->where(fn ($query) => $query->where('store_id', $storeId)),
+            ],
             'category_id' => ['sometimes', 'nullable', 'uuid'],
+            'category' => ['sometimes', 'nullable', 'string', 'max:40'],
             'supplier_id' => [
                 'sometimes',
                 'nullable',

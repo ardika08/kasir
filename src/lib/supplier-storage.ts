@@ -1,7 +1,9 @@
 import { suppliers as seedSuppliers, type Supplier } from "../data/suppliers";
-import { readStorage, writeStorage } from "./storage";
+import { readStorage, resolveStorageKey, writeStorage } from "./storage";
+import { stableUuidFromString } from "./uuid";
 
 export const SUPPLIER_STORAGE_KEY = "kasirpro:suppliers:v1";
+export const SUPPLIERS_CHANGED_EVENT = "kasirpro:suppliers-changed";
 
 type StoredSuppliers = {
   version: 1;
@@ -10,10 +12,10 @@ type StoredSuppliers = {
 
 export function createSupplierId(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return `sup-${crypto.randomUUID()}`;
+    return crypto.randomUUID();
   }
 
-  return `sup-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  return stableUuidFromString(`supplier:${Date.now()}-${Math.random()}`);
 }
 
 export function loadSuppliers(): Supplier[] {
@@ -32,7 +34,30 @@ export function loadSuppliers(): Supplier[] {
   );
 }
 
+function notifySuppliersChanged(): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new Event(SUPPLIERS_CHANGED_EVENT));
+}
+
 export function saveSuppliers(supplierList: Supplier[]): void {
   const payload: StoredSuppliers = { version: 1, suppliers: supplierList };
   writeStorage(SUPPLIER_STORAGE_KEY, payload);
+  notifySuppliersChanged();
+}
+
+export function subscribeSuppliers(listener: () => void): () => void {
+  if (typeof window === "undefined") return () => undefined;
+
+  const handleLocal = () => listener();
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key === resolveStorageKey(SUPPLIER_STORAGE_KEY)) listener();
+  };
+
+  window.addEventListener(SUPPLIERS_CHANGED_EVENT, handleLocal);
+  window.addEventListener("storage", handleStorage);
+
+  return () => {
+    window.removeEventListener(SUPPLIERS_CHANGED_EVENT, handleLocal);
+    window.removeEventListener("storage", handleStorage);
+  };
 }

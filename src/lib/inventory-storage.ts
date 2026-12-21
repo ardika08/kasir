@@ -1,5 +1,6 @@
 import { inventoryProducts, type InventoryProduct } from "../data/inventory";
 import { readStorage, resolveStorageKey, writeStorage } from "./storage";
+import { stableUuidFromString } from "./uuid";
 
 export const INVENTORY_STORAGE_KEY = "kasirpro:inventory:v1";
 export const INVENTORY_CHANGED_EVENT = "kasirpro:inventory-changed";
@@ -11,10 +12,10 @@ type StoredInventory = {
 
 export function createInventoryProductId(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return `prd-${crypto.randomUUID()}`;
+    return crypto.randomUUID();
   }
 
-  return `prd-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  return stableUuidFromString(`product:${Date.now()}-${Math.random()}`);
 }
 
 export function generateSku(categoryId: string): string {
@@ -52,6 +53,7 @@ export function loadInventoryProducts(): InventoryProduct[] {
       isActive: product.isActive ?? true,
       supplierName: product.supplierName ?? null,
       supplierId: product.supplierId ?? null,
+      unitId: product.unitId ?? null,
       imageUrl: product.imageUrl,
     }));
 }

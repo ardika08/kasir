@@ -172,7 +172,7 @@ class SupplierCrudEndpointTest extends TestCase
             ->assertJsonPath('data.supplier_name', 'Nama Baru');
     }
 
-    public function test_deleting_a_supplier_detaches_its_products(): void
+    public function test_deleting_a_supplier_used_by_products_is_rejected_and_unused_is_deleted(): void
     {
         $supplier = Supplier::factory()->create(['store_id' => $this->store->id]);
         $products = Product::factory()->count(2)->create([
@@ -180,15 +180,21 @@ class SupplierCrudEndpointTest extends TestCase
             'supplier_id' => $supplier->id,
         ]);
 
-        $this->deleteJson($this->supplierUrl($supplier))->assertNoContent();
+        $response = $this->deleteJson($this->supplierUrl($supplier));
 
-        $this->assertSoftDeleted('suppliers', ['id' => $supplier->id]);
+        $response->assertUnprocessable()
+            ->assertJsonValidationErrors(['supplier']);
+        $this->assertStringContainsString('2 produk', $response->json('errors.supplier.0'));
+
+        $this->assertDatabaseHas('suppliers', ['id' => $supplier->id, 'deleted_at' => null]);
 
         foreach ($products as $product) {
-            $this->assertNull($product->fresh()->supplier_id);
+            $this->assertSame($supplier->id, $product->fresh()->supplier_id);
         }
 
-        $this->assertSame(2, Product::whereIn('id', $products->pluck('id'))->count());
+        $unused = Supplier::factory()->create(['store_id' => $this->store->id]);
+        $this->deleteJson($this->supplierUrl($unused))->assertNoContent();
+        $this->assertSoftDeleted('suppliers', ['id' => $unused->id]);
     }
 
     /**

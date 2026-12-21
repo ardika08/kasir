@@ -198,7 +198,12 @@ class ReportSummaryEndpointTest extends TestCase
             'timezone' => 'Asia/Jakarta',
         ]);
 
-        $coffee = $this->createProduct('Kopi Susu', 18_000);
+        $coffee = Product::factory()->create([
+            'store_id' => $this->storeId,
+            'name' => 'Kopi Susu',
+            'price' => 18_000,
+            'stock' => 10,
+        ]);
 
         // 18:30 UTC = 19 Oktober 01:30 WIB → masuk laporan tanggal 19 lokal toko.
         $this->postJson('/api/sync/push', [

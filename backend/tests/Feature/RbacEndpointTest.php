@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Product;
 use App\Models\Store;
 use App\Models\Transaction;
+use App\Models\Unit;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -208,6 +209,97 @@ class RbacEndpointTest extends TestCase
                 ->assertOk()
                 ->assertJsonMissing(['id' => $otherProduct->id]);
         }
+    }
+
+    public function test_cross_store_units_are_blocked_for_every_role(): void
+    {
+        $otherStore = Store::factory()->create();
+        $otherUnit = Unit::query()
+            ->where('store_id', $otherStore->id)
+            ->where('abbreviation', 'pcs')
+            ->firstOrFail();
+        $ownUnit = Unit::query()
+            ->where('store_id', $this->storeId)
+            ->where('abbreviation', 'pcs')
+            ->firstOrFail();
+
+        foreach ([User::ROLE_OWNER, User::ROLE_ADMIN, User::ROLE_CASHIER, User::ROLE_WAREHOUSE] as $role) {
+            $this->actAs($role);
+
+            $this->getJson('/api/units/'.$otherUnit->id.'?store_id='.$this->storeId)
+                ->assertNotFound();
+            $this->getJson('/api/units?store_id='.$this->storeId)
+                ->assertOk()
+                ->assertJsonMissing(['id' => $otherUnit->id])
+                ->assertJsonFragment(['id' => $ownUnit->id]);
+
+            if ($role === User::ROLE_CASHIER) {
+                continue;
+            }
+
+            $this->putJson('/api/units/'.$otherUnit->id, [
+                'store_id' => $this->storeId,
+                'name' => 'Bajak Toko Lain',
+                'abbreviation' => 'bajak',
+            ])->assertNotFound();
+
+            $this->deleteJson('/api/units/'.$otherUnit->id, [
+                'store_id' => $this->storeId,
+            ])->assertNotFound();
+
+            $this->postJson('/api/products', [
+                'store_id' => $this->storeId,
+                'name' => 'Produk Satuan Toko Lain',
+                'price' => 5_000,
+                'unit_id' => $otherUnit->id,
+            ])
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors(['unit_id']);
+        }
+
+        $this->assertDatabaseHas('units', [
+            'id' => $otherUnit->id,
+            'store_id' => $otherStore->id,
+            'name' => 'Pieces',
+            'abbreviation' => 'pcs',
+        ]);
+    }
+
+    public function test_sync_rejects_cross_store_unit_references_and_hides_other_store_units(): void
+    {
+        $otherStore = Store::factory()->create();
+        $otherUnit = Unit::query()
+            ->where('store_id', $otherStore->id)
+            ->where('abbreviation', 'pcs')
+            ->firstOrFail();
+        $this->actAs(User::ROLE_OWNER);
+
+        $this->postJson('/api/sync/push', [
+            'store_id' => $this->storeId,
+            'units' => [[
+                'id' => $otherUnit->id,
+                'name' => 'Bajak',
+                'abbreviation' => 'bjk',
+            ]],
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['units.0.id']);
+
+        $this->postJson('/api/sync/push', [
+            'store_id' => $this->storeId,
+            'products' => [[
+                'id' => (string) Str::uuid(),
+                'name' => 'Produk Satuan Luar',
+                'price' => 5_000,
+                'unit_id' => $otherUnit->id,
+            ]],
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['products.0.unit_id']);
+
+        $this->getJson('/api/sync/pull?store_id='.$this->storeId)
+            ->assertOk()
+            ->assertJsonMissing(['id' => $otherUnit->id]);
     }
 
     public function test_transaction_uses_token_user_not_client_supplied_identity(): void

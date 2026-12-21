@@ -60,12 +60,14 @@ export type ApiProduct = {
   unit_name?: string | null;
   unit_abbreviation?: string | null;
   category_id?: string | null;
+  category?: string | null;
   supplier_id?: string | null;
   supplier_name?: string | null;
   name: string;
   sku?: string | null;
   barcode?: string | null;
   price: number;
+  cost_price?: number | null;
   stock: number;
   min_stock: number;
   image_url?: string | null;
@@ -78,9 +80,11 @@ export type ApiProduct = {
 
 export type ApiUnit = {
   id: string;
+  store_id?: string;
   name: string;
   abbreviation: string;
   is_default: boolean;
+  updated_at?: string | null;
 };
 
 export type ApiSupplier = {
@@ -90,7 +94,60 @@ export type ApiSupplier = {
   contact?: string | null;
   notes?: string | null;
   is_default: boolean;
+  updated_at?: string | null;
   deleted_at?: string | null;
+};
+
+export type ApiStockMovement = {
+  id: string;
+  store_id?: string;
+  product_id: string;
+  type: string;
+  quantity: number;
+  stock_before?: number;
+  stock_after?: number;
+  notes?: string | null;
+  occurred_at?: string | null;
+  created_at?: string | null;
+};
+
+export type SyncPushUnit = {
+  id: string;
+  name: string;
+  abbreviation: string;
+  is_default?: boolean;
+};
+
+export type SyncPushSupplier = {
+  id: string;
+  name: string;
+  contact?: string | null;
+  notes?: string | null;
+};
+
+export type SyncPushProduct = {
+  id: string;
+  name: string;
+  sku?: string | null;
+  barcode?: string | null;
+  unit_id?: string | null;
+  category?: string | null;
+  supplier_id?: string | null;
+  price: number;
+  cost_price?: number;
+  stock?: number;
+  min_stock?: number;
+  image_url?: string | null;
+  is_active?: boolean;
+};
+
+export type SyncPushStockMovement = {
+  id: string;
+  product_id: string;
+  type: "restock" | "adjustment";
+  quantity: number;
+  notes?: string | null;
+  occurred_at?: string | null;
 };
 
 export type SyncPushTransaction = {
@@ -136,6 +193,13 @@ export type SyncPushRequest = {
   transactions?: SyncPushTransaction[];
   open_bills?: SyncPushOpenBill[];
   deleted_open_bills?: string[];
+  units?: SyncPushUnit[];
+  deleted_units?: string[];
+  suppliers?: SyncPushSupplier[];
+  products?: SyncPushProduct[];
+  deleted_products?: string[];
+  deleted_suppliers?: string[];
+  stock_movements?: SyncPushStockMovement[];
 };
 
 export type SyncPushResponse = {
@@ -153,6 +217,13 @@ export type SyncPushResponse = {
       id: string;
       status: "deleted" | "existing" | "missing";
     }>;
+    units?: Array<{ id: string; status: string }>;
+    deleted_units?: Array<{ id: string; status: string }>;
+    suppliers?: Array<{ id: string; status: string }>;
+    products?: Array<{ id: string; status: string }>;
+    deleted_products?: Array<{ id: string; status: string }>;
+    deleted_suppliers?: Array<{ id: string; status: string }>;
+    stock_movements?: Array<{ id: string; status: string }>;
   };
   meta: {
     server_time: string;
@@ -205,7 +276,7 @@ export type SyncPullResponse = {
     units: ApiUnit[];
     suppliers: ApiSupplier[];
     products: ApiProduct[];
-    stock_movements: unknown[];
+    stock_movements: ApiStockMovement[];
     open_bills: ApiOpenBill[];
     transactions: unknown[];
   };

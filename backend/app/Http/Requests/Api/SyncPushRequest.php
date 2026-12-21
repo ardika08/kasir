@@ -78,7 +78,10 @@ class SyncPushRequest extends FormRequest
             if (is_array($productsPayload)) {
                 $unitIds = collect($productsPayload)->pluck('unit_id')
                     ->filter(fn ($id) => is_string($id) && Str::isUuid($id))->unique()->values()->all();
-                $units = Unit::query()->whereIn('id', $unitIds)->pluck('abbreviation', 'id');
+                $units = Unit::query()
+                    ->where('store_id', $storeId)
+                    ->whereIn('id', $unitIds)
+                    ->pluck('abbreviation', 'id');
 
                 foreach ($productsPayload as $index => $productPayload) {
                     if (! is_array($productPayload) || ! array_key_exists('stock', $productPayload) || $productPayload['stock'] === null) {
@@ -117,7 +120,10 @@ class SyncPushRequest extends FormRequest
                         $incoming = collect($this->input('products', []))
                             ->first(fn ($row) => is_array($row) && ($row['id'] ?? null) === ($movement['product_id'] ?? null));
                         if (is_array($incoming) && is_string($incoming['unit_id'] ?? null)) {
-                            $incomingUnit = Unit::query()->whereKey($incoming['unit_id'])->value('abbreviation');
+                            $incomingUnit = Unit::query()
+                                ->where('store_id', $storeId)
+                                ->whereKey($incoming['unit_id'])
+                                ->value('abbreviation');
                             $unit = is_string($incomingUnit) ? $incomingUnit : null;
                         }
                     }
@@ -205,6 +211,7 @@ class SyncPushRequest extends FormRequest
             'products.*.barcode' => ['nullable', 'string', 'max:64'],
             'products.*.unit_id' => ['nullable', 'uuid'],
             'products.*.category_id' => ['nullable', 'uuid'],
+            'products.*.category' => ['nullable', 'string', 'max:40'],
             'products.*.supplier_id' => ['nullable', 'uuid'],
             'products.*.price' => ['required', 'numeric', 'min:0'],
             'products.*.cost_price' => ['nullable', 'numeric', 'min:0'],
@@ -223,6 +230,8 @@ class SyncPushRequest extends FormRequest
             'stock_movements.*.notes' => ['nullable', 'string', 'max:500'],
             'stock_movements.*.occurred_at' => ['nullable', 'date'],
 
+            'deleted_units' => ['nullable', 'array', 'max:100'],
+            'deleted_units.*' => ['uuid'],
             'deleted_products' => ['nullable', 'array', 'max:100'],
             'deleted_products.*' => ['uuid'],
             'deleted_suppliers' => ['nullable', 'array', 'max:100'],

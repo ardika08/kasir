@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Product;
+use App\Models\Store;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -17,7 +18,7 @@ class ProductSearchEndpointTest extends TestCase
     {
         parent::setUp();
 
-        $this->storeId = (string) Str::uuid();
+        $this->storeId = Store::factory()->create()->id;
         $this->authenticate($this->storeId);
     }
 
@@ -139,15 +140,15 @@ class ProductSearchEndpointTest extends TestCase
             ->assertJsonValidationErrors(['q']);
     }
 
-    public function test_product_resource_does_not_expose_cost_price(): void
+    public function test_product_resource_exposes_cost_price_for_catalog_sync(): void
     {
         $this->createProduct('Kopi Susu', '1111111111111', 'KOP-001');
 
         $response = $this->getJson($this->url(['q' => 'kopi']));
 
-        $response->assertOk();
-        $this->assertArrayNotHasKey('cost_price', $response->json('data.0'));
-        $this->assertEquals(18_000.0, $response->json('data.0.price'));
+        $response->assertOk()
+            ->assertJsonPath('data.0.cost_price', 12_000)
+            ->assertJsonPath('data.0.price', 18_000);
     }
 
     private function createProduct(
@@ -162,6 +163,7 @@ class ProductSearchEndpointTest extends TestCase
             'barcode' => $barcode,
             'sku' => $sku,
             'price' => 18_000,
+            'cost_price' => 12_000,
             'stock' => 40,
             'is_active' => $active,
         ]);

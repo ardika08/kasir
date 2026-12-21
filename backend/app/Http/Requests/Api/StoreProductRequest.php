@@ -24,8 +24,11 @@ class StoreProductRequest extends FormRequest
                 return;
             }
 
+            $storeId = $this->user()?->store_id ?? $this->input('store_id');
             $unitId = $this->input('unit_id');
-            $unit = is_string($unitId) ? Unit::query()->whereKey($unitId)->value('abbreviation') : null;
+            $unit = is_string($unitId)
+                ? Unit::query()->where('store_id', $storeId)->whereKey($unitId)->value('abbreviation')
+                : null;
             $error = Quantity::nonNegativeError($stock, is_string($unit) ? $unit : null);
 
             if ($error !== null) {
@@ -39,7 +42,7 @@ class StoreProductRequest extends FormRequest
      */
     public function rules(): array
     {
-        $storeId = $this->input('store_id');
+        $storeId = $this->user()?->store_id ?? $this->input('store_id');
 
         return [
             'store_id' => ['required', 'uuid'],
@@ -60,8 +63,13 @@ class StoreProductRequest extends FormRequest
                     fn ($query) => $query->where('store_id', $storeId),
                 ),
             ],
-            'unit_id' => ['nullable', 'uuid', Rule::exists('units', 'id')],
+            'unit_id' => [
+                'nullable',
+                'uuid',
+                Rule::exists('units', 'id')->where(fn ($query) => $query->where('store_id', $storeId)),
+            ],
             'category_id' => ['nullable', 'uuid'],
+            'category' => ['nullable', 'string', 'max:40'],
             'supplier_id' => [
                 'nullable',
                 'uuid',

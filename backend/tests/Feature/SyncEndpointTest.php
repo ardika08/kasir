@@ -7,6 +7,7 @@ use App\Models\OpenBillItem;
 use App\Models\Payment;
 use App\Models\Product;
 use App\Models\StockMovement;
+use App\Models\Store;
 use App\Models\Supplier;
 use App\Models\Transaction;
 use App\Models\TransactionItem;
@@ -27,7 +28,7 @@ class SyncEndpointTest extends TestCase
     {
         parent::setUp();
 
-        $this->storeId = (string) Str::uuid();
+        $this->storeId = Store::factory()->create()->id;
         $this->authenticate($this->storeId);
     }
 
@@ -692,7 +693,58 @@ class SyncEndpointTest extends TestCase
 
         $this->assertSoftDeleted('products', ['id' => $product->id]);
         $this->assertSoftDeleted('suppliers', ['id' => $supplier->id]);
-        $this->assertNull($product->fresh()->supplier_id);
+        $this->assertSame($supplier->id, $product->fresh()->supplier_id);
+    }
+
+    public function test_it_rejects_deleting_a_supplier_still_used_by_products(): void
+    {
+        $supplier = Supplier::factory()->create(['store_id' => $this->storeId]);
+        Product::factory()->create([
+            'store_id' => $this->storeId,
+            'supplier_id' => $supplier->id,
+        ]);
+
+        $this->postJson('/api/sync/push', [
+            'store_id' => $this->storeId,
+            'deleted_suppliers' => [$supplier->id],
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['supplier']);
+
+        $this->assertDatabaseHas('suppliers', ['id' => $supplier->id, 'deleted_at' => null]);
+    }
+
+    public function test_it_deletes_unused_units_and_rejects_used_units(): void
+    {
+        $used = Unit::where('store_id', $this->storeId)->where('abbreviation', 'pcs')->firstOrFail();
+        Product::factory()->create([
+            'store_id' => $this->storeId,
+            'unit_id' => $used->id,
+        ]);
+
+        $this->postJson('/api/sync/push', [
+            'store_id' => $this->storeId,
+            'deleted_units' => [$used->id],
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['unit']);
+
+        $this->assertDatabaseHas('units', ['id' => $used->id]);
+
+        $unused = Unit::factory()->create([
+            'store_id' => $this->storeId,
+            'name' => 'Lusin',
+            'abbreviation' => 'lusin',
+        ]);
+
+        $this->postJson('/api/sync/push', [
+            'store_id' => $this->storeId,
+            'deleted_units' => [$unused->id],
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.deleted_units.0.status', 'deleted');
+
+        $this->assertDatabaseMissing('units', ['id' => $unused->id]);
     }
 
     private function createProduct(string $name, int $price): Product

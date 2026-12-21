@@ -1,7 +1,9 @@
 import { units as seedUnits, type UnitOption } from "../data/units";
-import { readStorage, writeStorage } from "./storage";
+import { readStorage, resolveStorageKey, writeStorage } from "./storage";
+import { stableUuidFromString } from "./uuid";
 
 export const UNIT_STORAGE_KEY = "kasirpro:units:v1";
+export const UNITS_CHANGED_EVENT = "kasirpro:units-changed";
 
 type StoredUnits = {
   version: 1;
@@ -10,10 +12,10 @@ type StoredUnits = {
 
 export function createUnitId(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return `unit-${crypto.randomUUID()}`;
+    return crypto.randomUUID();
   }
 
-  return `unit-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  return stableUuidFromString(`unit:${Date.now()}-${Math.random()}`);
 }
 
 export function loadUnits(): UnitOption[] {
@@ -33,7 +35,30 @@ export function loadUnits(): UnitOption[] {
   );
 }
 
+function notifyUnitsChanged(): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new Event(UNITS_CHANGED_EVENT));
+}
+
 export function saveUnits(units: UnitOption[]): void {
   const payload: StoredUnits = { version: 1, units };
   writeStorage(UNIT_STORAGE_KEY, payload);
+  notifyUnitsChanged();
+}
+
+export function subscribeUnits(listener: () => void): () => void {
+  if (typeof window === "undefined") return () => undefined;
+
+  const handleLocal = () => listener();
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key === resolveStorageKey(UNIT_STORAGE_KEY)) listener();
+  };
+
+  window.addEventListener(UNITS_CHANGED_EVENT, handleLocal);
+  window.addEventListener("storage", handleStorage);
+
+  return () => {
+    window.removeEventListener(UNITS_CHANGED_EVENT, handleLocal);
+    window.removeEventListener("storage", handleStorage);
+  };
 }

@@ -83,6 +83,7 @@ class ProductController extends Controller
             'store_id' => $storeId,
             'unit_id' => $data['unit_id'] ?? null,
             'category_id' => $data['category_id'] ?? null,
+            'category' => $data['category'] ?? null,
             'supplier_id' => $data['supplier_id'] ?? null,
             'name' => $data['name'],
             'sku' => $data['sku'] ?? null,
@@ -138,6 +139,7 @@ class ProductController extends Controller
         $optional = [
             'unit_id',
             'category_id',
+            'category',
             'supplier_id',
             'name',
             'barcode',

@@ -22,10 +22,11 @@ class UpdateUnitRequest extends FormRequest
     }
 
     /**
-     * @return array<string, array<int, string>>
+     * @return array<string, array<int, mixed>>
      */
     public function rules(): array
     {
+        $storeId = $this->user()?->store_id;
         $unit = $this->route('unit');
         $unitId = $unit instanceof \App\Models\Unit ? $unit->id : $unit;
 
@@ -35,7 +36,9 @@ class UpdateUnitRequest extends FormRequest
                 'required',
                 'string',
                 'max:40',
-                Rule::unique('units', 'name')->ignore($unitId),
+                Rule::unique('units', 'name')
+                    ->where(fn ($query) => $query->where('store_id', $storeId))
+                    ->ignore($unitId),
             ],
             'abbreviation' => [
                 'sometimes',
@@ -43,7 +46,9 @@ class UpdateUnitRequest extends FormRequest
                 'string',
                 'max:10',
                 'regex:/^[a-z0-9]+$/',
-                Rule::unique('units', 'abbreviation')->ignore($unitId),
+                Rule::unique('units', 'abbreviation')
+                    ->where(fn ($query) => $query->where('store_id', $storeId))
+                    ->ignore($unitId),
             ],
         ];
     }

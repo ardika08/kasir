@@ -14,6 +14,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class SupplierController extends Controller
 {
@@ -93,12 +94,18 @@ class SupplierController extends Controller
     {
         $this->ensureStore($request, $supplier);
 
-        DB::transaction(function () use ($supplier) {
-            Product::withTrashed()
-                ->where('store_id', $supplier->store_id)
-                ->where('supplier_id', $supplier->id)
-                ->update(['supplier_id' => null]);
+        $usageCount = Product::query()
+            ->where('store_id', $supplier->store_id)
+            ->where('supplier_id', $supplier->id)
+            ->count();
 
+        if ($usageCount > 0) {
+            throw ValidationException::withMessages([
+                'supplier' => "Supplier \"{$supplier->name}\" masih dipakai oleh {$usageCount} produk dan tidak bisa dihapus.",
+            ]);
+        }
+
+        DB::transaction(function () use ($supplier) {
             $supplier->delete();
         });
 

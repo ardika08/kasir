@@ -7,6 +7,8 @@ import { categories } from "../../data/mock";
 import type { ProductFormValues } from "../../hooks/useInventory";
 import { useUnits } from "../../hooks/useUnits";
 import { useSuppliers } from "../../hooks/useSuppliers";
+import { allowsDecimalQty } from "../../lib/cart";
+import { formatNumber } from "../../lib/format";
 
 type ProductFormModalProps = {
   product: InventoryProduct | null;
@@ -16,10 +18,11 @@ type ProductFormModalProps = {
 };
 
 type FormErrors = Partial<
-  Record<"name" | "price" | "costPrice" | "stock" | "minStock" | "sku" | "barcode", string>
+  Record<"name" | "price" | "costPrice" | "stock" | "minStock" | "sku" | "barcode" | "movement", string>
 >;
+type MovementMode = "" | "in" | "out" | "adjust";
 
-const categoryOptions = categories.filter((category) => category.id !== "all");
+const baseCategoryOptions = categories.filter((category) => category.id !== "all");
 
 export default function ProductFormModal({
   product,
@@ -27,11 +30,20 @@ export default function ProductFormModal({
   onDelete,
   onClose,
 }: ProductFormModalProps) {
+  const { units } = useUnits();
+  const { suppliers } = useSuppliers();
+
   const [name, setName] = useState(product?.name ?? "");
   const [sku, setSku] = useState(product?.sku ?? "");
   const [barcode, setBarcode] = useState(product?.barcode ?? "");
-  const [categoryId, setCategoryId] = useState(product?.categoryId ?? categoryOptions[0]?.id ?? "makanan");
-  const [unit, setUnit] = useState(product?.unit ?? "pcs");
+  const [categoryId, setCategoryId] = useState(product?.categoryId ?? baseCategoryOptions[0]?.id ?? "makanan");
+  const [unitId, setUnitId] = useState(() => {
+    if (product?.unitId && units.some((unit) => unit.id === product.unitId)) {
+      return product.unitId;
+    }
+    const byAbbreviation = units.find((unit) => unit.abbreviation === product?.unit);
+    return byAbbreviation?.id ?? units[0]?.id ?? "";
+  });
   const [price, setPrice] = useState(product ? String(product.price) : "");
   const [costPrice, setCostPrice] = useState(product ? String(product.costPrice) : "");
   const [stock, setStock] = useState(product ? String(product.stock) : "0");
@@ -39,16 +51,24 @@ export default function ProductFormModal({
   const [isActive, setIsActive] = useState(product?.isActive ?? true);
   const emoji = product?.emoji ?? "📦";
   const [imageUrl, setImageUrl] = useState<string | undefined>(product?.imageUrl);
+  const [movementMode, setMovementMode] = useState<MovementMode>("");
+  const [movementQty, setMovementQty] = useState("");
+  const [movementNotes, setMovementNotes] = useState("");
   const [errors, setErrors] = useState<FormErrors>({});
   const [imageError, setImageError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const { units } = useUnits();
-  const { suppliers } = useSuppliers();
   const [supplierId, setSupplierId] = useState(
     product?.supplierId ?? suppliers.find((supplier) => supplier.name === product?.supplierName)?.id ?? "",
   );
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const selectedUnit = units.find((unit) => unit.id === unitId);
+  const unitAbbreviation = selectedUnit?.abbreviation ?? product?.unit ?? "";
+  const unitAllowsDecimal = allowsDecimalQty(unitAbbreviation);
+  const categoryOptions = baseCategoryOptions.some((category) => category.id === categoryId)
+    ? baseCategoryOptions
+    : [...baseCategoryOptions, { id: categoryId, name: categoryId === "lainnya" ? "Lainnya" : categoryId }];
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -112,8 +132,14 @@ export default function ProductFormModal({
       nextErrors.costPrice = "Harga beli tidak boleh negatif.";
     }
 
-    if (!Number.isFinite(stockValue) || stockValue < 0 || !Number.isInteger(stockValue)) {
-      nextErrors.stock = "Stok harus berupa bilangan bulat 0 atau lebih.";
+    if (!product) {
+      if (!Number.isFinite(stockValue) || stockValue < 0) {
+        nextErrors.stock = "Stok harus berupa angka 0 atau lebih.";
+      } else if (!unitAllowsDecimal && !Number.isInteger(stockValue)) {
+        nextErrors.stock = "Stok harus berupa bilangan bulat 0 atau lebih.";
+      } else if (unitAllowsDecimal && Math.round(stockValue * 1000) !== stockValue * 1000) {
+        nextErrors.stock = "Stok maksimal 3 angka desimal.";
+      }
     }
 
     if (
@@ -127,6 +153,46 @@ export default function ProductFormModal({
     if (sku.trim().length > 64) nextErrors.sku = "SKU maksimal 64 karakter.";
     if (barcode.trim().length > 64) nextErrors.barcode = "Barcode maksimal 64 karakter.";
 
+    let stockMovement: ProductFormValues["stockMovement"] = null;
+    if (product && movementMode !== "") {
+      const movementValue = movementQty.trim() === "" ? Number.NaN : Number(movementQty);
+      if (!Number.isFinite(movementValue)) {
+        nextErrors.movement = "Jumlah pergerakan stok wajib berupa angka.";
+      } else if (!unitAllowsDecimal && !Number.isInteger(movementValue)) {
+        nextErrors.movement = "Jumlah pergerakan stok harus bilangan bulat untuk satuan ini.";
+      } else if (movementMode === "in" && movementValue <= 0) {
+        nextErrors.movement = "Jumlah stok masuk harus lebih dari 0.";
+      } else if (movementMode === "out" && movementValue <= 0) {
+        nextErrors.movement = "Jumlah stok keluar harus lebih dari 0.";
+      } else if (movementMode === "adjust" && Math.abs(movementValue) < 0.0005) {
+        nextErrors.movement = "Selisih koreksi stok tidak boleh 0.";
+      } else if (movementMode === "adjust" && product.stock + movementValue < 0) {
+        nextErrors.movement = `Stok tidak mencukupi. Sisa stok saat ini ${formatNumber(product.stock, 3)}.`;
+      } else if (movementMode === "out" && movementValue > product.stock) {
+        nextErrors.movement = `Stok tidak mencukupi. Sisa stok saat ini ${formatNumber(product.stock, 3)}.`;
+      } else if (Math.round(Math.abs(movementValue) * 1000) !== Math.abs(movementValue) * 1000) {
+        nextErrors.movement = "Jumlah pergerakan stok maksimal 3 angka desimal.";
+      } else if (movementMode === "in") {
+        stockMovement = {
+          type: "restock",
+          quantity: Math.abs(movementValue),
+          notes: movementNotes.trim() || undefined,
+        };
+      } else if (movementMode === "out") {
+        stockMovement = {
+          type: "adjustment",
+          quantity: -Math.abs(movementValue),
+          notes: movementNotes.trim() || undefined,
+        };
+      } else {
+        stockMovement = {
+          type: "adjustment",
+          quantity: movementValue,
+          notes: movementNotes.trim() || undefined,
+        };
+      }
+    }
+
     setErrors(nextErrors);
 
     if (Object.keys(nextErrors).length > 0) return;
@@ -136,16 +202,18 @@ export default function ProductFormModal({
       sku: sku.trim(),
       barcode: barcode.trim(),
       categoryId,
-      unit,
+      unitId,
+      unit: unitAbbreviation,
       price: priceValue,
       costPrice: costValue,
-      stock: stockValue,
+      stock: product ? product.stock : stockValue,
       minStock: minStockValue,
       isActive,
       emoji,
       imageUrl,
       supplierId: supplierId || null,
       supplierName: suppliers.find((supplier) => supplier.id === supplierId)?.name ?? null,
+      stockMovement,
     });
   };
 
@@ -185,7 +253,7 @@ export default function ProductFormModal({
             </h2>
             <p className="mt-0.5 text-[13px] text-muted">
               {product
-                ? "Perbarui informasi produk dan stoknya."
+                ? "Perbarui informasi produk. Perubahan stok dicatat lewat pergerakan stok."
                 : "Lengkapi data produk dagangan baru."}
             </p>
           </div>
@@ -287,12 +355,12 @@ export default function ProductFormModal({
             <label className="block">
               <span className={labelClass}>Satuan</span>
               <select
-                value={unit}
-                onChange={(event) => setUnit(event.target.value)}
+                value={unitId}
+                onChange={(event) => setUnitId(event.target.value)}
                 className={`mt-1.5 ${inputClass()}`}
               >
                 {units.map((item) => (
-                  <option key={item.id} value={item.abbreviation}>
+                  <option key={item.id} value={item.id}>
                     {item.name} ({item.abbreviation})
                   </option>
                 ))}
@@ -358,23 +426,40 @@ export default function ProductFormModal({
           </div>
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <label className="block">
-              <span className={labelClass}>{product ? "Stok saat ini" : "Stok awal"}</span>
-              <input
-                type="number"
-                min={0}
-                value={stock}
-                onChange={(event) => setStock(event.target.value)}
-                className={`mt-1.5 ${inputClass(errors.stock)}`}
-              />
-              {fieldError(errors.stock)}
-            </label>
+            {product ? (
+              <div className="block">
+                <span className={labelClass}>Stok saat ini</span>
+                <div className="mt-1.5 flex h-11 items-center justify-between rounded-[6px] border border-line bg-surface-muted/60 px-3">
+                  <span className="text-[15px] font-bold tabular">
+                    {formatNumber(product.stock, 3)}
+                  </span>
+                  <span className="text-[13px] text-muted">{unitAbbreviation}</span>
+                </div>
+                <p className="mt-1.5 text-[13px] text-muted">
+                  Stok tidak diedit langsung; gunakan pergerakan stok di bawah.
+                </p>
+              </div>
+            ) : (
+              <label className="block">
+                <span className={labelClass}>Stok awal</span>
+                <input
+                  type="number"
+                  min={0}
+                  step={unitAllowsDecimal ? "0.001" : "1"}
+                  value={stock}
+                  onChange={(event) => setStock(event.target.value)}
+                  className={`mt-1.5 ${inputClass(errors.stock)}`}
+                />
+                {fieldError(errors.stock)}
+              </label>
+            )}
 
             <label className="block">
               <span className={labelClass}>Batas stok minimum</span>
               <input
                 type="number"
                 min={0}
+                step="1"
                 value={minStock}
                 onChange={(event) => setMinStock(event.target.value)}
                 className={`mt-1.5 ${inputClass(errors.minStock)}`}
@@ -385,6 +470,71 @@ export default function ProductFormModal({
               </p>
             </label>
           </div>
+
+          {product && (
+            <div className="mt-4 rounded-[6px] border border-line p-3">
+              <p className="text-[14px] font-semibold">Pergerakan stok (opsional)</p>
+              <p className="mt-0.5 text-[13px] leading-relaxed text-muted">
+                Catat stok masuk, stok keluar, atau koreksi stok tanpa mengubah stok langsung.
+              </p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <label className="block">
+                  <span className={labelClass}>Jenis pergerakan</span>
+                  <select
+                    value={movementMode}
+                    onChange={(event) => {
+                      setMovementMode(event.target.value as MovementMode);
+                      setMovementQty("");
+                    }}
+                    className={`mt-1.5 ${inputClass(errors.movement)}`}
+                  >
+                    <option value="">Tidak mengubah stok</option>
+                    <option value="in">Stok masuk</option>
+                    <option value="out">Stok keluar</option>
+                    <option value="adjust">Koreksi stok (selisih)</option>
+                  </select>
+                </label>
+
+                {movementMode !== "" && (
+                  <label className="block">
+                    <span className={labelClass}>
+                      {movementMode === "in"
+                        ? "Jumlah masuk"
+                        : movementMode === "out"
+                          ? "Jumlah keluar"
+                          : "Selisih koreksi"}
+                    </span>
+                    <input
+                      type="number"
+                      step={unitAllowsDecimal ? "0.001" : "1"}
+                      value={movementQty}
+                      onChange={(event) => setMovementQty(event.target.value)}
+                      placeholder={movementMode === "adjust" ? "Contoh: -2 atau 3" : "0"}
+                      className={`mt-1.5 ${inputClass(errors.movement)}`}
+                    />
+                  </label>
+                )}
+              </div>
+              {movementMode !== "" && (
+                <label className="mt-3 block">
+                  <span className={labelClass}>Catatan (opsional)</span>
+                  <input
+                    value={movementNotes}
+                    onChange={(event) => setMovementNotes(event.target.value)}
+                    maxLength={500}
+                    placeholder="Contoh: kulakan mingguan"
+                    className={`mt-1.5 ${inputClass()}`}
+                  />
+                </label>
+              )}
+              {movementMode === "adjust" && (
+                <p className="mt-1.5 text-[13px] text-muted">
+                  Gunakan angka negatif untuk mengurangi stok, positif untuk menambah.
+                </p>
+              )}
+              {fieldError(errors.movement)}
+            </div>
+          )}
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <label className="block">

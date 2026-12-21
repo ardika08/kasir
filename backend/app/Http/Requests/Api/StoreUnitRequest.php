@@ -20,18 +20,25 @@ class StoreUnitRequest extends FormRequest
     }
 
     /**
-     * @return array<string, array<int, string>>
+     * @return array<string, array<int, mixed>>
      */
     public function rules(): array
     {
+        $storeId = $this->user()?->store_id;
+
         return [
-            'name' => ['required', 'string', 'max:40', Rule::unique('units', 'name')],
+            'name' => [
+                'required',
+                'string',
+                'max:40',
+                Rule::unique('units', 'name')->where(fn ($query) => $query->where('store_id', $storeId)),
+            ],
             'abbreviation' => [
                 'required',
                 'string',
                 'max:10',
                 'regex:/^[a-z0-9]+$/',
-                Rule::unique('units', 'abbreviation'),
+                Rule::unique('units', 'abbreviation')->where(fn ($query) => $query->where('store_id', $storeId)),
             ],
         ];
     }

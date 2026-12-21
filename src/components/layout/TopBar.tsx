@@ -16,6 +16,7 @@ import { getInitials } from "../../lib/format";
 import { useOnlineStatus } from "../../lib/hooks";
 import { todayLabel } from "../../data/mock";
 import { loadSyncQueue } from "../../lib/sync-queue";
+import { syncFailureLabels } from "../../lib/sync-errors";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import TopBarStore from "./TopBarStore";
 import SyncFailedDialog from "./SyncFailedDialog";
@@ -29,14 +30,7 @@ export default function TopBar({ theme, onToggleTheme }: TopBarProps) {
   const online = useOnlineStatus();
   const navigate = useNavigate();
   const { pendingCount, failedCount, failedItems } = useSyncQueue();
-  const failedHasOpenBill = failedItems.some((item) => item.type !== "transaction");
-  const failedHasTransaction = failedItems.some((item) => item.type === "transaction");
-  const failedLabel =
-    failedHasOpenBill && failedHasTransaction
-      ? "transaksi & Open Bill"
-      : failedHasOpenBill
-        ? "Open Bill"
-        : "transaksi";
+  const failedLabel = syncFailureLabels(failedItems).join(" & ") || "data";
   const { currentUser, role, reauthRequired, logout } = useCurrentUser();
   const [menuOpen, setMenuOpen] = useState(false);
   const [failedDialogOpen, setFailedDialogOpen] = useState(false);
@@ -122,7 +116,7 @@ export default function TopBar({ theme, onToggleTheme }: TopBarProps) {
     ) : !online ? (
       <span
         className={`${className} items-center gap-1.5 whitespace-nowrap text-[14px] font-semibold text-warning`}
-        title="Aplikasi tetap berjalan tanpa internet. Transaksi & Open Bill dikirim otomatis saat online."
+        title="Aplikasi tetap berjalan tanpa internet. Perubahan transaksi, Open Bill, produk, satuan, supplier, dan stok dikirim otomatis saat online."
       >
         <WifiOff className="size-4" aria-hidden />
         Offline
@@ -131,7 +125,7 @@ export default function TopBar({ theme, onToggleTheme }: TopBarProps) {
     ) : pendingCount > 0 ? (
       <span
         className={`${className} items-center gap-1.5 whitespace-nowrap text-[14px] font-semibold text-brand`}
-        title="Transaksi & Open Bill dikirim ke cloud secara otomatis."
+        title="Perubahan transaksi, Open Bill, produk, satuan, supplier, dan stok dikirim ke cloud secara otomatis."
       >
         <CloudUpload className="size-4" aria-hidden />
         <span className="tabular">{pendingCount} belum terkirim</span>
@@ -139,7 +133,7 @@ export default function TopBar({ theme, onToggleTheme }: TopBarProps) {
     ) : (
       <span
         className={`${className} items-center gap-1.5 whitespace-nowrap text-[14px] font-medium text-muted`}
-        title="Semua transaksi & Open Bill sudah tersinkron."
+        title="Semua perubahan sudah tersinkron."
       >
         <Cloud className="size-4 text-success" aria-hidden />
         Tersinkron
@@ -226,7 +220,7 @@ export default function TopBar({ theme, onToggleTheme }: TopBarProps) {
     {logoutConfirmOpen && (
       <ConfirmDialog
         title="Keluar dengan antrean belum terkirim?"
-        message={`Masih ada ${logoutCount} data transaksi atau Open Bill yang belum terkirim. Data itu tetap tersimpan di perangkat ini dan akan dikirim setelah Anda masuk lagi dengan akun toko yang sama.`}
+        message={`Masih ada ${logoutCount} data perubahan yang belum terkirim. Data itu tetap tersimpan di perangkat ini dan akan dikirim setelah Anda masuk lagi dengan akun toko yang sama.`}
         confirmLabel="Keluar, simpan antrean"
         onConfirm={() => void performLogout()}
         onClose={() => setLogoutConfirmOpen(false)}

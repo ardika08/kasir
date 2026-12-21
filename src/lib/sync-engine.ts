@@ -5,16 +5,27 @@ import {
   syncPush,
   type ApiOpenBill,
   type ApiProduct,
+  type ApiSupplier,
+  type ApiUnit,
   type SyncPushOpenBill,
+  type SyncPushProduct,
   type SyncPushRequest,
+  type SyncPushSupplier,
+  type SyncPushUnit,
   type SyncPushTransaction,
 } from "./api";
 import {
   applyPulledCatalog,
+  applyPulledSuppliers,
+  applyPulledUnits,
+  emptyPendingCatalogState,
   isUuid,
   resolveBackendProductId,
-  type PendingStockItem,
+  resolveBackendSupplierId,
+  resolveBackendUnitId,
+  type PendingCatalogState,
 } from "./catalog";
+import { stableUuidFromString } from "./uuid";
 import {
   applyPulledOpenBills,
   ensureOpenBillsQueued,
@@ -26,7 +37,7 @@ import {
   removeSyncItem,
   type SyncQueueItem,
 } from "./sync-queue";
-import { getAuthStoreId, getAuthToken, isReauthRequired } from "./auth-session";
+import { getAuthStoreId, getAuthToken, isReauthRequired, loadAuthSession } from "./auth-session";
 
 const SYNC_INTERVAL_MS = 15_000;
 const INITIAL_BACKOFF_MS = 2_000;
@@ -67,21 +78,19 @@ function hasRetryablePending(): boolean {
   return loadSyncQueue().some((item) => item.status !== "failed");
 }
 
-export function stableUuidFromString(input: string): string {
-  // UUID deterministik untuk item antrean lama yang belum menyimpan id transaksi.
-  let hash = 2166136261;
-  const bytes: number[] = [];
-  for (let round = 0; round < 4; round++) {
-    for (let i = 0; i < input.length; i++) {
-      hash ^= input.charCodeAt(i) + round;
-      hash = Math.imul(hash, 16777619) >>> 0;
-    }
-    bytes.push((hash >>> 24) & 0xff, (hash >>> 16) & 0xff, (hash >>> 8) & 0xff, hash & 0xff);
-  }
-  bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  const hex = bytes.map((byte) => byte.toString(16).padStart(2, "0")).join("");
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+export { stableUuidFromString };
+
+function asString(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+function asNumber(value: unknown): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value !== null && typeof value === "object" ? (value as Record<string, unknown>) : {};
 }
 
 type QueuedItem = {
@@ -234,47 +243,255 @@ function toBackendOpenBill(item: SyncQueueItem): SyncPushOpenBill {
   };
 }
 
-function buildPushRequest(item: SyncQueueItem): SyncPushRequest {
-  if (item.type === "open_bill_upsert") {
-    return {
-      store_id: getStoreId(),
-      open_bills: [toBackendOpenBill(item)],
-    };
+function resolveDeleteBackendId(
+  payload: Record<string, unknown>,
+  localId: string,
+  kind: "unit" | "supplier" | "product",
+): string {
+  if (kind === "unit") {
+    const mapped = resolveBackendUnitId(localId);
+    const stored = asString(payload.backendId);
+    return mapped || (isUuid(stored) ? stored : mapped);
   }
-
-  if (item.type === "open_bill_delete") {
-    const payload = (item.payload ?? {}) as QueuedPayload;
-    if (typeof payload.id !== "string" || !isUuid(payload.id)) {
-      throw new Error("ID Open Bill tidak valid.");
-    }
-    return {
-      store_id: getStoreId(),
-      deleted_open_bills: [payload.id],
-    };
+  if (kind === "supplier") {
+    const mapped = resolveBackendSupplierId(localId);
+    const stored = asString(payload.backendId);
+    return mapped || (isUuid(stored) ? stored : mapped);
   }
+  const mapped = resolveBackendProductId(localId);
+  const stored = asString(payload.backendId);
+  return mapped || (isUuid(stored) ? stored : mapped);
+}
 
+function toBackendUnit(item: SyncQueueItem): SyncPushUnit {
+  const payload = asRecord(item.payload);
+  const unit = asRecord(payload.unit ?? payload);
+  const localId = asString(unit.id);
+  if (!localId) throw new Error("ID satuan tidak valid.");
   return {
-    store_id: getStoreId(),
-    transactions: [toBackendTransaction(item)],
+    id: resolveBackendUnitId(localId),
+    name: asString(unit.name).trim(),
+    abbreviation: asString(unit.abbreviation).trim().toLowerCase(),
+    is_default: Boolean(unit.isDefault),
   };
 }
 
-function collectPendingStockItems(): PendingStockItem[] {
-  const result: PendingStockItem[] = [];
+function toBackendSupplier(item: SyncQueueItem): SyncPushSupplier {
+  const payload = asRecord(item.payload);
+  const supplier = asRecord(payload.supplier ?? payload);
+  const localId = asString(supplier.id);
+  if (!localId) throw new Error("ID supplier tidak valid.");
+  const contact = asString(supplier.contact).trim();
+  const notes = asString(supplier.notes).trim();
+  return {
+    id: resolveBackendSupplierId(localId),
+    name: asString(supplier.name).trim(),
+    contact: contact === "" ? null : contact,
+    notes: notes === "" ? null : notes,
+  };
+}
+
+function toBackendProduct(item: SyncQueueItem) {
+  const payload = asRecord(item.payload);
+  const product = asRecord(payload.product ?? payload);
+  const localId = asString(product.id);
+  if (!localId) throw new Error("ID produk tidak valid.");
+
+  const unitRef = asString(product.unitId) || asString(product.unit);
+  const supplierRef = asString(product.supplierId);
+  const category = asString(product.categoryId).trim();
+  const imageUrl = asString(product.imageUrl).trim();
+  const safeImageUrl =
+    imageUrl !== "" && imageUrl.length <= 2048 && /^https?:\/\//i.test(imageUrl)
+      ? imageUrl
+      : null;
+
+  const body: SyncPushProduct = {
+    id: resolveBackendProductId(localId),
+    name: asString(product.name).trim(),
+    sku: asString(product.sku).trim() || null,
+    barcode: asString(product.barcode).trim() || null,
+    unit_id: unitRef ? resolveBackendUnitId(unitRef) : null,
+    category:
+      category !== "" && category !== "all" && category !== "lainnya" ? category : null,
+    supplier_id: supplierRef ? resolveBackendSupplierId(supplierRef) : null,
+    price: asNumber(product.price),
+    cost_price: asNumber(product.costPrice),
+    min_stock: Math.max(0, Math.round(asNumber(product.minStock))),
+    image_url: safeImageUrl,
+    is_active: product.isActive !== false,
+  };
+
+  if (Boolean(payload.isNew)) {
+    body.stock = Math.max(0, asNumber(product.stock));
+  }
+
+  return body;
+}
+
+function toBackendStockMovement(item: SyncQueueItem) {
+  const payload = asRecord(item.payload);
+  const localProductId = asString(payload.productId);
+  if (!localProductId) throw new Error("Produk untuk pergerakan stok tidak valid.");
+
+  const rawId = asString(payload.id);
+  const movementId = isUuid(rawId) ? rawId : stableUuidFromString(`movement:${item.id}`);
+  const type = asString(payload.type) === "restock" ? "restock" : "adjustment";
+  const notes = asString(payload.notes).trim();
+  const occurredAt = asString(payload.occurredAt);
+
+  return {
+    id: movementId,
+    product_id: resolveBackendProductId(localProductId),
+    type: type as "restock" | "adjustment",
+    quantity: type === "restock" ? Math.abs(asNumber(payload.quantity)) : asNumber(payload.quantity),
+    notes: notes === "" ? null : notes,
+    ...(occurredAt !== "" ? { occurred_at: occurredAt } : {}),
+  };
+}
+
+function buildPushRequest(item: SyncQueueItem): SyncPushRequest {
+  const store_id = getStoreId();
+  const payload = asRecord(item.payload);
+
+  switch (item.type) {
+    case "open_bill_upsert":
+      return {
+        store_id,
+        open_bills: [toBackendOpenBill(item)],
+      };
+    case "open_bill_delete": {
+      const id = asString(payload.id);
+      if (!isUuid(id)) {
+        throw new Error("ID Open Bill tidak valid.");
+      }
+      return {
+        store_id,
+        deleted_open_bills: [id],
+      };
+    }
+    case "unit_upsert":
+      return { store_id, units: [toBackendUnit(item)] };
+    case "unit_delete": {
+      const localId = asString(payload.id);
+      if (!localId) throw new Error("ID satuan tidak valid.");
+      return {
+        store_id,
+        deleted_units: [resolveDeleteBackendId(payload, localId, "unit")],
+      };
+    }
+    case "supplier_upsert":
+      return { store_id, suppliers: [toBackendSupplier(item)] };
+    case "supplier_delete": {
+      const localId = asString(payload.id);
+      if (!localId) throw new Error("ID supplier tidak valid.");
+      return {
+        store_id,
+        deleted_suppliers: [resolveDeleteBackendId(payload, localId, "supplier")],
+      };
+    }
+    case "product_upsert":
+      return { store_id, products: [toBackendProduct(item)] };
+    case "product_delete": {
+      const localId = asString(payload.id);
+      if (!localId) throw new Error("ID produk tidak valid.");
+      return {
+        store_id,
+        deleted_products: [resolveDeleteBackendId(payload, localId, "product")],
+      };
+    }
+    case "stock_movement":
+      return { store_id, stock_movements: [toBackendStockMovement(item)] };
+    default:
+      return {
+        store_id,
+        transactions: [toBackendTransaction(item)],
+      };
+  }
+}
+
+function collectPendingCatalogState(): PendingCatalogState {
+  const state = emptyPendingCatalogState();
 
   for (const item of loadSyncQueue()) {
-    if (item.type !== "transaction" || item.status === "failed") continue;
-    const payload = (item.payload ?? {}) as QueuedPayload;
-    const lines = Array.isArray(payload.items) ? (payload.items as QueuedItem[]) : [];
-    for (const line of lines) {
-      if (typeof line.productId !== "string") continue;
-      const qty = Number(line.qty);
-      if (!Number.isFinite(qty) || qty <= 0) continue;
-      result.push({ productId: line.productId, qty });
+    const payload = asRecord(item.payload);
+
+    if (item.type === "transaction") {
+      if (item.status === "failed") continue;
+      const lines = Array.isArray(payload.items) ? (payload.items as QueuedItem[]) : [];
+      for (const line of lines) {
+        if (typeof line.productId !== "string") continue;
+        const qty = Number(line.qty);
+        if (!Number.isFinite(qty) || qty <= 0) continue;
+        state.pendingSaleItems.push({ productId: line.productId, qty });
+      }
+      continue;
+    }
+
+    switch (item.type) {
+      case "unit_upsert": {
+        const unit = asRecord(payload.unit ?? payload);
+        const id = asString(unit.id);
+        if (id) state.pendingUnitUpserts.add(id);
+        break;
+      }
+      case "unit_delete": {
+        const id = asString(payload.id);
+        if (id) state.pendingUnitDeletes.add(id);
+        const backendId = asString(payload.backendId);
+        if (backendId) state.pendingUnitDeletes.add(backendId);
+        const abbreviation = asString(payload.abbreviation).toLowerCase();
+        if (abbreviation) state.pendingUnitDeletes.add(abbreviation);
+        break;
+      }
+      case "supplier_upsert": {
+        const supplier = asRecord(payload.supplier ?? payload);
+        const id = asString(supplier.id);
+        if (id) state.pendingSupplierUpserts.add(id);
+        break;
+      }
+      case "supplier_delete": {
+        const id = asString(payload.id);
+        if (id) state.pendingSupplierDeletes.add(id);
+        const backendId = asString(payload.backendId);
+        if (backendId) state.pendingSupplierDeletes.add(backendId);
+        const name = asString(payload.name).trim().toLowerCase();
+        if (name) state.pendingSupplierDeletes.add(name);
+        break;
+      }
+      case "product_upsert": {
+        const product = asRecord(payload.product ?? payload);
+        const id = asString(product.id);
+        if (id) state.pendingProductUpserts.add(id);
+        break;
+      }
+      case "product_delete": {
+        const id = asString(payload.id);
+        if (id) state.pendingProductDeletes.add(id);
+        const backendId = asString(payload.backendId);
+        if (backendId) state.pendingProductDeletes.add(backendId);
+        const name = asString(payload.name).trim().toLowerCase();
+        if (name) state.pendingProductDeletes.add(name);
+        const barcode = asString(payload.barcode).trim();
+        if (barcode) state.pendingProductDeletes.add(barcode);
+        const sku = asString(payload.sku).trim();
+        if (sku) state.pendingProductDeletes.add(sku);
+        break;
+      }
+      case "stock_movement": {
+        const productId = asString(payload.productId);
+        if (!productId) break;
+        const quantity = asNumber(payload.quantity);
+        const delta = asString(payload.type) === "restock" ? Math.abs(quantity) : quantity;
+        state.pendingStockDeltas.push({ productId, delta });
+        break;
+      }
+      default:
+        break;
     }
   }
 
-  return result;
+  return state;
 }
 
 function newerServerBill(previous: ApiOpenBill, next: ApiOpenBill): ApiOpenBill {
@@ -294,18 +511,33 @@ function assertSameStore(storeId: string | null): void {
 
 async function pullCatalog(): Promise<void> {
   const sessionStoreId = getAuthStoreId();
+  const units = new Map<string, ApiUnit>();
+  const suppliers = new Map<string, ApiSupplier>();
   const products = new Map<string, ApiProduct>();
   const openBills = new Map<string, ApiOpenBill>();
   let since: string | undefined;
   let pages = 0;
+  let exhausted = false;
 
-  while (pages < 10) {
+  while (pages < 50) {
     const response = await syncPull({
       store_id: getStoreId(),
       since,
       limit: 200,
     });
     assertSameStore(sessionStoreId);
+
+    for (const unit of response.data.units ?? []) {
+      if (unit?.id && !units.has(unit.id)) {
+        units.set(unit.id, unit);
+      }
+    }
+
+    for (const supplier of response.data.suppliers ?? []) {
+      if (supplier?.id && !suppliers.has(supplier.id)) {
+        suppliers.set(supplier.id, supplier);
+      }
+    }
 
     for (const product of response.data.products ?? []) {
       if (product?.id && !products.has(product.id)) {
@@ -320,13 +552,24 @@ async function pullCatalog(): Promise<void> {
     }
 
     pages += 1;
-    if (!response.meta.has_more) break;
+    if (!response.meta.has_more) {
+      exhausted = true;
+      break;
+    }
     const nextCursor = response.meta.next_cursor ?? undefined;
     if (!nextCursor || nextCursor === since) break;
     since = nextCursor;
   }
 
-  applyPulledCatalog([...products.values()], collectPendingStockItems());
+  const state = collectPendingCatalogState();
+  const role = loadAuthSession()?.user.role;
+  const canManageCatalog = role !== "cashier";
+
+  applyPulledUnits([...units.values()], state, { fullSnapshot: exhausted });
+  applyPulledSuppliers([...suppliers.values()], state, {
+    fullSnapshot: exhausted && canManageCatalog,
+  });
+  applyPulledCatalog([...products.values()], state, { fullSnapshot: exhausted });
   applyPulledOpenBills([...openBills.values()]);
 }
 

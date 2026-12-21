@@ -5,6 +5,7 @@ export type InventoryProduct = Product & {
   costPrice: number;
   minStock: number;
   isActive: boolean;
+  unitId?: string | null;
   supplierId?: string | null;
   supplierName: string | null;
   sold30d: number;

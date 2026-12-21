@@ -63,7 +63,10 @@ class DatabaseSeeder extends Seeder
             );
         }
 
-        $units = Unit::query()->pluck('id', 'abbreviation');
+        Unit::provisionDefaultsForStore(self::STORE_ID);
+        $units = Unit::query()
+            ->where('store_id', self::STORE_ID)
+            ->pluck('id', 'abbreviation');
 
         $supplierIds = [];
         foreach ([
@@ -87,23 +90,23 @@ class DatabaseSeeder extends Seeder
         }
 
         $products = [
-            [1, 'Kopi Susu Gula Aren', 'KOP-001', '8991002100011', 18000, 42, 10, 'pcs', true, 'sup-sumber-pangan'],
-            [2, 'Es Teh Manis', 'MIN-002', '8991002100028', 8000, 64, 10, 'pcs', true, 'sup-sumber-pangan'],
-            [3, 'Nasi Goreng Spesial', 'MKN-003', '8991002100035', 25000, 18, 10, 'porsi', true, 'sup-sumber-pangan'],
-            [4, 'Ayam Geprek Sambal Ijo', 'MKN-004', '8991002100042', 22000, 12, 15, 'porsi', true, 'sup-sumber-pangan'],
-            [5, 'Roti Bakar Cokelat', 'MKN-005', '8991002100059', 15000, 9, 12, 'porsi', true, 'sup-sumber-pangan'],
-            [6, 'Air Mineral 600ml', 'MIN-006', '8991002100066', 5000, 120, 10, 'botol', true, 'sup-sumber-pangan'],
-            [7, 'Keripik Singkong Pedas', 'SNK-007', '8991002100073', 12000, 27, 30, 'bungkus', true, 'sup-camilan-nusantara'],
-            [8, 'Donat Gula Halus', 'SNK-008', '8991002100080', 10000, 15, 20, 'pcs', true, 'sup-camilan-nusantara'],
-            [9, 'Mie Instan Goreng', 'MKN-009', '8991002100097', 12000, 0, 10, 'porsi', false, null],
-            [10, 'Susu UHT 250ml', 'MIN-010', '8991002100103', 7000, 36, 10, 'kotak', true, 'sup-sumber-pangan'],
-            [11, 'Telur Ayam', 'SMB-011', '8991002100110', 32000, 24, 12, 'kg', true, 'sup-sumber-pangan'],
-            [12, 'Beras Premium 5kg', 'SMB-012', '8991002100127', 78000, 8, 10, 'karung', true, 'sup-sumber-pangan'],
+            [1, 'Kopi Susu Gula Aren', 'KOP-001', '8991002100011', 18000, 42, 10, 'pcs', true, 'sup-sumber-pangan', 'minuman'],
+            [2, 'Es Teh Manis', 'MIN-002', '8991002100028', 8000, 64, 10, 'pcs', true, 'sup-sumber-pangan', 'minuman'],
+            [3, 'Nasi Goreng Spesial', 'MKN-003', '8991002100035', 25000, 18, 10, 'porsi', true, 'sup-sumber-pangan', 'makanan'],
+            [4, 'Ayam Geprek Sambal Ijo', 'MKN-004', '8991002100042', 22000, 12, 15, 'porsi', true, 'sup-sumber-pangan', 'makanan'],
+            [5, 'Roti Bakar Cokelat', 'MKN-005', '8991002100059', 15000, 9, 12, 'porsi', true, 'sup-sumber-pangan', 'makanan'],
+            [6, 'Air Mineral 600ml', 'MIN-006', '8991002100066', 5000, 120, 10, 'botol', true, 'sup-sumber-pangan', 'minuman'],
+            [7, 'Keripik Singkong Pedas', 'SNK-007', '8991002100073', 12000, 27, 30, 'bungkus', true, 'sup-camilan-nusantara', 'snack'],
+            [8, 'Donat Gula Halus', 'SNK-008', '8991002100080', 10000, 15, 20, 'pcs', true, 'sup-camilan-nusantara', 'snack'],
+            [9, 'Mie Instan Goreng', 'MKN-009', '8991002100097', 12000, 0, 10, 'porsi', false, null, 'makanan'],
+            [10, 'Susu UHT 250ml', 'MIN-010', '8991002100103', 7000, 36, 10, 'kotak', true, 'sup-sumber-pangan', 'minuman'],
+            [11, 'Telur Ayam', 'SMB-011', '8991002100110', 32000, 24, 12, 'kg', true, 'sup-sumber-pangan', 'sembako'],
+            [12, 'Beras Premium 5kg', 'SMB-012', '8991002100127', 78000, 8, 10, 'karung', true, 'sup-sumber-pangan', 'sembako'],
         ];
 
         $stock = app(StockService::class);
 
-        foreach ($products as [$seq, $name, $sku, $barcode, $price, $stockQty, $minStock, $unitAbbr, $isActive, $supplierKey]) {
+        foreach ($products as [$seq, $name, $sku, $barcode, $price, $stockQty, $minStock, $unitAbbr, $isActive, $supplierKey, $category]) {
             $product = Product::query()->firstOrNew([
                 'id' => sprintf('c0000000-0000-4000-8000-%012d', $seq),
             ]);
@@ -118,6 +121,7 @@ class DatabaseSeeder extends Seeder
                 'sku' => $sku,
                 'barcode' => $barcode,
                 'price' => $price,
+                'category' => $category,
                 'cost_price' => (int) round($price * 0.68),
                 'stock' => $stockQty,
                 'min_stock' => $minStock,

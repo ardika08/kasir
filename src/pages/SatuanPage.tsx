@@ -41,13 +41,18 @@ export default function SatuanPage() {
     const counts: Record<string, number> = {};
 
     products.forEach((product) => {
-      counts[product.unit] = (counts[product.unit] ?? 0) + 1;
+      const unit = product.unitId
+        ? units.find((item) => item.id === product.unitId)
+        : units.find(
+            (item) => item.abbreviation.toLowerCase() === product.unit.toLowerCase(),
+          );
+      if (unit) counts[unit.id] = (counts[unit.id] ?? 0) + 1;
     });
 
     return counts;
-  }, [products]);
+  }, [products, units]);
 
-  const usedCount = units.filter((unit) => (usage[unit.abbreviation] ?? 0) > 0).length;
+  const usedCount = units.filter((unit) => (usage[unit.id] ?? 0) > 0).length;
 
   const stats = [
     {
@@ -95,12 +100,12 @@ export default function SatuanPage() {
   };
 
   const requestDelete = (unit: UnitOption) => {
-    const count = usage[unit.abbreviation] ?? 0;
+    const count = usage[unit.id] ?? 0;
 
     if (count > 0) {
       setToast({
         tone: "error",
-        message: `Satuan "${unit.abbreviation}" masih dipakai oleh ${formatNumber(count)} produk dan tidak bisa dihapus.`,
+        message: `Satuan "${unit.name}" masih dipakai oleh ${formatNumber(count)} produk dan tidak bisa dihapus.`,
       });
       return;
     }
@@ -201,7 +206,7 @@ export default function SatuanPage() {
                 </thead>
                 <tbody className="divide-y divide-line">
                   {units.map((unit) => {
-                    const count = usage[unit.abbreviation] ?? 0;
+                    const count = usage[unit.id] ?? 0;
 
                     return (
                       <tr key={unit.id} className="transition-colors hover:bg-surface-muted/60">
@@ -255,7 +260,7 @@ export default function SatuanPage() {
 
             <ul className="divide-y divide-line sm:hidden">
               {units.map((unit) => {
-                const count = usage[unit.abbreviation] ?? 0;
+                const count = usage[unit.id] ?? 0;
 
                 return (
                   <li key={unit.id} className="px-4 py-3">
@@ -305,7 +310,7 @@ export default function SatuanPage() {
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3 text-[13px] text-muted">
           <span>Satuan yang dipakai produk tidak bisa dihapus.</span>
-          <span>Perubahan tersimpan di perangkat</span>
+          <span>Perubahan tersimpan di perangkat & dikirim otomatis</span>
         </div>
       </section>
 
@@ -314,7 +319,7 @@ export default function SatuanPage() {
           key={editing?.id ?? "new"}
           unit={editing}
           existingUnits={units}
-          usageCount={editing ? usage[editing.abbreviation] ?? 0 : 0}
+          usageCount={editing ? usage[editing.id] ?? 0 : 0}
           onSave={handleSave}
           onClose={closeForm}
         />

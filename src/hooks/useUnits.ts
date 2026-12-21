@@ -1,10 +1,14 @@
 import { useEffect, useState } from "react";
 import type { UnitOption } from "../data/units";
+import { resolveBackendUnitId } from "../lib/catalog";
 import {
   createUnitId,
   loadUnits,
   saveUnits,
+  subscribeUnits,
 } from "../lib/unit-storage";
+import { enqueueSyncItem } from "../lib/sync-queue";
+import { triggerSync } from "../lib/sync-engine";
 
 export type UnitFormValues = {
   name: string;
@@ -14,12 +18,21 @@ export type UnitFormValues = {
 export function useUnits() {
   const [units, setUnits] = useState<UnitOption[]>(() => loadUnits());
 
-  useEffect(() => {
-    saveUnits(units);
-  }, [units]);
+  useEffect(
+    () =>
+      subscribeUnits(() => {
+        setUnits((current) => {
+          const next = loadUnits();
+          return JSON.stringify(next) === JSON.stringify(current) ? current : next;
+        });
+      }),
+    [],
+  );
 
   const saveUnit = (values: UnitFormValues, unitId?: string): UnitOption => {
-    const existing = unitId ? units.find((unit) => unit.id === unitId) : undefined;
+    const current = loadUnits();
+    const existing = unitId ? current.find((unit) => unit.id === unitId) : undefined;
+    const backendId = existing ? resolveBackendUnitId(existing.id) : undefined;
 
     const unit: UnitOption = {
       id: existing?.id ?? createUnitId(),
@@ -28,17 +41,37 @@ export function useUnits() {
       isDefault: existing?.isDefault ?? false,
     };
 
-    setUnits((current) =>
-      existing
-        ? current.map((item) => (item.id === unit.id ? unit : item))
-        : [...current, unit],
-    );
+    const nextUnits = existing
+      ? current.map((item) => (item.id === unit.id ? unit : item))
+      : [...current, unit];
+    saveUnits(nextUnits);
 
+    enqueueSyncItem("unit_upsert", {
+      unit: {
+        id: unit.id,
+        backendId: backendId ?? null,
+        name: unit.name,
+        abbreviation: unit.abbreviation,
+        isDefault: Boolean(unit.isDefault),
+      },
+    });
+    triggerSync();
     return unit;
   };
 
   const deleteUnit = (unitId: string) => {
-    setUnits((current) => current.filter((unit) => unit.id !== unitId));
+    const current = loadUnits();
+    const existing = current.find((unit) => unit.id === unitId);
+    const backendId = resolveBackendUnitId(unitId);
+
+    saveUnits(current.filter((unit) => unit.id !== unitId));
+    enqueueSyncItem("unit_delete", {
+      id: unitId,
+      backendId,
+      name: existing?.name ?? "",
+      abbreviation: existing?.abbreviation ?? "",
+    });
+    triggerSync();
   };
 
   return { units, saveUnit, deleteUnit };
