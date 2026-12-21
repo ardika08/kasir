@@ -1,11 +1,22 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Check, Cloud, CloudUpload, Moon, Sun, WifiOff } from "lucide-react";
+import {
+  AlertTriangle,
+  Cloud,
+  CloudUpload,
+  LogOut,
+  Moon,
+  Sun,
+  WifiOff,
+} from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { useCurrentUser } from "../../context/CurrentUserContext";
-import { roleLabels, roleOptions } from "../../data/users";
+import { roleLabels } from "../../data/users";
 import { useSyncQueue } from "../../hooks/useSyncQueue";
 import { getInitials } from "../../lib/format";
 import { useOnlineStatus } from "../../lib/hooks";
 import { todayLabel } from "../../data/mock";
+import { loadSyncQueue } from "../../lib/sync-queue";
+import ConfirmDialog from "../ui/ConfirmDialog";
 import TopBarStore from "./TopBarStore";
 import SyncFailedDialog from "./SyncFailedDialog";
 
@@ -16,6 +27,7 @@ type TopBarProps = {
 
 export default function TopBar({ theme, onToggleTheme }: TopBarProps) {
   const online = useOnlineStatus();
+  const navigate = useNavigate();
   const { pendingCount, failedCount, failedItems } = useSyncQueue();
   const failedHasOpenBill = failedItems.some((item) => item.type !== "transaction");
   const failedHasTransaction = failedItems.some((item) => item.type === "transaction");
@@ -25,9 +37,12 @@ export default function TopBar({ theme, onToggleTheme }: TopBarProps) {
       : failedHasOpenBill
         ? "Open Bill"
         : "transaksi";
-  const { currentUser, role, setRole } = useCurrentUser();
+  const { currentUser, role, reauthRequired, logout } = useCurrentUser();
   const [menuOpen, setMenuOpen] = useState(false);
   const [failedDialogOpen, setFailedDialogOpen] = useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [logoutCount, setLogoutCount] = useState(0);
+  const [loggingOut, setLoggingOut] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -52,10 +67,41 @@ export default function TopBar({ theme, onToggleTheme }: TopBarProps) {
     };
   }, [menuOpen]);
 
+  const performLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    setLogoutConfirmOpen(false);
+    try {
+      await logout();
+      navigate("/masuk", { replace: true });
+    } finally {
+      setLoggingOut(false);
+    }
+  };
+
+  const handleLogoutClick = () => {
+    setMenuOpen(false);
+    const unsent = loadSyncQueue().length;
+    if (unsent > 0) {
+      setLogoutCount(unsent);
+      setLogoutConfirmOpen(true);
+      return;
+    }
+    void performLogout();
+  };
+
   // Satu indikator sync yang jujur dan selalu berlabel. Di HP ia tampil di bawah
   // nama toko (menggantikan alamat), supaya nama toko tidak terpotong.
   const syncStatus = (className: string) =>
-    failedCount > 0 ? (
+    reauthRequired ? (
+      <span
+        className={`${className} items-center gap-1.5 whitespace-nowrap text-[14px] font-semibold text-warning`}
+        title="Sesi akun berakhir. Masuk lagi untuk melanjutkan sinkronisasi."
+      >
+        <AlertTriangle className="size-4" aria-hidden />
+        Perlu masuk lagi
+      </span>
+    ) : failedCount > 0 ? (
       <span className={`${className} items-center gap-2 whitespace-nowrap`}>
         <button
           type="button"
@@ -156,60 +202,36 @@ export default function TopBar({ theme, onToggleTheme }: TopBarProps) {
                 </p>
               </div>
 
-              {/* Pratinjau peran hanya untuk pemilik: kasir tidak boleh bisa
-                  "menjadi" pemilik dan membuka menu yang tidak menjadi haknya. */}
-              {currentUser.role === "owner" && (
-              <>
-              <div className="px-3.5 pb-1 pt-2.5">
-                <p className="text-[13px] font-semibold text-muted">Pratinjau tampilan per peran</p>
+              <div className="p-2">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={handleLogoutClick}
+                  disabled={loggingOut}
+                  className="flex h-11 w-full items-center gap-2 rounded-[6px] px-2.5 text-left text-[14px] font-semibold text-foreground transition-colors hover:bg-surface-muted disabled:opacity-60"
+                >
+                  <LogOut className="size-4" aria-hidden />
+                  {loggingOut ? "Keluar..." : "Keluar"}
+                </button>
               </div>
-
-              <div className="px-2 pb-2">
-                {roleOptions.map((option) => {
-                  const selected = role === option.value;
-
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={selected}
-                      onClick={() => {
-                        setRole(option.value);
-                        setMenuOpen(false);
-                      }}
-                      className={[
-                        "flex min-h-11 w-full items-start justify-between gap-2 rounded-[6px] px-2 py-2 text-left transition-colors",
-                        selected
-                          ? "bg-brand-soft text-brand"
-                          : "text-foreground hover:bg-surface-muted",
-                      ].join(" ")}
-                    >
-                      <span className="min-w-0">
-                        <span className="block text-[14px] font-semibold">
-                          {option.label}
-                        </span>
-                        <span className="block truncate text-[12px] text-muted">
-                          {option.description}
-                        </span>
-                      </span>
-                      {selected && <Check className="mt-0.5 size-3.5 shrink-0" />}
-                    </button>
-                  );
-                })}
-              </div>
-
               <p className="border-t border-line bg-surface-muted px-3.5 py-2 text-[12px] leading-relaxed text-muted">
-                Menu dan halaman menyesuaikan peran yang dipilih.
+                Peran dan hak akses mengikuti akun dari server.
               </p>
-              </>
-              )}
             </div>
           )}
         </div>
       </div>
     </header>
     {failedDialogOpen && <SyncFailedDialog onClose={() => setFailedDialogOpen(false)} />}
+    {logoutConfirmOpen && (
+      <ConfirmDialog
+        title="Keluar dengan antrean belum terkirim?"
+        message={`Masih ada ${logoutCount} data transaksi atau Open Bill yang belum terkirim. Data itu tetap tersimpan di perangkat ini dan akan dikirim setelah Anda masuk lagi dengan akun toko yang sama.`}
+        confirmLabel="Keluar, simpan antrean"
+        onConfirm={() => void performLogout()}
+        onClose={() => setLogoutConfirmOpen(false)}
+      />
+    )}
     </>
   );
 }

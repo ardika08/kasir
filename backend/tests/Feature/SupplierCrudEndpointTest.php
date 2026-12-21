@@ -20,6 +20,7 @@ class SupplierCrudEndpointTest extends TestCase
         parent::setUp();
 
         $this->store = Store::factory()->create();
+        $this->authenticate($this->store->id);
     }
 
     public function test_it_lists_searches_and_counts_supplier_products(): void
@@ -112,13 +113,24 @@ class SupplierCrudEndpointTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['contact', 'notes']);
 
-        // Nama sama di toko lain tetap diperbolehkan.
+        // Tidak boleh membuat supplier untuk toko lain; nama sama di toko lain
+        // tetap sah bila dibuat langsung di database.
         $otherStore = Store::factory()->create();
 
         $this->postJson('/api/suppliers', [
             'store_id' => $otherStore->id,
             'name' => 'CV Sumber Pangan',
-        ])->assertCreated();
+        ])->assertForbidden();
+
+        Supplier::factory()->create([
+            'store_id' => $otherStore->id,
+            'name' => 'CV Sumber Pangan',
+        ]);
+
+        $this->assertDatabaseHas('suppliers', [
+            'store_id' => $otherStore->id,
+            'name' => 'CV Sumber Pangan',
+        ]);
     }
 
     public function test_it_shows_a_supplier_and_enforces_store_scope(): void
@@ -130,7 +142,7 @@ class SupplierCrudEndpointTest extends TestCase
             ->assertJsonPath('data.id', $supplier->id);
 
         $this->getJson("/api/suppliers/{$supplier->id}?store_id=".(string) Str::uuid())
-            ->assertNotFound();
+            ->assertForbidden();
 
         $this->getJson("/api/suppliers/{$supplier->id}")
             ->assertUnprocessable()

@@ -33,6 +33,8 @@ class StockMovementEndpointTest extends TestCase
             'name' => 'Kopi Susu',
             'stock' => 10,
         ]);
+
+        $this->authenticate($this->store->id);
     }
 
     public function test_it_records_restock_and_adjustment_movements(): void
@@ -129,7 +131,7 @@ class StockMovementEndpointTest extends TestCase
                 'type' => 'restock',
                 'quantity' => 1,
             ],
-        )->assertNotFound();
+        )->assertForbidden();
 
         $this->getJson(
             "/api/products/{$this->product->id}/stock-movements",

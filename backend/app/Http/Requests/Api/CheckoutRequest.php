@@ -65,7 +65,7 @@ class CheckoutRequest extends FormRequest
         return [
             'id' => ['nullable', 'uuid'],
             'store_id' => ['required', 'uuid'],
-            'user_id' => ['nullable', 'uuid'],
+            'user_id' => ['nullable', 'integer', 'min:1'],
             'customer_name' => ['nullable', 'string', 'max:120'],
             'cashier_name' => ['nullable', 'string', 'max:120'],
             'transaction_number' => ['nullable', 'string', 'max:40'],

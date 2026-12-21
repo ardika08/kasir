@@ -8,9 +8,11 @@ use App\Models\StockMovement;
 use App\Models\Supplier;
 use App\Models\Transaction;
 use App\Models\Unit;
+use App\Models\User;
 use App\Services\Catalog\StockService;
 use App\Services\Checkout\CheckoutService;
 use App\Services\OpenBill\OpenBillService;
+use App\Support\Rbac;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +21,21 @@ use Illuminate\Validation\ValidationException;
 
 class SyncService
 {
+    /**
+     * Label jenis data untuk pesan 403 yang jelas.
+     */
+    private const TYPE_LABELS = [
+        'units' => 'satuan',
+        'suppliers' => 'supplier',
+        'products' => 'produk',
+        'stock_movements' => 'pergerakan stok',
+        'deleted_products' => 'hapus produk',
+        'deleted_suppliers' => 'hapus supplier',
+        'transactions' => 'transaksi',
+        'open_bills' => 'open bill',
+        'deleted_open_bills' => 'hapus open bill',
+    ];
+
     public function __construct(
         private readonly CheckoutService $checkout,
         private readonly OpenBillService $openBills,
@@ -30,9 +47,9 @@ class SyncService
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
-    public function push(array $data): array
+    public function push(array $data, User $user): array
     {
-        $storeId = (string) $data['store_id'];
+        $storeId = (string) $user->store_id;
         $unitPayloads = $data['units'] ?? [];
         $supplierPayloads = $data['suppliers'] ?? [];
         $productPayloads = $data['products'] ?? [];
@@ -42,6 +59,34 @@ class SyncService
         $deletedProducts = $data['deleted_products'] ?? [];
         $deletedSuppliers = $data['deleted_suppliers'] ?? [];
         $deletedOpenBills = $data['deleted_open_bills'] ?? [];
+
+        // Izin diperiksa per jenis data yang benar-benar dikirim.
+        $payloadMap = [
+            'units' => $unitPayloads,
+            'suppliers' => $supplierPayloads,
+            'products' => $productPayloads,
+            'stock_movements' => $stockPayloads,
+            'transactions' => $transactionPayloads,
+            'open_bills' => $openBillPayloads,
+            'deleted_products' => $deletedProducts,
+            'deleted_suppliers' => $deletedSuppliers,
+            'deleted_open_bills' => $deletedOpenBills,
+        ];
+
+        foreach ($payloadMap as $type => $payloads) {
+            if ($payloads === []) {
+                continue;
+            }
+
+            if (! Rbac::canSyncType($user, $type)) {
+                $label = self::TYPE_LABELS[$type] ?? $type;
+
+                abort(
+                    403,
+                    "Peran Anda tidak memiliki izin untuk sinkronisasi data {$label}.",
+                );
+            }
+        }
 
         if (
             $unitPayloads === []
@@ -73,6 +118,7 @@ class SyncService
 
         DB::transaction(function () use (
             $storeId,
+            $user,
             $unitPayloads,
             $supplierPayloads,
             $productPayloads,
@@ -110,7 +156,7 @@ class SyncService
 
             foreach ($stockPayloads as $index => $payload) {
                 try {
-                    $results['stock_movements'][] = $this->pushStockMovement($storeId, $payload);
+                    $results['stock_movements'][] = $this->pushStockMovement($storeId, $payload, $user);
                 } catch (ValidationException $exception) {
                     throw $this->prefixErrors($exception, "stock_movements.{$index}");
                 }
@@ -121,6 +167,8 @@ class SyncService
                     $billData = [
                         'store_id' => $storeId,
                         ...$payload,
+                        // Pembuat open bill selalu pengguna dari token.
+                        'user_id' => $user->id,
                     ];
                     $existing = OpenBill::withTrashed()
                         ->with('items')
@@ -171,13 +219,15 @@ class SyncService
                     continue;
                 }
 
+                $cashierName = $this->resolveCashierName($storeId, $user, $payload);
+
                 try {
                     if (! empty($payload['open_bill_id'])) {
-                        $bill = $this->prepareOpenBillForPayment($storeId, $payload);
+                        $bill = $this->prepareOpenBillForPayment($storeId, $payload, $user);
                         $transaction = $this->openBills->complete($bill, [
                             'id' => $payload['id'] ?? null,
-                            'user_id' => $payload['user_id'] ?? null,
-                            'cashier_name' => $payload['cashier_name'] ?? null,
+                            'user_id' => $user->id,
+                            'cashier_name' => $cashierName,
                             'transaction_number' => $payload['transaction_number'] ?? null,
                             'occurred_at' => $payload['occurred_at'] ?? null,
                             'notes' => $payload['notes'] ?? null,
@@ -187,6 +237,8 @@ class SyncService
                         $transaction = $this->checkout->checkout([
                             'store_id' => $storeId,
                             ...$payload,
+                            'user_id' => $user->id,
+                            'cashier_name' => $cashierName,
                         ]);
                     }
                 } catch (ValidationException $exception) {
@@ -240,19 +292,24 @@ class SyncService
      *     meta: array<string, mixed>
      * }
      */
-    public function pull(array $data): array
+    public function pull(array $data, User $user): array
     {
-        $storeId = (string) $data['store_id'];
+        $storeId = (string) $user->store_id;
         $since = isset($data['since']) ? Carbon::parse($data['since']) : null;
         $limit = (int) ($data['limit'] ?? 200);
         $snapshot = now();
+        $canCatalog = Rbac::canManageCatalog($user);
+        $canTransactions = Rbac::canManageTransactions($user);
 
+        // Hanya jenis data yang boleh dilihat peran ini yang dikirim.
         $units = Unit::query()
             ->where('updated_at', '<=', $snapshot)
             ->when($since !== null, fn ($query) => $query->where('updated_at', '>=', $since))
             ->orderBy('name')
             ->get();
-        $suppliers = $this->pullQuery(Supplier::withTrashed(), $storeId, $since, $snapshot, $limit)->get();
+        $suppliers = $canCatalog
+            ? $this->pullQuery(Supplier::withTrashed(), $storeId, $since, $snapshot, $limit)->get()
+            : collect();
         $products = $this->pullQuery(
             Product::withTrashed()->with(['unit:id,name,abbreviation', 'supplier:id,name']),
             $storeId,
@@ -260,15 +317,21 @@ class SyncService
             $snapshot,
             $limit,
         )->get();
-        $stockMovements = $this->pullQuery(StockMovement::query(), $storeId, $since, $snapshot, $limit)->get();
-        $openBills = $this->pullQuery(OpenBill::withTrashed()->with('items'), $storeId, $since, $snapshot, $limit)->get();
-        $transactions = $this->pullQuery(
-            Transaction::withTrashed()->with(['items', 'payments']),
-            $storeId,
-            $since,
-            $snapshot,
-            $limit,
-        )->get();
+        $stockMovements = $canCatalog
+            ? $this->pullQuery(StockMovement::query(), $storeId, $since, $snapshot, $limit)->get()
+            : collect();
+        $openBills = $canTransactions
+            ? $this->pullQuery(OpenBill::withTrashed()->with('items'), $storeId, $since, $snapshot, $limit)->get()
+            : collect();
+        $transactions = $canTransactions
+            ? $this->pullQuery(
+                Transaction::withTrashed()->with(['items', 'payments']),
+                $storeId,
+                $since,
+                $snapshot,
+                $limit,
+            )->get()
+            : collect();
 
         $merged = collect()
             ->merge($suppliers->map(fn (Supplier $supplier) => $this->sortable('supplier', $supplier)))
@@ -509,7 +572,7 @@ class SyncService
      * @param  array<string, mixed>  $payload
      * @return array{id: string, status: string}
      */
-    private function pushStockMovement(string $storeId, array $payload): array
+    private function pushStockMovement(string $storeId, array $payload, User $user): array
     {
         $id = (string) $payload['id'];
         $existing = StockMovement::query()->whereKey($id)->first();
@@ -553,7 +616,7 @@ class SyncService
             null,
             $payload['notes'] ?? null,
             isset($payload['occurred_at']) ? Carbon::parse($payload['occurred_at']) : null,
-            $payload['user_id'] ?? null,
+            $user->id,
             $id,
         );
 
@@ -567,7 +630,7 @@ class SyncService
      *
      * @param  array<string, mixed>  $payload
      */
-    private function prepareOpenBillForPayment(string $storeId, array $payload): OpenBill
+    private function prepareOpenBillForPayment(string $storeId, array $payload, User $user): OpenBill
     {
         $bill = OpenBill::withTrashed()
             ->where('store_id', $storeId)
@@ -587,7 +650,7 @@ class SyncService
         $data = [
             'id' => $payload['open_bill_id'],
             'store_id' => $storeId,
-            'user_id' => $payload['user_id'] ?? null,
+            'user_id' => $user->id,
             'customer_name' => $payload['customer_name'] ?? $bill?->customer_name,
             'items' => $payload['items'],
             'order_discount' => $payload['order_discount'] ?? null,
@@ -794,6 +857,46 @@ class SyncService
             ->orderBy('updated_at')
             ->orderBy('id')
             ->limit($limit);
+    }
+
+    /**
+     * Nama kasir untuk transaksi hasil sinkronisasi.
+     *
+     * Identitas pembuat dari antrean offline (cashier_name) hanya dipertahankan
+     * bila pengguna dengan nama itu memang terdaftar di toko yang sama; selain
+     * itu pakai nama pengguna dari token. user_id selalu dari token.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function resolveCashierName(string $storeId, User $user, array $payload): string
+    {
+        $requestedId = $payload['user_id'] ?? null;
+
+        if (is_int($requestedId) || (is_string($requestedId) && ctype_digit($requestedId))) {
+            $creator = User::query()
+                ->where('store_id', $storeId)
+                ->whereKey((int) $requestedId)
+                ->first();
+
+            if ($creator !== null) {
+                return $creator->name;
+            }
+        }
+
+        $requestedName = trim((string) ($payload['cashier_name'] ?? ''));
+
+        if ($requestedName !== '') {
+            $creator = User::query()
+                ->where('store_id', $storeId)
+                ->where('name', $requestedName)
+                ->first();
+
+            if ($creator !== null) {
+                return $creator->name;
+            }
+        }
+
+        return $user->name;
     }
 
     private function generateSku(string $storeId): string

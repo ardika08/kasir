@@ -27,6 +27,11 @@ class Store extends Model
         return $this->hasMany(CatalogProduct::class);
     }
 
+    public function users(): HasMany
+    {
+        return $this->hasMany(User::class);
+    }
+
     protected $fillable = [
         'name',
         'address',

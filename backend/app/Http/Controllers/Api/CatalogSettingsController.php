@@ -12,7 +12,7 @@ class CatalogSettingsController extends Controller
     public function __invoke(UpdateCatalogSettingsRequest $request): JsonResponse
     {
         $data = $request->validated();
-        $store = Store::query()->findOrFail($data['store_id']);
+        $store = Store::query()->findOrFail($request->user()->store_id);
 
         $store->catalog_active = (bool) $data['is_active'];
         $store->save();

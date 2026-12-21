@@ -22,6 +22,7 @@ class ReportExportEndpointTest extends TestCase
         parent::setUp();
 
         $this->storeId = (string) Str::uuid();
+        $this->authenticate($this->storeId);
     }
 
     public function test_it_exports_a_csv_for_the_selected_period(): void

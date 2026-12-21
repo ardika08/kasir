@@ -17,16 +17,17 @@ class ReportExportController extends Controller
         ReportCsvExporter $exporter,
     ): Response {
         $data = $request->validated();
+        $storeId = $request->user()->store_id;
         $from = Carbon::parse($data['from']);
         $to = Carbon::parse($data['to']);
 
-        $reports->rebuild($data['store_id'], $from, $to);
+        $reports->rebuild($storeId, $from, $to);
 
         $csv = $exporter->build(
-            $reports->periodSummary($data['store_id'], $from, $to),
-            $reports->dailyTrend($data['store_id'], $from, $to),
-            $reports->monthlyTrend($data['store_id'], $from, $to),
-            $reports->topProducts($data['store_id'], $from, $to, 10),
+            $reports->periodSummary($storeId, $from, $to),
+            $reports->dailyTrend($storeId, $from, $to),
+            $reports->monthlyTrend($storeId, $from, $to),
+            $reports->topProducts($storeId, $from, $to, 10),
             now()->toIso8601String(),
         );
 

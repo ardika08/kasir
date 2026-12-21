@@ -23,6 +23,7 @@ class ReportSummaryEndpointTest extends TestCase
         parent::setUp();
 
         $this->storeId = (string) Str::uuid();
+        $this->authenticate($this->storeId);
     }
 
     public function test_it_returns_summary_and_daily_monthly_trends(): void

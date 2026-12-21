@@ -21,6 +21,7 @@ class TransactionDetailEndpointTest extends TestCase
         parent::setUp();
 
         $this->storeId = (string) Str::uuid();
+        $this->authenticate($this->storeId);
     }
 
     public function test_it_returns_a_complete_transaction_detail(): void
@@ -59,7 +60,7 @@ class TransactionDetailEndpointTest extends TestCase
             "/api/transactions/{$transaction->id}?".http_build_query([
                 'store_id' => (string) Str::uuid(),
             ]),
-        )->assertNotFound();
+        )->assertForbidden();
     }
 
     public function test_it_returns_not_found_for_missing_or_deleted_transaction(): void

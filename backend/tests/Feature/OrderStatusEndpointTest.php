@@ -19,6 +19,7 @@ class OrderStatusEndpointTest extends TestCase
         parent::setUp();
 
         $this->store = Store::factory()->create();
+        $this->authenticate($this->store->id);
     }
 
     public function test_it_completes_a_new_order(): void
@@ -123,7 +124,7 @@ class OrderStatusEndpointTest extends TestCase
         $this->patchJson("/api/orders/{$order->id}/status", [
             'store_id' => (string) Str::uuid(),
             'status' => 'completed',
-        ])->assertNotFound();
+        ])->assertForbidden();
 
         $this->assertSame('new', $order->fresh()->status);
     }

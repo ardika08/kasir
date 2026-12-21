@@ -1,5 +1,5 @@
 import { inventoryProducts, type InventoryProduct } from "../data/inventory";
-import { readStorage, writeStorage } from "./storage";
+import { readStorage, resolveStorageKey, writeStorage } from "./storage";
 
 export const INVENTORY_STORAGE_KEY = "kasirpro:inventory:v1";
 export const INVENTORY_CHANGED_EVENT = "kasirpro:inventory-changed";
@@ -72,7 +72,7 @@ export function subscribeInventoryProducts(listener: () => void): () => void {
 
   const handleLocal = () => listener();
   const handleStorage = (event: StorageEvent) => {
-    if (event.key === INVENTORY_STORAGE_KEY) listener();
+    if (event.key === resolveStorageKey(INVENTORY_STORAGE_KEY)) listener();
   };
 
   window.addEventListener(INVENTORY_CHANGED_EVENT, handleLocal);

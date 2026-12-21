@@ -92,7 +92,7 @@ class TransactionReceiptEndpointTest extends TestCase
             "/api/transactions/{$transaction->id}/receipt?".http_build_query([
                 'store_id' => (string) Str::uuid(),
             ]),
-        )->assertNotFound();
+        )->assertForbidden();
 
         $this->getJson("/api/transactions/{$transaction->id}/receipt")
             ->assertUnprocessable()
@@ -112,6 +112,8 @@ class TransactionReceiptEndpointTest extends TestCase
 
     private function createTransaction(string $storeId, string $number): Transaction
     {
+        $this->authenticate($storeId);
+
         $transaction = Transaction::factory()->create([
             'store_id' => $storeId,
             'transaction_number' => $number,

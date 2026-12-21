@@ -36,6 +36,7 @@ import { createTransactionId } from "../lib/transaction-utils";
 import { matchesKeyword, normalizeKeyword } from "../lib/search";
 import { allowsDecimalQty, isMinQty, normalizeQty, type CartLine, type LineDiscount } from "../lib/cart";
 import { RESUME_NOTICE_KEY } from "./OpenBillPage";
+import { useCurrentUser } from "../context/CurrentUserContext";
 
 type UndoSnapshot = {
   lines: CartLine[];
@@ -92,6 +93,7 @@ function orderEquals(a: UndoSnapshot, b: UndoSnapshot): boolean {
 }
 
 export default function KasirPage() {
+  const { currentUser, session } = useCurrentUser();
   // F7: grid & keranjang membaca stok dari penyimpanan, bukan konstanta statis,
   // agar pengurangan stok saat transaksi terlihat di sesi ini & setelah reload.
   const [products, setProducts] = useState<InventoryProduct[]>(() => loadInventoryProducts());
@@ -575,6 +577,10 @@ export default function KasirPage() {
 
     enqueueSyncItem("transaction", {
       id: createTransactionId(),
+      // Identitas pembuat disimpan di antrean; server mempertahankannya hanya
+      // bila pengguna ini memang terdaftar di toko yang sama.
+      cashierName: currentUser.name,
+      ...(session?.user.id ? { userId: session.user.id } : {}),
       number: result.number,
       method: result.method,
       methodLabel: result.methodLabel,

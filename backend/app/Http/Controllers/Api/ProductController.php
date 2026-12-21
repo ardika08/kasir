@@ -12,6 +12,7 @@ use App\Models\Product;
 use App\Services\Catalog\ProductPhotoService;
 use App\Services\Catalog\StockService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Str;
 
@@ -24,10 +25,11 @@ class ProductController extends Controller
     public function index(ListProductsRequest $request): JsonResponse
     {
         $data = $request->validated();
+        $storeId = $request->user()->store_id;
         $keyword = trim((string) ($data['q'] ?? ''));
 
         $query = Product::query()
-            ->where('store_id', $data['store_id'])
+            ->where('store_id', $storeId)
             ->with(['unit:id,name,abbreviation', 'supplier:id,name']);
 
         if ($keyword !== '') {
@@ -71,12 +73,14 @@ class ProductController extends Controller
         StoreProductRequest $request,
         ProductPhotoService $photos,
     ): JsonResponse {
+        $user = $request->user();
+        $storeId = $user->store_id;
         $data = $request->validated();
         $photo = $request->file('photo');
 
         $product = new Product;
         $product->fill([
-            'store_id' => $data['store_id'],
+            'store_id' => $storeId,
             'unit_id' => $data['unit_id'] ?? null,
             'category_id' => $data['category_id'] ?? null,
             'supplier_id' => $data['supplier_id'] ?? null,
@@ -92,17 +96,17 @@ class ProductController extends Controller
         ]);
 
         if (empty($product->sku)) {
-            $product->sku = $this->generateSku($data['store_id']);
+            $product->sku = $this->generateSku($storeId);
         }
 
         $product->save();
 
         if ($photo !== null) {
-            $product->image_url = $photos->store($photo, $data['store_id'], $product->id);
+            $product->image_url = $photos->store($photo, $storeId, $product->id);
             $product->save();
         }
 
-        $this->stock->recordInitial($product);
+        $this->stock->recordInitial($product, $user->id);
 
         $product->load(['unit:id,name,abbreviation', 'supplier:id,name']);
 
@@ -113,7 +117,7 @@ class ProductController extends Controller
 
     public function show(ShowProductRequest $request, Product $product): ProductResource
     {
-        $this->ensureStore($product, $request->validated()['store_id']);
+        $this->ensureStore($request, $product);
 
         $product->load(['unit:id,name,abbreviation', 'supplier:id,name']);
 
@@ -125,10 +129,11 @@ class ProductController extends Controller
         Product $product,
         ProductPhotoService $photos,
     ): ProductResource {
+        $user = $request->user();
+        $storeId = $user->store_id;
         $data = $request->validated();
-        $storeId = $data['store_id'];
 
-        $this->ensureStore($product, $storeId);
+        $this->ensureStore($request, $product);
 
         $optional = [
             'unit_id',
@@ -179,6 +184,8 @@ class ProductController extends Controller
                 'product',
                 $product->id,
                 'Perubahan stok via edit produk',
+                null,
+                $user->id,
             );
 
             $product->refresh();
@@ -191,16 +198,16 @@ class ProductController extends Controller
 
     public function destroy(ShowProductRequest $request, Product $product): Response
     {
-        $this->ensureStore($product, $request->validated()['store_id']);
+        $this->ensureStore($request, $product);
 
         $product->delete();
 
         return response()->noContent();
     }
 
-    private function ensureStore(Product $product, string $storeId): void
+    private function ensureStore(Request $request, Product $product): void
     {
-        if ($product->store_id !== $storeId) {
+        if ($product->store_id !== $request->user()->store_id) {
             abort(404, 'Produk tidak ditemukan.');
         }
     }

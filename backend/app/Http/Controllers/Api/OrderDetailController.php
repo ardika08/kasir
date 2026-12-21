@@ -11,7 +11,7 @@ class OrderDetailController extends Controller
 {
     public function __invoke(ShowOrderRequest $request, Order $order): OrderResource
     {
-        if ($order->store_id !== $request->validated()['store_id']) {
+        if ($order->store_id !== $request->user()->store_id) {
             abort(404, 'Pesanan tidak ditemukan.');
         }
 

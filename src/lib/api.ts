@@ -1,3 +1,11 @@
+import {
+  getAuthStoreId,
+  getAuthToken,
+  markSessionExpired,
+  type AuthStore,
+  type AuthUser,
+} from "./auth-session";
+
 export const SEED_STORE_ID = "a0000000-0000-4000-8000-000000000000";
 
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -11,6 +19,8 @@ function normalizeBaseUrl(value: string | undefined): string {
 export const API_BASE_URL = normalizeBaseUrl(import.meta.env.VITE_API_URL as string | undefined);
 
 export function getStoreId(): string {
+  const fromSession = getAuthStoreId();
+  if (fromSession) return fromSession;
   const fromEnv = (import.meta.env.VITE_STORE_ID as string | undefined)?.trim();
   return fromEnv || SEED_STORE_ID;
 }
@@ -21,7 +31,9 @@ export type ApiErrorKind =
   | "network"
   | "validation"
   | "server"
-  | "client";
+  | "client"
+  | "unauthorized"
+  | "forbidden";
 
 export class ApiError extends Error {
   readonly kind: ApiErrorKind;
@@ -88,6 +100,8 @@ export type SyncPushTransaction = {
   occurred_at?: string;
   source?: "pos" | "wa_order" | "open_bill";
   customer_name?: string;
+  cashier_name?: string;
+  user_id?: number;
   items: Array<{
     product_id: string;
     qty: number;
@@ -209,6 +223,24 @@ type RequestOptions = {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
   timeoutMs?: number;
+  /** false untuk endpoint publik/login: tanpa token dan tanpa menandai sesi kedaluwarsa. */
+  auth?: boolean;
+};
+
+export type LoginResponse = {
+  data: {
+    token: string;
+    token_type: string;
+    user: AuthUser;
+    store: AuthStore;
+  };
+};
+
+export type MeResponse = {
+  data: {
+    user: AuthUser;
+    store: AuthStore;
+  };
 };
 
 function extractValidationErrors(payload: unknown): Record<string, string[]> {
@@ -245,6 +277,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   const controller = new AbortController();
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const useAuth = options.auth !== false;
+  const token = useAuth ? getAuthToken() : null;
 
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
     clearTimeout(timer);
@@ -257,6 +291,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       method: options.method ?? "GET",
       headers: {
         Accept: "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(options.body !== undefined ? { "Content-Type": "application/json" } : {}),
       },
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
@@ -293,6 +328,21 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     });
   }
 
+  if (response.status === 401 && useAuth) {
+    // Jangan hapus antrean/keranjang/open bill: cukup tandai perlu masuk lagi.
+    // Abaikan 401 milik token lama bila pengguna sudah masuk dengan token baru.
+    if (token === getAuthToken()) markSessionExpired();
+    throw new ApiError("unauthorized", messageFromPayload(payload, "Sesi berakhir. Silakan masuk lagi."), {
+      status: response.status,
+    });
+  }
+
+  if (response.status === 403) {
+    throw new ApiError("forbidden", messageFromPayload(payload, "Anda tidak memiliki izin untuk tindakan ini."), {
+      status: response.status,
+    });
+  }
+
   if (response.status >= 500) {
     // Proxy Vite membalas 500 tanpa body saat backend mati; itu "tidak terjangkau",
     // bukan server yang sedang bermasalah.
@@ -310,6 +360,27 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   throw new ApiError("client", messageFromPayload(payload, "Permintaan ditolak server."), {
     status: response.status,
   });
+}
+
+export async function loginRequest(
+  email: string,
+  password: string,
+  deviceName = "KasirPro Web",
+): Promise<LoginResponse> {
+  return apiRequest<LoginResponse>("/auth/login", {
+    method: "POST",
+    body: { email, password, device_name: deviceName },
+    auth: false,
+    timeoutMs: 15_000,
+  });
+}
+
+export async function fetchMe(): Promise<MeResponse> {
+  return apiRequest<MeResponse>("/auth/me");
+}
+
+export async function logoutRequest(): Promise<void> {
+  await apiRequest<{ message: string }>("/auth/logout", { method: "POST", timeoutMs: 6_000 });
 }
 
 export function syncPush(body: SyncPushRequest): Promise<SyncPushResponse> {

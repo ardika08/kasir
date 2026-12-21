@@ -1,4 +1,4 @@
-import { readStorage, writeStorage } from "./storage";
+import { readStorage, resolveStorageKey, writeStorage } from "./storage";
 
 export const SYNC_QUEUE_STORAGE_KEY = "kasirpro:sync-queue:v1";
 
@@ -119,7 +119,7 @@ export function subscribeSyncQueue(listener: () => void): () => void {
 
   const handleLocalChange = () => listener();
   const handleStorage = (event: StorageEvent) => {
-    if (event.key === SYNC_QUEUE_STORAGE_KEY) listener();
+    if (event.key === resolveStorageKey(SYNC_QUEUE_STORAGE_KEY)) listener();
   };
 
   window.addEventListener(SYNC_QUEUE_EVENT, handleLocalChange);

@@ -65,7 +65,7 @@ class StoreOpenBillRequest extends FormRequest
         return [
             'id' => ['nullable', 'uuid'],
             'store_id' => ['required', 'uuid'],
-            'user_id' => ['nullable', 'uuid'],
+            'user_id' => ['nullable', 'integer', 'min:1'],
             'customer_name' => ['nullable', 'string', 'max:120'],
             'is_sample' => ['nullable', 'boolean'],
 

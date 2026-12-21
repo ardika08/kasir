@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useCurrentUser } from "../../context/CurrentUserContext";
 import { storeProfile } from "../../data/mock";
 
 type TopBarStoreProps = {
@@ -7,6 +8,10 @@ type TopBarStoreProps = {
 };
 
 export default function TopBarStore({ status }: TopBarStoreProps) {
+  const { store } = useCurrentUser();
+  const name = store?.name || storeProfile.name;
+  const address = store?.address || storeProfile.address;
+
   return (
     <div className="flex min-w-0 items-center gap-2.5">
       <span
@@ -17,10 +22,10 @@ export default function TopBarStore({ status }: TopBarStoreProps) {
       </span>
       <div className="min-w-0">
         <p className="truncate text-[16px] font-bold leading-tight text-foreground">
-          {storeProfile.name}
+          {name}
         </p>
         <p className="hidden truncate text-[13px] leading-tight text-muted sm:block">
-          {storeProfile.address}
+          {address}
         </p>
         {status}
       </div>

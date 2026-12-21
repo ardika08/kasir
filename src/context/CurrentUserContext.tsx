@@ -1,52 +1,146 @@
 import {
   createContext,
+  useCallback,
   useContext,
+  useEffect,
+  useMemo,
   useState,
   type ReactNode,
 } from "react";
 import { mockUsers, type StoreUser, type UserRole } from "../data/users";
-import { loadUsers } from "../lib/user-storage";
-import { readStorage, writeStorage } from "../lib/storage";
-
-const ACTIVE_ROLE_KEY = "kasirpro:active-role:v1";
+import {
+  clearAuthSession,
+  isReauthRequired,
+  loadAuthSession,
+  saveAuthSession,
+  setReauthRequired,
+  subscribeAuth,
+  type AuthSession,
+  type AuthStore,
+  type AuthUser,
+} from "../lib/auth-session";
+import { fetchMe, loginRequest, logoutRequest } from "../lib/api";
+import { migrateLegacyStorage } from "../lib/storage";
+import { resumeSyncAfterLogin, stopSyncEngineTimers } from "../lib/sync-engine";
 
 type CurrentUserContextValue = {
+  session: AuthSession | null;
   currentUser: StoreUser;
   role: UserRole;
-  setRole: (role: UserRole) => void;
+  store: AuthStore | null;
+  reauthRequired: boolean;
+  login: (email: string, password: string) => Promise<AuthSession>;
+  logout: () => Promise<void>;
 };
 
 const CurrentUserContext = createContext<CurrentUserContextValue | null>(null);
 
-function loadCurrentUser(): StoreUser {
-  const users = loadUsers();
-  return (
-    users.find((user) => user.isCurrentUser) ??
-    users[0] ??
-    mockUsers[0]
-  );
-}
-
-function loadActiveRole(currentUser: StoreUser): UserRole {
-  const stored = readStorage<string | null>(ACTIVE_ROLE_KEY, null);
-  const roles: UserRole[] = ["owner", "admin", "cashier", "warehouse"];
-
-  return stored && roles.includes(stored as UserRole)
-    ? (stored as UserRole)
-    : currentUser.role;
+function mapSessionUser(user: AuthUser, savedAt: string): StoreUser {
+  return {
+    id: String(user.id),
+    name: user.name,
+    email: user.email,
+    phone: user.phone ?? "",
+    role: user.role,
+    status: user.status,
+    joinedAt: user.created_at ?? savedAt,
+    lastActiveAt: user.last_active_at ?? null,
+    isCurrentUser: true,
+  };
 }
 
 export function CurrentUserProvider({ children }: { children: ReactNode }) {
-  const [currentUser] = useState(loadCurrentUser);
-  const [role, setRoleState] = useState<UserRole>(() => loadActiveRole(currentUser));
+  const [session, setSession] = useState<AuthSession | null>(() => loadAuthSession());
+  const [reauthRequired, setReauthState] = useState<boolean>(() => isReauthRequired());
 
-  const setRole = (nextRole: UserRole) => {
-    setRoleState(nextRole);
-    writeStorage(ACTIVE_ROLE_KEY, nextRole);
-  };
+  useEffect(() => {
+    return subscribeAuth(() => {
+      setSession(loadAuthSession());
+      setReauthState(isReauthRequired());
+    });
+  }, []);
+
+  const refreshSession = useCallback(async () => {
+    const current = loadAuthSession();
+    if (!current || isReauthRequired()) return;
+
+    try {
+      const response = await fetchMe();
+      const latest = loadAuthSession();
+      if (!latest || latest.token !== current.token) return;
+
+      const next: AuthSession = {
+        ...latest,
+        user: response.data.user,
+        store: response.data.store ?? latest.store,
+        savedAt: new Date().toISOString(),
+      };
+      saveAuthSession(next);
+    } catch {
+      // Offline/jaringan: tetap pakai sesi tersimpan. 401 sudah ditandai apiRequest.
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!session) return;
+    if (!reauthRequired) void refreshSession();
+
+    const handleOnline = () => {
+      if (!isReauthRequired()) void refreshSession();
+    };
+    window.addEventListener("online", handleOnline);
+    return () => window.removeEventListener("online", handleOnline);
+  }, [session?.token, reauthRequired, refreshSession]);
+
+  const login = useCallback(async (email: string, password: string) => {
+    const response = await loginRequest(email, password);
+    const { token, user, store } = response.data;
+
+    migrateLegacyStorage(store?.id ?? user.store_id);
+
+    const next: AuthSession = {
+      token,
+      user,
+      store,
+      savedAt: new Date().toISOString(),
+    };
+
+    setReauthRequired(false);
+    saveAuthSession(next);
+    resumeSyncAfterLogin();
+    return next;
+  }, []);
+
+  const logout = useCallback(async () => {
+    try {
+      if (loadAuthSession()?.token) {
+        await logoutRequest();
+      }
+    } catch {
+      // Tetap keluar lokal walau offline/token sudah kedaluwarsa; data toko tidak dihapus.
+    }
+    stopSyncEngineTimers();
+    clearAuthSession();
+  }, []);
+
+  const value = useMemo<CurrentUserContextValue>(() => {
+    const currentUser = session
+      ? mapSessionUser(session.user, session.savedAt)
+      : mockUsers[0];
+
+    return {
+      session,
+      currentUser,
+      role: currentUser.role,
+      store: session?.store ?? null,
+      reauthRequired,
+      login,
+      logout,
+    };
+  }, [session, reauthRequired, login, logout]);
 
   return (
-    <CurrentUserContext.Provider value={{ currentUser, role, setRole }}>
+    <CurrentUserContext.Provider value={value}>
       {children}
     </CurrentUserContext.Provider>
   );

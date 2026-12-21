@@ -12,7 +12,15 @@ class CheckoutController extends Controller
 {
     public function __invoke(CheckoutRequest $request, CheckoutService $checkout): JsonResponse
     {
-        $transaction = $checkout->checkout($request->validated());
+        $user = $request->user();
+        $data = $request->validated();
+
+        // Identitas kasir selalu dari token, bukan dari payload klien.
+        $data['store_id'] = $user->store_id;
+        $data['user_id'] = $user->id;
+        $data['cashier_name'] = $user->name;
+
+        $transaction = $checkout->checkout($data);
 
         return (new TransactionResource($transaction))
             ->response()

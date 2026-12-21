@@ -1,31 +1,25 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
-import { Check, UserPlus, X } from "lucide-react";
+import { Check, Eye, EyeOff, UserPlus, X } from "lucide-react";
 import type { UserRole } from "../../data/users";
 import { roleOptions } from "../../data/users";
+import { describeUserError } from "../../lib/users-api";
 
 export type NewUserValues = {
   name: string;
   email: string;
   phone: string;
-  role: Exclude<UserRole, "owner">;
+  role: UserRole;
+  password: string;
 };
 
 type UserFormModalProps = {
   existingEmails: string[];
-  onSubmit: (values: NewUserValues) => void;
+  onSubmit: (values: NewUserValues) => Promise<void>;
   onClose: () => void;
 };
 
-type FormErrors = Partial<Record<"name" | "email" | "phone", string>>;
-
-const assignableRoles = roleOptions.filter(
-  (option) => option.value !== "owner",
-) as {
-  value: NewUserValues["role"];
-  label: string;
-  description: string;
-}[];
+type FormErrors = Partial<Record<"name" | "email" | "phone" | "password", string>>;
 
 export default function UserFormModal({
   existingEmails,
@@ -35,8 +29,12 @@ export default function UserFormModal({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [role, setRole] = useState<NewUserValues["role"]>("cashier");
+  const [role, setRole] = useState<UserRole>("cashier");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -56,8 +54,9 @@ export default function UserFormModal({
     };
   }, [onClose]);
 
-  const handleSubmit = (event: FormEvent) => {
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
+    if (submitting) return;
 
     const nextErrors: FormErrors = {};
     const trimmedEmail = email.trim().toLowerCase();
@@ -81,15 +80,28 @@ export default function UserFormModal({
       nextErrors.phone = "Nomor WhatsApp tidak valid.";
     }
 
+    if (password.length < 8) {
+      nextErrors.password = "Kata sandi awal minimal 8 karakter.";
+    }
+
     setErrors(nextErrors);
+    setFormError(null);
     if (Object.keys(nextErrors).length > 0) return;
 
-    onSubmit({
-      name: name.trim(),
-      email: trimmedEmail,
-      phone: phone.trim(),
-      role,
-    });
+    setSubmitting(true);
+    try {
+      await onSubmit({
+        name: name.trim(),
+        email: trimmedEmail,
+        phone: phone.trim(),
+        role,
+        password,
+      });
+    } catch (error) {
+      setFormError(describeUserError(error));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const inputClass = (hasError: boolean) =>
@@ -126,7 +138,7 @@ export default function UserFormModal({
               Tambah Pengguna Baru
             </h2>
             <p className="mt-0.5 text-[13px] text-muted">
-              Undang staf dan tentukan perannya di toko.
+              Tentukan peran dan kata sandi awal untuk staf toko.
             </p>
           </div>
           <button
@@ -141,6 +153,14 @@ export default function UserFormModal({
 
         <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto p-5">
           <div className="space-y-4">
+            {formError && (
+              <p
+                role="alert"
+                className="rounded-[6px] border border-danger/45 bg-danger-soft px-3 py-2.5 text-[13px] font-medium text-danger"
+              >
+                {formError}
+              </p>
+            )}
             <div>
               <label htmlFor="user-name" className={labelClass}>
                 Nama lengkap
@@ -200,11 +220,50 @@ export default function UserFormModal({
             </div>
 
             <div>
+              <label htmlFor="user-password" className={labelClass}>
+                Kata sandi awal
+              </label>
+              <div className="relative">
+                <input
+                  id="user-password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  value={password}
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    if (errors.password) {
+                      setErrors((current) => ({ ...current, password: undefined }));
+                    }
+                  }}
+                  minLength={8}
+                  maxLength={255}
+                  placeholder="Minimal 8 karakter"
+                  aria-describedby="user-password-help"
+                  className={`${inputClass(Boolean(errors.password))} pr-12`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((current) => !current)}
+                  aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
+                  aria-pressed={showPassword}
+                  className="absolute right-0.5 top-1/2 mt-0.5 grid size-11 -translate-y-1/2 place-items-center rounded-[6px] text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
+                >
+                  {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                </button>
+              </div>
+              <p id="user-password-help" className="mt-1.5 text-[13px] leading-relaxed text-muted">
+                Berikan kata sandi awal ini kepada pengguna. Statusnya menjadi menunggu
+                masuk pertama sampai ia masuk.
+              </p>
+              {fieldError(errors.password)}
+            </div>
+
+            <div>
               <p id="user-role-label" className={labelClass}>
                 Peran &amp; akses
               </p>
               <div className="mt-1.5 space-y-1.5">
-                {assignableRoles.map((option) => {
+                {roleOptions.map((option) => {
                   const selected = role === option.value;
                   return (
                     <button
@@ -236,11 +295,6 @@ export default function UserFormModal({
                 })}
               </div>
             </div>
-
-            <p className="rounded-[6px] border border-line bg-surface-muted/60 px-3 py-2.5 text-[13px] leading-relaxed text-muted">
-              Pengguna baru masuk daftar dengan status <strong>Diundang</strong> sampai
-              akunnya diaktifkan.
-            </p>
           </div>
         </div>
 
@@ -254,14 +308,14 @@ export default function UserFormModal({
           </button>
           <button
             type="submit"
-            className="inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-4 text-[15px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
+            disabled={submitting}
+            className="inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-4 text-[15px] font-semibold text-on-brand transition-colors hover:bg-brand-strong disabled:cursor-wait disabled:opacity-70"
           >
             <UserPlus className="size-4" strokeWidth={2.2} />
-            Tambah &amp; Undang
+            {submitting ? "Menyimpan..." : "Tambah Pengguna"}
           </button>
         </div>
       </form>
     </div>
   );
 }
-

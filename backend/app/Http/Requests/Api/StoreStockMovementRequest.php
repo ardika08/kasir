@@ -21,7 +21,7 @@ class StoreStockMovementRequest extends FormRequest
     {
         return [
             'store_id' => ['required', 'uuid'],
-            'user_id' => ['nullable', 'uuid'],
+            'user_id' => ['nullable', 'integer', 'min:1'],
             'type' => ['required', 'in:restock,adjustment'],
             'quantity' => ['required', 'numeric', 'not_in:0'],
             'notes' => ['nullable', 'string', 'max:500'],

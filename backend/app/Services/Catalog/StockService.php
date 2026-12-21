@@ -27,7 +27,7 @@ class StockService
         ?string $referenceId = null,
         ?string $notes = null,
         ?CarbonInterface $occurredAt = null,
-        ?string $userId = null,
+        ?int $userId = null,
         ?string $movementId = null,
     ): StockMovement {
         $quantityChange = round($quantityChange, 3);
@@ -93,7 +93,7 @@ class StockService
         });
     }
 
-    public function recordInitial(Product $product, ?string $userId = null): ?StockMovement
+    public function recordInitial(Product $product, ?int $userId = null): ?StockMovement
     {
         $stock = round((float) $product->stock, 3);
 

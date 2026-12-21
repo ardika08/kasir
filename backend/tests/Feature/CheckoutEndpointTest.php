@@ -21,6 +21,7 @@ class CheckoutEndpointTest extends TestCase
         parent::setUp();
 
         $this->storeId = (string) Str::uuid();
+        $this->authenticate($this->storeId);
     }
 
     public function test_it_creates_a_transaction_with_items_totals_and_payment(): void

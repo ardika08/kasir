@@ -24,11 +24,12 @@ class OpenBillController extends Controller
     public function index(ListOpenBillsRequest $request): JsonResponse
     {
         $data = $request->validated();
+        $storeId = $request->user()->store_id;
         $status = $data['status'] ?? 'open';
         $keyword = trim((string) ($data['q'] ?? ''));
 
         $query = OpenBill::query()
-            ->where('store_id', $data['store_id'])
+            ->where('store_id', $storeId)
             ->withSum('items', 'qty');
 
         if ($status !== 'all') {
@@ -57,7 +58,12 @@ class OpenBillController extends Controller
 
     public function store(StoreOpenBillRequest $request): JsonResponse
     {
-        $bill = $this->openBills->create($request->validated());
+        $user = $request->user();
+        $data = $request->validated();
+        $data['store_id'] = $user->store_id;
+        $data['user_id'] = $user->id;
+
+        $bill = $this->openBills->create($data);
 
         return (new OpenBillResource($bill))
             ->response()
@@ -66,9 +72,13 @@ class OpenBillController extends Controller
 
     public function update(UpdateOpenBillRequest $request, string $openBill): JsonResponse
     {
+        $user = $request->user();
         $data = $request->validated();
+        $data['store_id'] = $user->store_id;
+        $data['user_id'] = $user->id;
+
         $bill = OpenBill::withTrashed()
-            ->where('store_id', $data['store_id'])
+            ->where('store_id', $user->store_id)
             ->whereKey($openBill)
             ->first();
 
@@ -83,9 +93,9 @@ class OpenBillController extends Controller
 
     public function destroy(DeleteOpenBillRequest $request, string $openBill): JsonResponse
     {
-        $data = $request->validated();
+        $storeId = $request->user()->store_id;
         $bill = OpenBill::withTrashed()
-            ->where('store_id', $data['store_id'])
+            ->where('store_id', $storeId)
             ->whereKey($openBill)
             ->first();
 
@@ -107,9 +117,7 @@ class OpenBillController extends Controller
         ShowOpenBillRequest $request,
         OpenBill $openBill,
     ): OpenBillResource {
-        $data = $request->validated();
-
-        if ($openBill->store_id !== $data['store_id']) {
+        if ($openBill->store_id !== $request->user()->store_id) {
             abort(404, 'Open Bill tidak ditemukan.');
         }
 
@@ -126,11 +134,16 @@ class OpenBillController extends Controller
         CompleteOpenBillRequest $request,
         OpenBill $openBill,
     ): JsonResponse {
-        $data = $request->validated();
+        $user = $request->user();
 
-        if ($openBill->store_id !== $data['store_id']) {
+        if ($openBill->store_id !== $user->store_id) {
             abort(404, 'Open Bill tidak ditemukan.');
         }
+
+        $data = $request->validated();
+        $data['store_id'] = $user->store_id;
+        $data['user_id'] = $user->id;
+        $data['cashier_name'] = $user->name;
 
         $transaction = $this->openBills->complete($openBill, $data);
 

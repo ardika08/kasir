@@ -23,10 +23,12 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        User::query()->firstOrCreate(
-            ['email' => 'test@example.com'],
-            ['name' => 'Test User', 'password' => bcrypt('password')],
-        );
+        // Akun contoh dengan kata sandi demo hanya boleh dibuat di local/testing.
+        if (! app()->environment(['local', 'testing'])) {
+            throw new \RuntimeException(
+                'DatabaseSeeder berisi akun demo dan tidak boleh dijalankan di production.',
+            );
+        }
 
         Store::query()->updateOrCreate(
             ['id' => self::STORE_ID],
@@ -39,6 +41,27 @@ class DatabaseSeeder extends Seeder
                 'timezone' => 'Asia/Jakarta',
             ],
         );
+
+        $demoPassword = (string) env('KASIRPRO_SEED_PASSWORD', 'password');
+
+        foreach ([
+            [User::ROLE_OWNER, 'Pemilik Warung Sinar Jaya', 'owner@warungsinarjaya.id', '0812-3456-7890'],
+            [User::ROLE_ADMIN, 'Admin Warung Sinar Jaya', 'admin@warungsinarjaya.id', '0812-3456-7891'],
+            [User::ROLE_CASHIER, 'Kasir Warung Sinar Jaya', 'kasir@warungsinarjaya.id', '0812-3456-7892'],
+            [User::ROLE_WAREHOUSE, 'Gudang Warung Sinar Jaya', 'gudang@warungsinarjaya.id', '0812-3456-7893'],
+        ] as [$role, $name, $email, $phone]) {
+            User::query()->updateOrCreate(
+                ['email' => $email],
+                [
+                    'store_id' => self::STORE_ID,
+                    'name' => $name,
+                    'phone' => $phone,
+                    'password' => $demoPassword,
+                    'role' => $role,
+                    'status' => User::STATUS_ACTIVE,
+                ],
+            );
+        }
 
         $units = Unit::query()->pluck('id', 'abbreviation');
 

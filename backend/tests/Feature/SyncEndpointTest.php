@@ -28,6 +28,7 @@ class SyncEndpointTest extends TestCase
         parent::setUp();
 
         $this->storeId = (string) Str::uuid();
+        $this->authenticate($this->storeId);
     }
 
     public function test_it_pushes_offline_transactions_and_open_bills_idempotently(): void

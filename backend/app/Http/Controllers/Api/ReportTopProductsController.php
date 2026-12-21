@@ -15,17 +15,18 @@ class ReportTopProductsController extends Controller
         ReportAggregationService $reports,
     ): JsonResponse {
         $data = $request->validated();
+        $storeId = $request->user()->store_id;
         $from = Carbon::parse($data['from']);
         $to = Carbon::parse($data['to']);
         $limit = (int) ($data['limit'] ?? 10);
 
-        $reports->rebuild($data['store_id'], $from, $to);
-        $products = $reports->topProducts($data['store_id'], $from, $to, $limit);
+        $reports->rebuild($storeId, $from, $to);
+        $products = $reports->topProducts($storeId, $from, $to, $limit);
 
         return response()->json([
             'data' => $products,
             'meta' => [
-                'store_id' => $data['store_id'],
+                'store_id' => $storeId,
                 'from' => $from->toDateString(),
                 'to' => $to->toDateString(),
                 'limit' => $limit,

@@ -21,6 +21,7 @@ class OrderListEndpointTest extends TestCase
         parent::setUp();
 
         $this->store = Store::factory()->create();
+        $this->authenticate($this->store->id);
     }
 
     public function test_it_lists_orders_for_the_store_with_items_new_first(): void
@@ -176,7 +177,7 @@ class OrderListEndpointTest extends TestCase
 
         $this->getJson("/api/orders/{$order->id}?".http_build_query([
             'store_id' => (string) Str::uuid(),
-        ]))->assertNotFound();
+        ]))->assertForbidden();
 
         $this->getJson("/api/orders/{$order->id}")
             ->assertStatus(422)

@@ -29,6 +29,7 @@ class ProductCrudEndpointTest extends TestCase
         $this->store = Store::factory()->create();
         $this->unit = Unit::where('abbreviation', 'pcs')->firstOrFail();
         $this->supplier = Supplier::factory()->create(['store_id' => $this->store->id]);
+        $this->authenticate($this->store->id);
     }
 
     public function test_it_creates_a_product_and_generates_sku(): void
@@ -188,7 +189,7 @@ class ProductCrudEndpointTest extends TestCase
             "/api/products/{$product->id}?".http_build_query([
                 'store_id' => (string) Str::uuid(),
             ]),
-        )->assertNotFound();
+        )->assertForbidden();
 
         $this->getJson("/api/products/{$product->id}")
             ->assertUnprocessable()

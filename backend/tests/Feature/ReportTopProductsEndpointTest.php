@@ -22,6 +22,7 @@ class ReportTopProductsEndpointTest extends TestCase
         parent::setUp();
 
         $this->storeId = (string) Str::uuid();
+        $this->authenticate($this->storeId);
     }
 
     public function test_it_returns_top_products_sorted_by_quantity(): void

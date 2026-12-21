@@ -13,7 +13,7 @@ class TransactionDetailController extends Controller
         ShowTransactionRequest $request,
         Transaction $transaction,
     ): TransactionResource {
-        if ($transaction->store_id !== $request->validated()['store_id']) {
+        if ($transaction->store_id !== $request->user()->store_id) {
             abort(404, 'Transaksi tidak ditemukan.');
         }
 

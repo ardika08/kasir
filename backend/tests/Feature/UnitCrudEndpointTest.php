@@ -12,6 +12,13 @@ class UnitCrudEndpointTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->authenticate();
+    }
+
     public function test_it_lists_units_with_product_usage_count(): void
     {
         $pcs = Unit::where('abbreviation', 'pcs')->firstOrFail();

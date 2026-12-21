@@ -2,7 +2,7 @@ import type { ApiOpenBill } from "./api";
 import { allowsDecimalQty, type LineDiscount } from "./cart";
 import { resolveFrontendProductId } from "./catalog";
 import { loadInventoryProducts } from "./inventory-storage";
-import { readStorage, removeStorage, writeStorage } from "./storage";
+import { readStorage, removeStorage, resolveStorageKey, writeStorage } from "./storage";
 import { enqueueSyncItem, loadSyncQueue } from "./sync-queue";
 
 export const OPEN_BILLS_STORAGE_KEY = "kasirpro:open-bills:v1";
@@ -52,7 +52,7 @@ export function subscribeOpenBills(listener: () => void): () => void {
 
   const handleLocalChange = () => listener();
   const handleStorage = (event: StorageEvent) => {
-    if (event.key === OPEN_BILLS_STORAGE_KEY) listener();
+    if (event.key === resolveStorageKey(OPEN_BILLS_STORAGE_KEY)) listener();
   };
 
   window.addEventListener(OPEN_BILLS_EVENT, handleLocalChange);

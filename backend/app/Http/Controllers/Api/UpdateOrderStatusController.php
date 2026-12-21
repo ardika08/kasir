@@ -17,7 +17,7 @@ class UpdateOrderStatusController extends Controller
     ): JsonResponse {
         $data = $request->validated();
 
-        if ($order->store_id !== $data['store_id']) {
+        if ($order->store_id !== $request->user()->store_id) {
             abort(404, 'Pesanan tidak ditemukan.');
         }
 

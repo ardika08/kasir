@@ -14,12 +14,13 @@ class ProductSearchController extends Controller
     public function __invoke(ProductSearchRequest $request): JsonResponse
     {
         $data = $request->validated();
+        $storeId = $request->user()->store_id;
         $keyword = trim((string) ($data['q'] ?? ''));
         $barcode = trim((string) ($data['barcode'] ?? ''));
         $limit = (int) ($data['limit'] ?? 20);
 
         $query = Product::query()
-            ->where('store_id', $data['store_id'])
+            ->where('store_id', $storeId)
             ->where('is_active', true);
 
         if ($barcode !== '') {
@@ -41,7 +42,7 @@ class ProductSearchController extends Controller
             'data' => ProductResource::collection($products),
             'meta' => [
                 'count' => $products->count(),
-                'store_id' => $data['store_id'],
+                'store_id' => $storeId,
                 'q' => $keyword !== '' ? $keyword : null,
                 'barcode' => $barcode !== '' ? $barcode : null,
                 'limit' => $limit,

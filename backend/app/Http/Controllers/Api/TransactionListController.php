@@ -15,17 +15,18 @@ class TransactionListController extends Controller
     public function __invoke(ListTransactionsRequest $request): JsonResponse
     {
         $data = $request->validated();
+        $storeId = $request->user()->store_id;
         $perPage = (int) ($data['per_page'] ?? 20);
         $keyword = trim((string) ($data['q'] ?? ''));
         $dataMode = $data['data_mode'] ?? 'real';
         $status = $data['status'] ?? null;
 
         $timezone = Store::query()
-            ->whereKey($data['store_id'])
+            ->whereKey($storeId)
             ->value('timezone') ?: config('app.timezone');
 
         $base = Transaction::query()
-            ->where('store_id', $data['store_id']);
+            ->where('store_id', $storeId);
 
         if ($dataMode === 'real') {
             $base->real();

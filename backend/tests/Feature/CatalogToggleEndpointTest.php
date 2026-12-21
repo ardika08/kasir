@@ -30,6 +30,8 @@ class CatalogToggleEndpointTest extends TestCase
             'stock' => 10,
             'is_active' => true,
         ]);
+
+        $this->authenticate($this->store->id);
     }
 
     public function test_it_disables_the_catalog_and_blocks_public_links(): void
@@ -117,12 +119,12 @@ class CatalogToggleEndpointTest extends TestCase
             ->assertStatus(422)
             ->assertJsonValidationErrors(['store_id', 'is_active']);
 
+        // Toko lain ditolak 403 sebelum validasi payload.
         $this->patchJson('/api/catalog/settings', [
             'store_id' => (string) Str::uuid(),
             'is_active' => true,
         ])
-            ->assertStatus(422)
-            ->assertJsonValidationErrors(['store_id']);
+            ->assertForbidden();
 
         $this->patchJson('/api/catalog/settings', [
             'store_id' => $this->store->id,

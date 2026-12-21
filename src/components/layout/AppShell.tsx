@@ -1,12 +1,14 @@
-import { Outlet } from "react-router-dom";
+import { Link, Outlet } from "react-router-dom";
 import MobileNav from "./MobileNav";
 import Sidebar from "./Sidebar";
 import TopBar from "./TopBar";
 import { useTheme } from "../../lib/hooks";
 import { useSyncEngine } from "../../hooks/useSyncEngine";
+import { useCurrentUser } from "../../context/CurrentUserContext";
 
 export default function AppShell() {
   const { theme, toggleTheme } = useTheme();
+  const { reauthRequired } = useCurrentUser();
   useSyncEngine();
 
   return (
@@ -14,6 +16,19 @@ export default function AppShell() {
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar theme={theme} onToggleTheme={toggleTheme} />
+        {reauthRequired && (
+          <div
+            role="status"
+            className="border-b border-warning/55 bg-warning-soft px-4 py-2.5 text-[14px] leading-snug text-warning md:px-6"
+          >
+            <span className="font-semibold">Perlu masuk lagi.</span> Sesi akun berakhir,
+            sinkronisasi dihentikan sementara. Transaksi dan open bill tetap tersimpan di
+            perangkat.{" "}
+            <Link to="/masuk" className="font-semibold underline underline-offset-2">
+              Masuk lagi
+            </Link>
+          </div>
+        )}
         <main className="mx-auto w-full max-w-[1500px] flex-1 px-4 pb-24 pt-4 md:px-6 md:pb-6 md:pt-5">
           <Outlet />
         </main>

@@ -26,6 +26,7 @@ import {
   removeSyncItem,
   type SyncQueueItem,
 } from "./sync-queue";
+import { getAuthStoreId, getAuthToken, isReauthRequired } from "./auth-session";
 
 const SYNC_INTERVAL_MS = 15_000;
 const INITIAL_BACKOFF_MS = 2_000;
@@ -105,6 +106,7 @@ type QueuedPayload = {
   createdAt?: unknown;
   updatedAt?: unknown;
   openBillId?: unknown;
+  cashierName?: unknown;
 };
 
 function normalizeDiscount(
@@ -162,8 +164,14 @@ function toBackendTransaction(item: SyncQueueItem): SyncPushTransaction {
       ? payload.customerName.trim().slice(0, 120)
       : undefined;
 
+  const cashierName =
+    typeof payload.cashierName === "string" && payload.cashierName.trim() !== ""
+      ? payload.cashierName.trim().slice(0, 100)
+      : undefined;
+
   const transaction: SyncPushTransaction = {
     id: transactionId,
+    ...(cashierName ? { cashier_name: cashierName } : {}),
     ...(openBillId ? { open_bill_id: openBillId } : {}),
     ...(typeof payload.number === "string" && payload.number.trim() !== ""
       ? { transaction_number: payload.number.trim() }
@@ -277,7 +285,15 @@ function newerServerBill(previous: ApiOpenBill, next: ApiOpenBill): ApiOpenBill 
   return nextTime >= previousTime ? next : previous;
 }
 
+/** Akun toko lain bisa masuk saat permintaan masih berjalan; jangan campur datanya. */
+function assertSameStore(storeId: string | null): void {
+  if (getAuthStoreId() !== storeId) {
+    throw new ApiError("unauthorized", "Akun toko berganti saat sinkron berjalan.");
+  }
+}
+
 async function pullCatalog(): Promise<void> {
+  const sessionStoreId = getAuthStoreId();
   const products = new Map<string, ApiProduct>();
   const openBills = new Map<string, ApiOpenBill>();
   let since: string | undefined;
@@ -289,6 +305,7 @@ async function pullCatalog(): Promise<void> {
       since,
       limit: 200,
     });
+    assertSameStore(sessionStoreId);
 
     for (const product of response.data.products ?? []) {
       if (product?.id && !products.has(product.id)) {
@@ -320,6 +337,7 @@ function validationMessage(error: ApiError): string {
 
 async function pushQueue(): Promise<boolean> {
   let pushedAny = false;
+  const sessionStoreId = getAuthStoreId();
   const items = loadSyncQueue().filter((item) => item.status !== "failed");
 
   for (const item of items) {
@@ -333,6 +351,7 @@ async function pushQueue(): Promise<boolean> {
 
     try {
       await syncPush(request);
+      assertSameStore(sessionStoreId);
       removeSyncItem(item.id);
       if (item.type === "open_bill_upsert") {
         const payload = (item.payload ?? {}) as QueuedPayload;
@@ -345,10 +364,13 @@ async function pushQueue(): Promise<boolean> {
       pushedAny = true;
       backoffMs = INITIAL_BACKOFF_MS;
     } catch (error) {
+      assertSameStore(sessionStoreId);
       if (error instanceof ApiError && error.kind === "validation") {
         markSyncItemFailed(item.id, validationMessage(error));
         continue;
       }
+      // 401/403 bukan kesalahan validasi data: item tetap pending,
+      // antrean tidak dihapus, dan sinkron dihentikan sementara.
       throw error;
     }
   }
@@ -359,6 +381,7 @@ async function pushQueue(): Promise<boolean> {
 async function runSyncCycle(): Promise<void> {
   if (inFlight) return inFlight;
   if (!isOnline()) return;
+  if (!getAuthToken() || isReauthRequired()) return;
 
   inFlight = (async () => {
     let pullError: unknown = null;
@@ -392,11 +415,21 @@ async function runSyncCycle(): Promise<void> {
       }
 
       backoffMs = INITIAL_BACKOFF_MS;
-    } catch {
-      scheduleRetry();
+    } catch (error) {
+      const authStopped =
+        error instanceof ApiError &&
+        (error.kind === "unauthorized" || error.kind === "forbidden");
+      if (!authStopped && !isReauthRequired()) {
+        scheduleRetry();
+      }
     } finally {
       inFlight = null;
-      if (retryTimer === null && isOnline() && hasRetryablePending()) {
+      if (
+        retryTimer === null &&
+        isOnline() &&
+        !isReauthRequired() &&
+        hasRetryablePending()
+      ) {
         scheduleRetry();
       }
     }
@@ -408,8 +441,32 @@ async function runSyncCycle(): Promise<void> {
 /** Jalankan sinkronisasi segera (mis. setelah transaksi baru masuk antrean). */
 export function triggerSync(): void {
   if (typeof window === "undefined" || !isOnline()) return;
+  if (isReauthRequired()) return;
   clearRetryTimer();
   void runSyncCycle();
+}
+
+/**
+ * Lanjutkan sinkronisasi setelah pengguna berhasil masuk lagi.
+ * Antrean lama tetap utuh dan langsung dikirim dengan token baru.
+ */
+export function resumeSyncAfterLogin(): void {
+  if (typeof window === "undefined") return;
+  backoffMs = INITIAL_BACKOFF_MS;
+  clearRetryTimer();
+  if (isOnline()) {
+    void runSyncCycle();
+  }
+}
+
+/** Hentikan siklus dan timer (dipakai saat keluar akun). */
+export function stopSyncEngineTimers(): void {
+  if (typeof window === "undefined") return;
+  clearRetryTimer();
+  if (intervalTimer !== null) {
+    window.clearInterval(intervalTimer);
+    intervalTimer = null;
+  }
 }
 
 /** Mulai sinkron latar belakang: saat online, interval, dan retry/backoff. */

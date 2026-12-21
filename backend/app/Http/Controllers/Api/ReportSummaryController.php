@@ -15,19 +15,20 @@ class ReportSummaryController extends Controller
         ReportAggregationService $reports,
     ): JsonResponse {
         $data = $request->validated();
+        $storeId = $request->user()->store_id;
         $from = Carbon::parse($data['from']);
         $to = Carbon::parse($data['to']);
 
-        $reports->rebuild($data['store_id'], $from, $to);
+        $reports->rebuild($storeId, $from, $to);
 
         return response()->json([
             'data' => [
-                'summary' => $reports->periodSummary($data['store_id'], $from, $to),
-                'daily_trend' => $reports->dailyTrend($data['store_id'], $from, $to),
-                'monthly_trend' => $reports->monthlyTrend($data['store_id'], $from, $to),
+                'summary' => $reports->periodSummary($storeId, $from, $to),
+                'daily_trend' => $reports->dailyTrend($storeId, $from, $to),
+                'monthly_trend' => $reports->monthlyTrend($storeId, $from, $to),
             ],
             'meta' => [
-                'store_id' => $data['store_id'],
+                'store_id' => $storeId,
                 'from' => $from->toDateString(),
                 'to' => $to->toDateString(),
             ],

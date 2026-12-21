@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\OpenBill;
+use App\Models\User;
 use App\Models\Product;
 use App\Models\StockMovement;
 use App\Models\Transaction;
@@ -22,6 +23,7 @@ class OpenBillEndpointTest extends TestCase
         parent::setUp();
 
         $this->storeId = (string) Str::uuid();
+        $this->authenticate($this->storeId, User::ROLE_OWNER, 'Dewi');
     }
 
     public function test_it_creates_an_open_bill_with_items_and_discounts(): void
@@ -139,7 +141,7 @@ class OpenBillEndpointTest extends TestCase
             ->assertJsonPath('data.items.0.product_name', 'Kopi Susu');
 
         $this->getJson('/api/open-bills/'.$billId.'?store_id='.(string) Str::uuid())
-            ->assertNotFound();
+            ->assertForbidden();
 
         $this->getJson("/api/open-bills/{$billId}")
             ->assertUnprocessable()
@@ -381,10 +383,10 @@ class OpenBillEndpointTest extends TestCase
         $this->putJson("/api/open-bills/{$billId}", [
             ...$updatePayload,
             'store_id' => (string) Str::uuid(),
-        ])->assertNotFound();
+        ])->assertForbidden();
 
         $this->deleteJson("/api/open-bills/{$billId}", ['store_id' => (string) Str::uuid()])
-            ->assertNotFound();
+            ->assertForbidden();
     }
 
     public function test_it_rejects_updating_or_deleting_a_completed_bill(): void

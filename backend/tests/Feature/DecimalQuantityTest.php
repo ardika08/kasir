@@ -25,6 +25,7 @@ class DecimalQuantityTest extends TestCase
         parent::setUp();
 
         $this->storeId = (string) Str::uuid();
+        $this->authenticate($this->storeId);
     }
 
     public function test_checkout_accepts_decimal_kg_and_decrements_stock_by_fraction(): void

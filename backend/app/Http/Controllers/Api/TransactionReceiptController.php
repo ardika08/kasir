@@ -15,7 +15,7 @@ class TransactionReceiptController extends Controller
         Transaction $transaction,
         ReceiptService $receipts,
     ): JsonResponse {
-        if ($transaction->store_id !== $request->validated()['store_id']) {
+        if ($transaction->store_id !== $request->user()->store_id) {
             abort(404, 'Transaksi tidak ditemukan.');
         }
 

@@ -9,31 +9,36 @@ type LoginGuideModalProps = {
 
 const steps = [
   {
-    title: "Cek undangan",
-    description: "Tautan undangan dikirim ke email pengguna. Pastikan alamat email sudah benar.",
+    title: "Terima akun & kata sandi awal",
+    description:
+      "Pemilik toko membuat akun dan memberikan kata sandi awal minimal 8 karakter secara langsung.",
   },
   {
-    title: "Buka tautan undangan",
-    description: "Tautan membuka halaman masuk KasirPro di browser ponsel atau komputer.",
-  },
-  {
-    title: "Buat kata sandi",
-    description: "Pengguna membuat kata sandi minimal 8 karakter, lalu melengkapi profilnya.",
+    title: "Buka halaman masuk",
+    description:
+      "Buka KasirPro lalu masuk dengan email dan kata sandi awal di halaman /masuk. Status akun masih menunggu masuk pertama.",
   },
   {
     title: "Mulai bekerja",
-    description: "Menu tampil otomatis sesuai peran. Pemilik bisa mengubah peran kapan saja.",
+    description:
+      "Setelah masuk pertama kali, status menjadi aktif dan menu tampil otomatis sesuai peran dari server.",
+  },
+  {
+    title: "Lupa kata sandi",
+    description:
+      "Minta pemilik toko mengatur ulang kata sandi melalui halaman Pengguna. Semua sesi lama akan dihentikan.",
   },
 ];
 
 const guideText = [
   "Cara masuk KasirPro:",
-  "1. Cek email undangan dari toko.",
-  "2. Buka tautan undangan yang dikirim.",
-  "3. Buat kata sandi minimal 8 karakter dan lengkapi profil.",
-  "4. Masuk ke KasirPro — menu otomatis menyesuaikan peran.",
+  "1. Minta pemilik toko membuatkan akun dan kata sandi awal (minimal 8 karakter).",
+  "2. Buka halaman masuk KasirPro (/masuk).",
+  "3. Masuk dengan email dan kata sandi awal yang diberikan.",
+  "4. Menu otomatis menyesuaikan peran dari server.",
   "",
-  "Tautan undangan berlaku 7 hari. Hubungi pemilik toko jika tautan sudah kedaluwarsa.",
+  "Status akun baru adalah menunggu masuk pertama sampai pengguna berhasil masuk.",
+  "Hubungi pemilik toko untuk mengatur ulang kata sandi bila lupa.",
 ].join("\n");
 
 export default function LoginGuideModal({ onClose }: LoginGuideModalProps) {
@@ -122,8 +127,9 @@ export default function LoginGuideModal({ onClose }: LoginGuideModalProps) {
           </ol>
 
           <p className="mt-4 rounded-[6px] border border-warning/55 bg-warning-soft px-3 py-2.5 text-[13px] leading-relaxed text-warning">
-            Tautan undangan berlaku <strong>7 hari</strong>. Minta pemilik mengirim ulang
-            undangan jika tautan sudah kedaluwarsa.
+            Akun baru berstatus <strong>menunggu masuk pertama</strong> sampai pengguna
+            berhasil masuk dengan kata sandi awal. Kata sandi hanya diberikan oleh pemilik
+            toko, bukan dikirim lewat email.
           </p>
         </div>
 

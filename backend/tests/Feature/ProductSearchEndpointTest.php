@@ -18,6 +18,7 @@ class ProductSearchEndpointTest extends TestCase
         parent::setUp();
 
         $this->storeId = (string) Str::uuid();
+        $this->authenticate($this->storeId);
     }
 
     public function test_it_searches_active_products_by_name(): void

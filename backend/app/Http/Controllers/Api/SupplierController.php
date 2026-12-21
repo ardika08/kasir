@@ -11,6 +11,7 @@ use App\Http\Resources\SupplierResource;
 use App\Models\Product;
 use App\Models\Supplier;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 
@@ -19,10 +20,11 @@ class SupplierController extends Controller
     public function index(ListSuppliersRequest $request): JsonResponse
     {
         $data = $request->validated();
+        $storeId = $request->user()->store_id;
         $keyword = trim((string) ($data['q'] ?? ''));
 
         $query = Supplier::query()
-            ->where('store_id', $data['store_id'])
+            ->where('store_id', $storeId)
             ->withCount('products');
 
         if ($keyword !== '') {
@@ -48,10 +50,11 @@ class SupplierController extends Controller
 
     public function store(StoreSupplierRequest $request): JsonResponse
     {
+        $storeId = $request->user()->store_id;
         $data = $request->validated();
 
         $supplier = Supplier::create([
-            'store_id' => $data['store_id'],
+            'store_id' => $storeId,
             'name' => $data['name'],
             'contact' => $data['contact'] ?? null,
             'notes' => $data['notes'] ?? null,
@@ -65,16 +68,15 @@ class SupplierController extends Controller
 
     public function show(ShowSupplierRequest $request, Supplier $supplier): SupplierResource
     {
-        $this->ensureStore($supplier, $request->validated()['store_id']);
+        $this->ensureStore($request, $supplier);
 
         return new SupplierResource($supplier->loadCount('products'));
     }
 
     public function update(UpdateSupplierRequest $request, Supplier $supplier): SupplierResource
     {
+        $this->ensureStore($request, $supplier);
         $data = $request->validated();
-
-        $this->ensureStore($supplier, $data['store_id']);
 
         foreach (['name', 'contact', 'notes'] as $field) {
             if (array_key_exists($field, $data)) {
@@ -89,9 +91,7 @@ class SupplierController extends Controller
 
     public function destroy(ShowSupplierRequest $request, Supplier $supplier): Response
     {
-        $data = $request->validated();
-
-        $this->ensureStore($supplier, $data['store_id']);
+        $this->ensureStore($request, $supplier);
 
         DB::transaction(function () use ($supplier) {
             Product::withTrashed()
@@ -105,9 +105,9 @@ class SupplierController extends Controller
         return response()->noContent();
     }
 
-    private function ensureStore(Supplier $supplier, string $storeId): void
+    private function ensureStore(Request $request, Supplier $supplier): void
     {
-        if ($supplier->store_id !== $storeId) {
+        if ($supplier->store_id !== $request->user()->store_id) {
             abort(404, 'Supplier tidak ditemukan.');
         }
     }

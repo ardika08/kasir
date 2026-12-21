@@ -14,11 +14,12 @@ class OrderListController extends Controller
     public function __invoke(ListOrdersRequest $request): JsonResponse
     {
         $data = $request->validated();
+        $storeId = $request->user()->store_id;
         $keyword = trim((string) ($data['q'] ?? ''));
         $perPage = (int) ($data['per_page'] ?? 20);
 
         $query = Order::query()
-            ->where('store_id', $data['store_id'])
+            ->where('store_id', $storeId)
             ->with(['items' => fn ($query) => $query->orderBy('created_at')->orderBy('id')]);
 
         if (! empty($data['status'])) {

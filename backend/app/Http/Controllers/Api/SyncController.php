@@ -22,12 +22,12 @@ class SyncController extends Controller
 
     public function push(SyncPushRequest $request): JsonResponse
     {
-        return response()->json($this->sync->push($request->validated()));
+        return response()->json($this->sync->push($request->validated(), $request->user()));
     }
 
     public function pull(SyncPullRequest $request): JsonResponse
     {
-        $result = $this->sync->pull($request->validated());
+        $result = $this->sync->pull($request->validated(), $request->user());
 
         return response()->json([
             'data' => [

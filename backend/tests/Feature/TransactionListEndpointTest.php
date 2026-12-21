@@ -22,6 +22,7 @@ class TransactionListEndpointTest extends TestCase
         parent::setUp();
 
         $this->storeId = (string) Str::uuid();
+        $this->authenticate($this->storeId);
     }
 
     public function test_it_lists_transactions_paginated_newest_first(): void

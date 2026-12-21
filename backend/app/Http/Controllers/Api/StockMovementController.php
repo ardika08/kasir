@@ -20,11 +20,12 @@ class StockMovementController extends Controller
         Product $product,
     ): JsonResponse {
         $data = $request->validated();
+        $storeId = $request->user()->store_id;
 
-        $this->ensureStore($product, $data['store_id']);
+        $this->ensureStore($product, $storeId);
 
         $paginator = StockMovement::query()
-            ->where('store_id', $data['store_id'])
+            ->where('store_id', $storeId)
             ->where('product_id', $product->id)
             ->orderByDesc('occurred_at')
             ->orderByDesc('created_at')
@@ -49,12 +50,14 @@ class StockMovementController extends Controller
         Product $product,
         StockService $stock,
     ): JsonResponse {
+        $user = $request->user();
         $data = $request->validated();
+        $storeId = $user->store_id;
 
-        $this->ensureStore($product, $data['store_id']);
+        $this->ensureStore($product, $storeId);
 
         $movement = $stock->applyMovement(
-            $data['store_id'],
+            $storeId,
             $product->id,
             (float) $data['quantity'],
             $data['type'],
@@ -62,7 +65,7 @@ class StockMovementController extends Controller
             null,
             $data['notes'] ?? null,
             isset($data['occurred_at']) ? Carbon::parse($data['occurred_at']) : null,
-            $data['user_id'] ?? null,
+            $user->id,
         );
 
         $product->refresh()->load(['unit:id,name,abbreviation', 'supplier:id,name']);
