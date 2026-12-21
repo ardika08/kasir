@@ -141,6 +141,7 @@ class SyncPushRequest extends FormRequest
 
             'transactions' => ['nullable', 'array', 'max:100'],
             'transactions.*.id' => ['required', 'uuid'],
+            'transactions.*.open_bill_id' => ['nullable', 'uuid'],
             'transactions.*.user_id' => ['nullable', 'uuid'],
             'transactions.*.customer_name' => ['nullable', 'string', 'max:120'],
             'transactions.*.cashier_name' => ['nullable', 'string', 'max:120'],
@@ -226,6 +227,8 @@ class SyncPushRequest extends FormRequest
             'deleted_products.*' => ['uuid'],
             'deleted_suppliers' => ['nullable', 'array', 'max:100'],
             'deleted_suppliers.*' => ['uuid'],
+            'deleted_open_bills' => ['nullable', 'array', 'max:100'],
+            'deleted_open_bills.*' => ['uuid'],
         ];
     }
 

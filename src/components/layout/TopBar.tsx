@@ -16,7 +16,15 @@ type TopBarProps = {
 
 export default function TopBar({ theme, onToggleTheme }: TopBarProps) {
   const online = useOnlineStatus();
-  const { pendingCount, failedCount } = useSyncQueue();
+  const { pendingCount, failedCount, failedItems } = useSyncQueue();
+  const failedHasOpenBill = failedItems.some((item) => item.type !== "transaction");
+  const failedHasTransaction = failedItems.some((item) => item.type === "transaction");
+  const failedLabel =
+    failedHasOpenBill && failedHasTransaction
+      ? "transaksi & Open Bill"
+      : failedHasOpenBill
+        ? "Open Bill"
+        : "transaksi";
   const { currentUser, role, setRole } = useCurrentUser();
   const [menuOpen, setMenuOpen] = useState(false);
   const [failedDialogOpen, setFailedDialogOpen] = useState(false);
@@ -53,7 +61,7 @@ export default function TopBar({ theme, onToggleTheme }: TopBarProps) {
           type="button"
           onClick={() => setFailedDialogOpen(true)}
           aria-haspopup="dialog"
-          title="Lihat transaksi yang gagal terkirim dan pilih tindakan."
+          title={`Lihat ${failedLabel} yang gagal terkirim dan pilih tindakan.`}
           className="-mx-1 inline-flex min-h-11 items-center gap-1.5 rounded-[6px] px-1 text-[14px] font-semibold text-danger transition-colors hover:bg-danger-soft"
         >
           <AlertTriangle className="size-4" aria-hidden />
@@ -68,7 +76,7 @@ export default function TopBar({ theme, onToggleTheme }: TopBarProps) {
     ) : !online ? (
       <span
         className={`${className} items-center gap-1.5 whitespace-nowrap text-[14px] font-semibold text-warning`}
-        title="Aplikasi tetap berjalan tanpa internet. Transaksi dikirim otomatis saat online."
+        title="Aplikasi tetap berjalan tanpa internet. Transaksi & Open Bill dikirim otomatis saat online."
       >
         <WifiOff className="size-4" aria-hidden />
         Offline
@@ -77,7 +85,7 @@ export default function TopBar({ theme, onToggleTheme }: TopBarProps) {
     ) : pendingCount > 0 ? (
       <span
         className={`${className} items-center gap-1.5 whitespace-nowrap text-[14px] font-semibold text-brand`}
-        title="Transaksi dikirim ke cloud secara otomatis."
+        title="Transaksi & Open Bill dikirim ke cloud secara otomatis."
       >
         <CloudUpload className="size-4" aria-hidden />
         <span className="tabular">{pendingCount} belum terkirim</span>
@@ -85,7 +93,7 @@ export default function TopBar({ theme, onToggleTheme }: TopBarProps) {
     ) : (
       <span
         className={`${className} items-center gap-1.5 whitespace-nowrap text-[14px] font-medium text-muted`}
-        title="Semua transaksi sudah tersinkron."
+        title="Semua transaksi & Open Bill sudah tersinkron."
       >
         <Cloud className="size-4 text-success" aria-hidden />
         Tersinkron

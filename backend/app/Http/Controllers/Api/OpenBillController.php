@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\CompleteOpenBillRequest;
+use App\Http\Requests\Api\DeleteOpenBillRequest;
 use App\Http\Requests\Api\ListOpenBillsRequest;
 use App\Http\Requests\Api\ShowOpenBillRequest;
 use App\Http\Requests\Api\StoreOpenBillRequest;
+use App\Http\Requests\Api\UpdateOpenBillRequest;
 use App\Http\Resources\OpenBillResource;
 use App\Http\Resources\TransactionResource;
 use App\Models\OpenBill;
@@ -60,6 +62,45 @@ class OpenBillController extends Controller
         return (new OpenBillResource($bill))
             ->response()
             ->setStatusCode($bill->wasRecentlyCreated ? 201 : 200);
+    }
+
+    public function update(UpdateOpenBillRequest $request, string $openBill): JsonResponse
+    {
+        $data = $request->validated();
+        $bill = OpenBill::withTrashed()
+            ->where('store_id', $data['store_id'])
+            ->whereKey($openBill)
+            ->first();
+
+        if ($bill === null) {
+            abort(404, 'Open Bill tidak ditemukan.');
+        }
+
+        $updated = $this->openBills->update($bill, $data);
+
+        return (new OpenBillResource($updated))->response()->setStatusCode(200);
+    }
+
+    public function destroy(DeleteOpenBillRequest $request, string $openBill): JsonResponse
+    {
+        $data = $request->validated();
+        $bill = OpenBill::withTrashed()
+            ->where('store_id', $data['store_id'])
+            ->whereKey($openBill)
+            ->first();
+
+        if ($bill === null) {
+            abort(404, 'Open Bill tidak ditemukan.');
+        }
+
+        $this->openBills->delete($bill);
+
+        return response()->json([
+            'data' => [
+                'id' => $bill->id,
+                'status' => 'deleted',
+            ],
+        ]);
     }
 
     public function show(

@@ -32,13 +32,23 @@ class OpenBillService
         $storeId = (string) $data['store_id'];
 
         if (! empty($data['id'])) {
-            $existing = OpenBill::query()
+            $existing = OpenBill::withTrashed()
                 ->with('items')
                 ->where('store_id', $storeId)
                 ->whereKey($data['id'])
                 ->first();
 
             if ($existing !== null) {
+                if ($existing->trashed()) {
+                    if ($existing->status !== 'open') {
+                        throw ValidationException::withMessages([
+                            'status' => 'Open Bill yang sudah selesai tidak bisa dipulihkan.',
+                        ]);
+                    }
+
+                    return $this->update($existing, $data);
+                }
+
                 return $existing;
             }
         }
@@ -91,6 +101,95 @@ class OpenBillService
     }
 
     /**
+     * Perbarui isi Open Bill yang masih terbuka. Tidak menyentuh stok atau transaksi.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function update(OpenBill $bill, array $data): OpenBill
+    {
+        $storeId = (string) $data['store_id'];
+
+        if ($bill->status !== 'open') {
+            throw ValidationException::withMessages([
+                'status' => 'Open Bill yang sudah selesai tidak bisa diubah.',
+            ]);
+        }
+
+        $lines = $this->lineBuilder->build($storeId, $data['items']);
+        $totals = $this->calculator->calculate($lines['calculator_items'], $data['order_discount'] ?? null);
+
+        return DB::transaction(function () use ($bill, $data, $lines, $totals) {
+            $locked = OpenBill::withTrashed()
+                ->with('items')
+                ->whereKey($bill->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($locked->trashed()) {
+                $locked->restore();
+            }
+
+            if ($locked->status !== 'open') {
+                throw ValidationException::withMessages([
+                    'status' => 'Open Bill yang sudah selesai tidak bisa diubah.',
+                ]);
+            }
+
+            $locked->fill([
+                'user_id' => $data['user_id'] ?? $locked->user_id,
+                'customer_name' => $data['customer_name'] ?? null,
+                'subtotal' => $totals['subtotal'],
+                'item_discount_total' => $totals['item_discount_total'],
+                'order_discount_type' => $totals['order_discount_type'],
+                'order_discount_value' => $totals['order_discount_value'],
+                'discount_total' => $totals['discount_total'],
+                'total' => $totals['total'],
+                'is_sample' => $data['is_sample'] ?? $locked->is_sample,
+            ]);
+            $locked->save();
+
+            $locked->items()->delete();
+
+            foreach ($totals['items'] as $index => $item) {
+                $product = $lines['products'][$data['items'][$index]['product_id']];
+
+                $locked->items()->create([
+                    'product_id' => $product->id,
+                    'product_name' => $product->name,
+                    'sku' => $product->sku,
+                    'unit_name' => $data['items'][$index]['unit_name'] ?? null,
+                    'qty' => $item['qty'],
+                    'unit_price' => $item['unit_price'],
+                    'gross_amount' => $item['gross_amount'],
+                    'discount_type' => $item['discount_type'],
+                    'discount_value' => $item['discount_value'],
+                    'discount_amount' => $item['discount_amount'],
+                    'subtotal' => $item['subtotal'],
+                ]);
+            }
+
+            $locked->touch();
+
+            return $locked->fresh('items');
+        });
+    }
+
+    public function delete(OpenBill $bill): OpenBill
+    {
+        if ($bill->status === 'completed') {
+            throw ValidationException::withMessages([
+                'status' => 'Open Bill yang sudah dibayar tidak bisa dihapus.',
+            ]);
+        }
+
+        if (! $bill->trashed()) {
+            $bill->delete();
+        }
+
+        return $bill;
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      */
     public function complete(OpenBill $bill, array $data): Transaction
@@ -127,7 +226,7 @@ class OpenBillService
                 ? Carbon::parse($data['occurred_at'])
                 : now();
 
-            $transaction = Transaction::create([
+            $transactionPayload = [
                 'store_id' => $locked->store_id,
                 'user_id' => $data['user_id'] ?? $locked->user_id,
                 'customer_name' => $locked->customer_name,
@@ -150,7 +249,13 @@ class OpenBillService
                 'notes' => $data['notes'] ?? null,
                 'is_sample' => $locked->is_sample,
                 'occurred_at' => $occurredAt,
-            ]);
+            ];
+
+            if (! empty($data['id'])) {
+                $transactionPayload['id'] = $data['id'];
+            }
+
+            $transaction = Transaction::create($transactionPayload);
 
             foreach ($locked->items as $item) {
                 $transaction->items()->create([

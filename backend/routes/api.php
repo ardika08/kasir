@@ -95,6 +95,10 @@ Route::get('/open-bills', [OpenBillController::class, 'index'])
     ->name('api.open-bills.index');
 Route::post('/open-bills', [OpenBillController::class, 'store'])
     ->name('api.open-bills.store');
+Route::match(['put', 'patch'], '/open-bills/{openBill}', [OpenBillController::class, 'update'])
+    ->name('api.open-bills.update');
+Route::delete('/open-bills/{openBill}', [OpenBillController::class, 'destroy'])
+    ->name('api.open-bills.destroy');
 Route::get('/open-bills/{openBill}', [OpenBillController::class, 'show'])
     ->name('api.open-bills.show');
 Route::post('/open-bills/{openBill}/complete', [OpenBillController::class, 'complete'])

@@ -41,6 +41,7 @@ class SyncService
         $openBillPayloads = $data['open_bills'] ?? [];
         $deletedProducts = $data['deleted_products'] ?? [];
         $deletedSuppliers = $data['deleted_suppliers'] ?? [];
+        $deletedOpenBills = $data['deleted_open_bills'] ?? [];
 
         if (
             $unitPayloads === []
@@ -51,6 +52,7 @@ class SyncService
             && $openBillPayloads === []
             && $deletedProducts === []
             && $deletedSuppliers === []
+            && $deletedOpenBills === []
         ) {
             throw ValidationException::withMessages([
                 'transactions' => 'Tidak ada perubahan untuk disinkronkan.',
@@ -66,6 +68,7 @@ class SyncService
             'open_bills' => [],
             'deleted_products' => [],
             'deleted_suppliers' => [],
+            'deleted_open_bills' => [],
         ];
 
         DB::transaction(function () use (
@@ -78,6 +81,7 @@ class SyncService
             $openBillPayloads,
             $deletedProducts,
             $deletedSuppliers,
+            $deletedOpenBills,
             &$results,
         ) {
             foreach ($unitPayloads as $index => $payload) {
@@ -112,6 +116,41 @@ class SyncService
                 }
             }
 
+            foreach ($openBillPayloads as $index => $payload) {
+                try {
+                    $billData = [
+                        'store_id' => $storeId,
+                        ...$payload,
+                    ];
+                    $existing = OpenBill::withTrashed()
+                        ->with('items')
+                        ->where('store_id', $storeId)
+                        ->whereKey($payload['id'])
+                        ->first();
+
+                    if ($existing === null) {
+                        $bill = $this->openBills->create($billData);
+                        $status = 'created';
+                    } elseif ($existing->status === 'completed') {
+                        $bill = $existing;
+                        $status = 'existing';
+                    } elseif (! $existing->trashed() && $this->openBillPayloadMatches($existing, $billData)) {
+                        $bill = $existing;
+                        $status = 'existing';
+                    } else {
+                        $bill = $this->openBills->update($existing, $billData);
+                        $status = 'updated';
+                    }
+                } catch (ValidationException $exception) {
+                    throw $this->prefixErrors($exception, "open_bills.{$index}");
+                }
+
+                $results['open_bills'][] = [
+                    'id' => $bill->id,
+                    'status' => $status,
+                ];
+            }
+
             foreach ($transactionPayloads as $index => $payload) {
                 $existingByNumber = null;
                 $requestedNumber = trim((string) ($payload['transaction_number'] ?? ''));
@@ -133,10 +172,23 @@ class SyncService
                 }
 
                 try {
-                    $transaction = $this->checkout->checkout([
-                        'store_id' => $storeId,
-                        ...$payload,
-                    ]);
+                    if (! empty($payload['open_bill_id'])) {
+                        $bill = $this->prepareOpenBillForPayment($storeId, $payload);
+                        $transaction = $this->openBills->complete($bill, [
+                            'id' => $payload['id'] ?? null,
+                            'user_id' => $payload['user_id'] ?? null,
+                            'cashier_name' => $payload['cashier_name'] ?? null,
+                            'transaction_number' => $payload['transaction_number'] ?? null,
+                            'occurred_at' => $payload['occurred_at'] ?? null,
+                            'notes' => $payload['notes'] ?? null,
+                            'payments' => $payload['payments'],
+                        ]);
+                    } else {
+                        $transaction = $this->checkout->checkout([
+                            'store_id' => $storeId,
+                            ...$payload,
+                        ]);
+                    }
                 } catch (ValidationException $exception) {
                     throw $this->prefixErrors($exception, "transactions.{$index}");
                 }
@@ -148,28 +200,16 @@ class SyncService
                 ];
             }
 
-            foreach ($openBillPayloads as $index => $payload) {
-                try {
-                    $bill = $this->openBills->create([
-                        'store_id' => $storeId,
-                        ...$payload,
-                    ]);
-                } catch (ValidationException $exception) {
-                    throw $this->prefixErrors($exception, "open_bills.{$index}");
-                }
-
-                $results['open_bills'][] = [
-                    'id' => $bill->id,
-                    'status' => $bill->wasRecentlyCreated ? 'created' : 'existing',
-                ];
-            }
-
             foreach ($deletedProducts as $id) {
                 $results['deleted_products'][] = $this->deleteProduct($storeId, (string) $id);
             }
 
             foreach ($deletedSuppliers as $id) {
                 $results['deleted_suppliers'][] = $this->deleteSupplier($storeId, (string) $id);
+            }
+
+            foreach ($deletedOpenBills as $id) {
+                $results['deleted_open_bills'][] = $this->deleteOpenBill($storeId, (string) $id);
             }
         });
 
@@ -518,6 +558,161 @@ class SyncService
         );
 
         return ['id' => $id, 'status' => 'created'];
+    }
+
+    /**
+     * Samakan isi bill dengan barang yang benar-benar dibayar sebelum diselesaikan.
+     * Kasir bisa mengubah pesanan lalu langsung membayar, dan uangnya sudah diterima,
+     * jadi bill yang belum sampai atau sudah dihapus di server tetap dicatat.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function prepareOpenBillForPayment(string $storeId, array $payload): OpenBill
+    {
+        $bill = OpenBill::withTrashed()
+            ->where('store_id', $storeId)
+            ->whereKey($payload['open_bill_id'])
+            ->first();
+
+        if ($bill?->status === 'completed') {
+            if ($bill->completed_transaction_id !== $payload['id']) {
+                throw ValidationException::withMessages([
+                    'open_bill_id' => 'Open Bill ini sudah dibayar lewat transaksi lain.',
+                ]);
+            }
+
+            return $bill;
+        }
+
+        $data = [
+            'id' => $payload['open_bill_id'],
+            'store_id' => $storeId,
+            'user_id' => $payload['user_id'] ?? null,
+            'customer_name' => $payload['customer_name'] ?? $bill?->customer_name,
+            'items' => $payload['items'],
+            'order_discount' => $payload['order_discount'] ?? null,
+        ];
+
+        return $bill === null
+            ? $this->openBills->create($data)
+            : $this->openBills->update($bill, $data);
+    }
+
+    /**
+     * Bandingkan payload Open Bill dengan data tersimpan agar push ulang yang
+     * identik tetap idempoten (status "existing", bukan update).
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function openBillPayloadMatches(OpenBill $bill, array $payload): bool
+    {
+        $normalizeName = static function (mixed $value): ?string {
+            if ($value === null) {
+                return null;
+            }
+
+            $name = (string) $value;
+
+            return trim($name) === '' ? null : $name;
+        };
+
+        if ($normalizeName($payload['customer_name'] ?? null) !== $normalizeName($bill->customer_name)) {
+            return false;
+        }
+
+        $orderDiscount = is_array($payload['order_discount'] ?? null) ? $payload['order_discount'] : null;
+        $orderType = isset($orderDiscount['type']) && in_array($orderDiscount['type'], ['nominal', 'percent'], true)
+            ? $orderDiscount['type']
+            : null;
+        $orderValue = $orderType !== null && isset($orderDiscount['value'])
+            ? round((float) $orderDiscount['value'], 2)
+            : null;
+        $existingOrderValue = $bill->order_discount_value !== null
+            ? round((float) $bill->order_discount_value, 2)
+            : null;
+
+        if ($orderType !== $bill->order_discount_type) {
+            return false;
+        }
+
+        if ($orderValue === null || $existingOrderValue === null) {
+            if ($orderValue !== $existingOrderValue) {
+                return false;
+            }
+        } elseif (abs($orderValue - $existingOrderValue) > 0.005) {
+            return false;
+        }
+
+        $normalizeDiscount = static function (mixed $discount): array {
+            if (! is_array($discount)) {
+                return [null, null];
+            }
+
+            $type = isset($discount['type']) && in_array($discount['type'], ['nominal', 'percent'], true)
+                ? $discount['type']
+                : null;
+
+            if ($type === null) {
+                return [null, null];
+            }
+
+            $value = isset($discount['value']) ? round((float) $discount['value'], 2) : null;
+
+            return [$type, $value];
+        };
+
+        $incomingItems = collect($payload['items'] ?? [])
+            ->map(static function (array $item) use ($normalizeDiscount): array {
+                [$type, $value] = $normalizeDiscount($item['discount'] ?? null);
+
+                return [
+                    'product_id' => (string) $item['product_id'],
+                    'qty' => round((float) $item['qty'], 3),
+                    'discount_type' => $type,
+                    'discount_value' => $value,
+                ];
+            })
+            ->sortBy(static fn (array $row): string => (string) json_encode($row))
+            ->values()
+            ->all();
+
+        $existingItems = $bill->items
+            ->map(static fn ($item): array => [
+                'product_id' => (string) $item->product_id,
+                'qty' => round((float) $item->qty, 3),
+                'discount_type' => $item->discount_type ?: null,
+                'discount_value' => $item->discount_value !== null
+                    ? round((float) $item->discount_value, 2)
+                    : null,
+            ])
+            ->sortBy(static fn (array $row): string => (string) json_encode($row))
+            ->values()
+            ->all();
+
+        return $incomingItems === $existingItems;
+    }
+
+    /**
+     * @return array{id: string, status: string}
+     */
+    private function deleteOpenBill(string $storeId, string $billId): array
+    {
+        $bill = OpenBill::withTrashed()
+            ->where('store_id', $storeId)
+            ->whereKey($billId)
+            ->first();
+
+        if ($bill === null) {
+            return ['id' => $billId, 'status' => 'missing'];
+        }
+
+        if ($bill->trashed() || $bill->status === 'completed') {
+            return ['id' => $billId, 'status' => 'existing'];
+        }
+
+        $bill->delete();
+
+        return ['id' => $billId, 'status' => 'deleted'];
     }
 
     /**

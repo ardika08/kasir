@@ -584,7 +584,9 @@ export function loadLocalQueueSummaries(
 ): TransactionSummary[] {
   const products = loadInventoryProducts();
   const productsById = localProductMap(products);
-  return queue.map((item) => toSummary(mapQueuedTransaction(item, products, productsById)));
+  return queue
+    .filter((item) => item.type === "transaction")
+    .map((item) => toSummary(mapQueuedTransaction(item, products, productsById)));
 }
 
 export function findLocalQueuedDetail(
@@ -592,6 +594,7 @@ export function findLocalQueuedDetail(
   queue: SyncQueueItem[] = loadSyncQueue(),
 ): TransactionDetail | null {
   const match = queue.find((item) => {
+    if (item.type !== "transaction") return false;
     const payload = item.payload as QueuedPayload | undefined;
     return (
       resolveQueuedTransactionId(item) === id ||

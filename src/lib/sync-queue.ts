@@ -6,9 +6,11 @@ const SYNC_QUEUE_EVENT = "kasirpro:sync-queue-changed";
 
 export type SyncQueueItemStatus = "pending" | "failed";
 
+export type SyncQueueItemType = "transaction" | "open_bill_upsert" | "open_bill_delete";
+
 export type SyncQueueItem = {
   id: string;
-  type: "transaction";
+  type: SyncQueueItemType;
   createdAt: string;
   payload: Record<string, unknown>;
   status?: SyncQueueItemStatus;
@@ -16,6 +18,16 @@ export type SyncQueueItem = {
   lastError?: string;
   failedAt?: string;
 };
+
+const SUPPORTED_QUEUE_TYPES: SyncQueueItemType[] = [
+  "transaction",
+  "open_bill_upsert",
+  "open_bill_delete",
+];
+
+function isSupportedQueueType(value: unknown): value is SyncQueueItemType {
+  return typeof value === "string" && SUPPORTED_QUEUE_TYPES.includes(value as SyncQueueItemType);
+}
 
 type StoredSyncQueue = {
   version: 1;
@@ -46,7 +58,7 @@ export function loadSyncQueue(): SyncQueueItem[] {
     .filter(
       (item) =>
         typeof item?.id === "string" &&
-        item?.type === "transaction" &&
+        isSupportedQueueType(item?.type) &&
         typeof item?.createdAt === "string",
     )
     .map((item) => ({

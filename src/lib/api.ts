@@ -83,9 +83,11 @@ export type ApiSupplier = {
 
 export type SyncPushTransaction = {
   id: string;
+  open_bill_id?: string;
   transaction_number?: string;
   occurred_at?: string;
   source?: "pos" | "wa_order" | "open_bill";
+  customer_name?: string;
   items: Array<{
     product_id: string;
     qty: number;
@@ -102,17 +104,40 @@ export type SyncPushTransaction = {
   }>;
 };
 
+export type SyncPushOpenBill = {
+  id: string;
+  customer_name?: string | null;
+  items: Array<{
+    product_id: string;
+    qty: number;
+    unit_price?: number;
+    unit_name?: string;
+    discount?: { type: string; value: number };
+  }>;
+  order_discount?: { type: string; value: number };
+};
+
 export type SyncPushRequest = {
   store_id: string;
-  transactions: SyncPushTransaction[];
+  transactions?: SyncPushTransaction[];
+  open_bills?: SyncPushOpenBill[];
+  deleted_open_bills?: string[];
 };
 
 export type SyncPushResponse = {
   data: {
-    transactions: Array<{
+    transactions?: Array<{
       id: string;
       transaction_number: string;
       status: "created" | "existing";
+    }>;
+    open_bills?: Array<{
+      id: string;
+      status: "created" | "updated" | "existing";
+    }>;
+    deleted_open_bills?: Array<{
+      id: string;
+      status: "deleted" | "existing" | "missing";
     }>;
   };
   meta: {
@@ -124,13 +149,50 @@ export type SyncPushResponse = {
   };
 };
 
+export type ApiOpenBillItem = {
+  id?: string;
+  product_id?: string | null;
+  product_name?: string | null;
+  sku?: string | null;
+  unit_name?: string | null;
+  qty: number;
+  unit_price?: number;
+  gross_amount?: number;
+  discount_type?: string | null;
+  discount_value?: number | null;
+  discount_amount?: number;
+  subtotal?: number;
+};
+
+export type ApiOpenBill = {
+  id: string;
+  store_id?: string;
+  user_id?: string | null;
+  customer_name?: string | null;
+  subtotal?: number;
+  item_discount_total?: number;
+  order_discount_amount?: number;
+  order_discount_type?: string | null;
+  order_discount_value?: number | null;
+  discount_total?: number;
+  total: number;
+  status: string;
+  completed_transaction_id?: string | null;
+  is_sample?: boolean;
+  item_count?: number;
+  created_at?: string | null;
+  updated_at?: string | null;
+  deleted_at?: string | null;
+  items?: ApiOpenBillItem[];
+};
+
 export type SyncPullResponse = {
   data: {
     units: ApiUnit[];
     suppliers: ApiSupplier[];
     products: ApiProduct[];
     stock_movements: unknown[];
-    open_bills: unknown[];
+    open_bills: ApiOpenBill[];
     transactions: unknown[];
   };
   meta: {

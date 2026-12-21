@@ -49,6 +49,15 @@ export function resolveBackendProductId(frontendProductId: string): string {
   return frontendProductId;
 }
 
+/** Petakan id produk backend (UUID) kembali ke id produk lokal/frontend. */
+export function resolveFrontendProductId(backendProductId: string): string {
+  const links = loadCatalogMap();
+  for (const [frontendId, linkedBackendId] of Object.entries(links)) {
+    if (linkedBackendId === backendProductId) return frontendId;
+  }
+  return backendProductId;
+}
+
 const DEFAULT_TINT = "from-slate-100 to-slate-50 dark:from-slate-500/15 dark:to-slate-500/5";
 
 /**

@@ -230,6 +230,7 @@ export default function KasirPage() {
         total,
         itemCount,
       });
+      triggerSync();
     }
     const name = activeBill?.customerName.trim();
     detachActiveBill();
@@ -269,6 +270,7 @@ export default function KasirPage() {
           // F24: kembalikan bill yang dihapus ke daftar Open Bill.
           if (snap.restoredBill) {
             addOpenBill(snap.restoredBill);
+            triggerSync();
           }
           // F2: mode gabung menyatukan barang yang ditambah setelah aksi ke snapshot lama.
           const nextLines = undoMergeRef.current
@@ -295,6 +297,7 @@ export default function KasirPage() {
     const bill = activeBill;
     if (activeBillId && bill) {
       removeOpenBill(activeBillId);
+      triggerSync();
       // F24: tawarkan Urungkan — kembalikan bill (id, nama, item, diskon, waktu sama)
       // plus isi pesanan dan tautan bill aktif saat diurungkan.
       showUndoToast(
@@ -303,6 +306,7 @@ export default function KasirPage() {
       );
     } else if (activeBillId) {
       removeOpenBill(activeBillId);
+      triggerSync();
     }
     detachActiveBill();
     clearCart();
@@ -543,6 +547,7 @@ export default function KasirPage() {
 
     if (activeBillId) {
       updateOpenBill(activeBillId, bill);
+      triggerSync();
       notify(
         customerName
           ? `Open Bill untuk ${customerName} diperbarui.`
@@ -550,6 +555,7 @@ export default function KasirPage() {
       );
     } else {
       addOpenBill(bill);
+      triggerSync();
       notify(
         customerName ? `Open Bill untuk ${customerName} disimpan.` : "Open Bill disimpan.",
       );
@@ -577,6 +583,9 @@ export default function KasirPage() {
       change: result.change,
       itemCount,
       paidAt: result.paidAt,
+      ...(activeBillId
+        ? { openBillId: activeBillId, customerName: activeBill?.customerName ?? "" }
+        : {}),
       items: lines.map((line) => ({
         productId: line.product.id,
         qty: line.qty,
@@ -586,16 +595,17 @@ export default function KasirPage() {
       })),
       orderDiscount: orderDiscount ?? null,
     });
-    triggerSync();
 
     // Bila bill aktif ikut dibayar: tandai tuntas (hapus dari daftar open bill).
+    // Penyelesaian di server lewat transaksi ber-open_bill_id, jadi tidak perlu antrean hapus.
     if (activeBillId) {
-      removeOpenBill(activeBillId);
+      removeOpenBill(activeBillId, { enqueue: false });
       setToastTone("success");
       setToast(
         `Open Bill${activeBill?.customerName.trim() ? ` ${activeBill.customerName.trim()}` : ""} selesai dibayar.`,
       );
     }
+    triggerSync();
     detachActiveBill();
     setToastAction(null);
     setProducts(loadInventoryProducts());

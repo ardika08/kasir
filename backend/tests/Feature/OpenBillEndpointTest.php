@@ -306,6 +306,113 @@ class OpenBillEndpointTest extends TestCase
             ->assertJsonValidationErrors(['payments.0.method']);
     }
 
+    public function test_it_updates_deletes_and_restores_an_open_bill_with_decimal_discounts_and_empty_name(): void
+    {
+        $product = $this->createProduct('Telur', 20_000);
+        $billId = (string) Str::uuid();
+
+        $createPayload = $this->billPayload([
+            'id' => $billId,
+            'customer_name' => '',
+            'items' => [[
+                'product_id' => $product->id,
+                'qty' => 0.5,
+                'unit_name' => 'kg',
+                'discount' => ['type' => 'nominal', 'value' => 1_000],
+            ]],
+            'order_discount' => ['type' => 'percent', 'value' => 10],
+        ]);
+
+        $created = $this->postJson('/api/open-bills', $createPayload);
+
+        $created->assertCreated()
+            ->assertJsonPath('data.id', $billId)
+            ->assertJsonPath('data.total', 8_100)
+            ->assertJsonPath('data.items.0.qty', 0.5)
+            ->assertJsonPath('data.items.0.discount_type', 'nominal')
+            ->assertJsonPath('data.items.0.discount_value', 1_000)
+            ->assertJsonPath('data.order_discount_type', 'percent')
+            ->assertJsonPath('data.order_discount_value', 10);
+
+        $this->assertNull($created->json('data.customer_name'));
+
+        $updatePayload = $this->billPayload([
+            'customer_name' => 'Bu Sari',
+            'items' => [[
+                'product_id' => $product->id,
+                'qty' => 0.5,
+                'unit_name' => 'kg',
+                'discount' => ['type' => 'percent', 'value' => 10],
+            ]],
+            'order_discount' => ['type' => 'nominal', 'value' => 500],
+        ]);
+
+        $this->putJson("/api/open-bills/{$billId}", $updatePayload)
+            ->assertOk()
+            ->assertJsonPath('data.customer_name', 'Bu Sari')
+            ->assertJsonPath('data.total', 8_500)
+            ->assertJsonPath('data.items.0.qty', 0.5)
+            ->assertJsonPath('data.items.0.discount_type', 'percent')
+            ->assertJsonPath('data.items.0.discount_value', 10)
+            ->assertJsonPath('data.order_discount_type', 'nominal')
+            ->assertJsonPath('data.order_discount_value', 500);
+
+        $this->assertDatabaseCount('open_bill_items', 1);
+
+        $this->deleteJson("/api/open-bills/{$billId}", ['store_id' => $this->storeId])
+            ->assertOk()
+            ->assertJsonPath('data.id', $billId)
+            ->assertJsonPath('data.status', 'deleted');
+
+        $this->assertSoftDeleted('open_bills', ['id' => $billId]);
+
+        // Memulihkan lewat update/upsert memakai id yang sama (dipakai Urungkan).
+        $this->putJson("/api/open-bills/{$billId}", $createPayload)
+            ->assertOk()
+            ->assertJsonPath('data.id', $billId)
+            ->assertJsonPath('data.total', 8_100)
+            ->assertJsonPath('data.items.0.qty', 0.5)
+            ->assertJsonPath('data.order_discount_type', 'percent');
+
+        $restored = OpenBill::withTrashed()->findOrFail($billId);
+        $this->assertNull($restored->deleted_at);
+        $this->assertNull($restored->customer_name);
+
+        $this->putJson("/api/open-bills/{$billId}", [
+            ...$updatePayload,
+            'store_id' => (string) Str::uuid(),
+        ])->assertNotFound();
+
+        $this->deleteJson("/api/open-bills/{$billId}", ['store_id' => (string) Str::uuid()])
+            ->assertNotFound();
+    }
+
+    public function test_it_rejects_updating_or_deleting_a_completed_bill(): void
+    {
+        $product = $this->createProduct('Kopi Susu', 18_000);
+        $billId = $this->createBill('Bu Sari', $product)->json('data.id');
+
+        $this->postJson("/api/open-bills/{$billId}/complete", [
+            'store_id' => $this->storeId,
+            'payments' => [['method' => 'cash', 'amount' => 18_000]],
+        ])->assertCreated();
+
+        $this->putJson("/api/open-bills/{$billId}", $this->billPayload([
+            'customer_name' => 'Nama Baru',
+            'items' => [['product_id' => $product->id, 'qty' => 1]],
+        ]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['status']);
+
+        $this->deleteJson("/api/open-bills/{$billId}", ['store_id' => $this->storeId])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['status']);
+
+        $bill = OpenBill::findOrFail($billId);
+        $this->assertSame('completed', $bill->status);
+        $this->assertSame('Bu Sari', $bill->customer_name);
+    }
+
     /**
      * @param  array<string, mixed>  $overrides
      * @return array<string, mixed>

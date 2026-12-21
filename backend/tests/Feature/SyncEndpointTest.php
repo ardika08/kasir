@@ -293,6 +293,296 @@ class SyncEndpointTest extends TestCase
             ->assertJsonValidationErrors(['since', 'limit']);
     }
 
+    public function test_it_syncs_open_bill_updates_deletes_restore_and_idempotent_completion(): void
+    {
+        $product = $this->createProduct('Telur', 20_000);
+        $billId = (string) Str::uuid();
+
+        $createPayload = [
+            'id' => $billId,
+            'customer_name' => null,
+            'items' => [[
+                'product_id' => $product->id,
+                'qty' => 0.5,
+                'unit_name' => 'kg',
+                'discount' => ['type' => 'nominal', 'value' => 1_000],
+            ]],
+            'order_discount' => ['type' => 'percent', 'value' => 10],
+        ];
+
+        $this->postJson('/api/sync/push', [
+            'store_id' => $this->storeId,
+            'open_bills' => [$createPayload],
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.open_bills.0.id', $billId)
+            ->assertJsonPath('data.open_bills.0.status', 'created');
+
+        $bill = OpenBill::with('items')->findOrFail($billId);
+        $this->assertSame(8_100.0, (float) $bill->total);
+        $this->assertSame(0.5, (float) $bill->items->first()->qty);
+        $this->assertSame(40, (int) $product->fresh()->stock);
+        $this->assertDatabaseCount('transactions', 0);
+
+        $this->postJson('/api/sync/push', [
+            'store_id' => $this->storeId,
+            'open_bills' => [$createPayload],
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.open_bills.0.status', 'existing');
+
+        $updatePayload = [
+            'id' => $billId,
+            'customer_name' => 'Bu Sari',
+            'items' => [[
+                'product_id' => $product->id,
+                'qty' => 0.5,
+                'unit_name' => 'kg',
+                'discount' => ['type' => 'percent', 'value' => 10],
+            ]],
+            'order_discount' => ['type' => 'nominal', 'value' => 500],
+        ];
+
+        $this->postJson('/api/sync/push', [
+            'store_id' => $this->storeId,
+            'open_bills' => [$updatePayload],
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.open_bills.0.status', 'updated');
+
+        $bill = OpenBill::with('items')->findOrFail($billId);
+        $this->assertSame('Bu Sari', $bill->customer_name);
+        $this->assertSame(8_500.0, (float) $bill->total);
+        $this->assertSame('percent', $bill->items->first()->discount_type);
+        $this->assertSame('nominal', $bill->order_discount_type);
+        $this->assertDatabaseCount('open_bill_items', 1);
+
+        $this->postJson('/api/sync/push', [
+            'store_id' => $this->storeId,
+            'deleted_open_bills' => [$billId],
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.deleted_open_bills.0.id', $billId)
+            ->assertJsonPath('data.deleted_open_bills.0.status', 'deleted');
+
+        $this->assertSoftDeleted('open_bills', ['id' => $billId]);
+
+        $this->postJson('/api/sync/push', [
+            'store_id' => $this->storeId,
+            'deleted_open_bills' => [$billId],
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.deleted_open_bills.0.status', 'existing');
+
+        $this->postJson('/api/sync/push', [
+            'store_id' => $this->storeId,
+            'open_bills' => [$createPayload],
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.open_bills.0.status', 'updated');
+
+        $restored = OpenBill::with('items')->withTrashed()->findOrFail($billId);
+        $this->assertNull($restored->deleted_at);
+        $this->assertNull($restored->customer_name);
+        $this->assertSame(8_100.0, (float) $restored->total);
+        $this->assertSame(0.5, (float) $restored->items->first()->qty);
+
+        $transactionId = (string) Str::uuid();
+        $paymentPayload = [
+            'id' => $transactionId,
+            'open_bill_id' => $billId,
+            'transaction_number' => 'TRX-BILL01',
+            'source' => 'open_bill',
+            'items' => [[
+                'product_id' => $product->id,
+                'qty' => 0.5,
+                'unit_name' => 'kg',
+                'discount' => ['type' => 'nominal', 'value' => 1_000],
+            ]],
+            'order_discount' => ['type' => 'percent', 'value' => 10],
+            'payments' => [[
+                'method' => 'cash',
+                'amount' => 8_100,
+                'tendered_amount' => 10_000,
+            ]],
+        ];
+
+        $this->postJson('/api/sync/push', [
+            'store_id' => $this->storeId,
+            'transactions' => [$paymentPayload],
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.transactions.0.id', $transactionId)
+            ->assertJsonPath('data.transactions.0.status', 'created');
+
+        $transaction = Transaction::with(['items', 'payments'])->findOrFail($transactionId);
+        $this->assertSame('open_bill', $transaction->source);
+        $this->assertSame(8_100.0, (float) $transaction->total);
+        $this->assertSame(1_900.0, (float) $transaction->change_total);
+        $this->assertSame(39.5, $product->fresh()->stock);
+
+        $bill = OpenBill::findOrFail($billId);
+        $this->assertSame('completed', $bill->status);
+        $this->assertSame($transactionId, $bill->completed_transaction_id);
+
+        $this->postJson('/api/sync/push', [
+            'store_id' => $this->storeId,
+            'transactions' => [$paymentPayload],
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.transactions.0.id', $transactionId)
+            ->assertJsonPath('data.transactions.0.status', 'existing');
+
+        $this->postJson('/api/sync/push', [
+            'store_id' => $this->storeId,
+            'transactions' => [[
+                ...$paymentPayload,
+                'id' => (string) Str::uuid(),
+                'transaction_number' => 'TRX-BILL02',
+            ]],
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['transactions.0.open_bill_id']);
+
+        $this->assertDatabaseCount('transactions', 1);
+        $this->assertDatabaseCount('payments', 1);
+        $this->assertDatabaseCount('stock_movements', 1);
+        $this->assertSame(39.5, $product->fresh()->stock);
+
+        $movement = StockMovement::firstOrFail();
+        $this->assertSame('sale', $movement->type);
+        $this->assertSame(-0.5, $movement->quantity);
+        $this->assertSame('open_bill', $movement->reference_type);
+        $this->assertSame($transactionId, $movement->reference_id);
+
+        $this->postJson('/api/sync/push', [
+            'store_id' => $this->storeId,
+            'deleted_open_bills' => [$billId],
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.deleted_open_bills.0.status', 'existing');
+
+        $this->assertSame('completed', OpenBill::findOrFail($billId)->status);
+    }
+
+    public function test_paying_an_open_bill_records_the_paid_items_not_the_saved_ones(): void
+    {
+        $coffee = $this->createProduct('Kopi', 18_000);
+        $tea = $this->createProduct('Teh', 8_000);
+        $billId = $this->pushOpenBill($coffee);
+
+        // Kasir menambah Teh lalu langsung membayar tanpa menyimpan ulang bill.
+        $payload = $this->openBillPayment($billId, [
+            ['product_id' => $coffee->id, 'qty' => 1, 'unit_price' => 18_000],
+            ['product_id' => $tea->id, 'qty' => 2, 'unit_price' => 8_000],
+        ], 34_000);
+
+        $this->postJson('/api/sync/push', $payload)
+            ->assertOk()
+            ->assertJsonPath('data.transactions.0.status', 'created');
+
+        $transaction = Transaction::with('items')->sole();
+        $this->assertSame(34_000.0, (float) $transaction->total);
+        $this->assertSame('Bu Sari', $transaction->customer_name);
+        $this->assertCount(2, $transaction->items);
+        $this->assertSame(39, (int) $coffee->fresh()->stock);
+        $this->assertSame(38, (int) $tea->fresh()->stock);
+        $this->assertSame('completed', OpenBill::findOrFail($billId)->status);
+    }
+
+    public function test_paying_an_open_bill_with_swapped_items_of_equal_total_is_recorded_correctly(): void
+    {
+        $coffee = $this->createProduct('Kopi', 18_000);
+        $other = $this->createProduct('Matcha', 18_000);
+        $billId = $this->pushOpenBill($coffee);
+
+        $this->postJson('/api/sync/push', $this->openBillPayment($billId, [
+            ['product_id' => $other->id, 'qty' => 1, 'unit_price' => 18_000],
+        ], 18_000))->assertOk();
+
+        $this->assertSame($other->id, Transaction::with('items')->sole()->items->sole()->product_id);
+        $this->assertSame(40, (int) $coffee->fresh()->stock);
+        $this->assertSame(39, (int) $other->fresh()->stock);
+    }
+
+    public function test_paying_an_open_bill_missing_or_deleted_on_server_still_records_the_sale_once(): void
+    {
+        $coffee = $this->createProduct('Kopi', 18_000);
+        $deletedId = $this->pushOpenBill($coffee);
+        $this->postJson('/api/sync/push', [
+            'store_id' => $this->storeId,
+            'deleted_open_bills' => [$deletedId],
+        ])->assertOk();
+
+        foreach ([$deletedId, (string) Str::uuid()] as $billId) {
+            $payload = $this->openBillPayment($billId, [
+                ['product_id' => $coffee->id, 'qty' => 1, 'unit_price' => 18_000],
+            ], 18_000);
+
+            $this->postJson('/api/sync/push', $payload)
+                ->assertOk()
+                ->assertJsonPath('data.transactions.0.status', 'created');
+            $this->postJson('/api/sync/push', $payload)
+                ->assertOk()
+                ->assertJsonPath('data.transactions.0.status', 'existing');
+
+            $this->assertSame('completed', OpenBill::findOrFail($billId)->status);
+        }
+
+        $this->assertDatabaseCount('transactions', 2);
+        $this->assertSame(38, (int) $coffee->fresh()->stock);
+    }
+
+    public function test_second_payment_of_a_completed_open_bill_is_rejected_visibly(): void
+    {
+        $coffee = $this->createProduct('Kopi', 18_000);
+        $billId = $this->pushOpenBill($coffee);
+        $items = [['product_id' => $coffee->id, 'qty' => 1, 'unit_price' => 18_000]];
+
+        $this->postJson('/api/sync/push', $this->openBillPayment($billId, $items, 18_000))->assertOk();
+        $this->postJson('/api/sync/push', $this->openBillPayment($billId, $items, 18_000))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['transactions.0.open_bill_id']);
+
+        $this->assertDatabaseCount('transactions', 1);
+        $this->assertSame(39, (int) $coffee->fresh()->stock);
+    }
+
+    private function pushOpenBill(Product $product): string
+    {
+        $billId = (string) Str::uuid();
+
+        $this->postJson('/api/sync/push', [
+            'store_id' => $this->storeId,
+            'open_bills' => [[
+                'id' => $billId,
+                'customer_name' => 'Bu Sari',
+                'items' => [['product_id' => $product->id, 'qty' => 1]],
+            ]],
+        ])->assertOk();
+
+        return $billId;
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $items
+     * @return array<string, mixed>
+     */
+    private function openBillPayment(string $billId, array $items, int $amount): array
+    {
+        return [
+            'store_id' => $this->storeId,
+            'transactions' => [[
+                'id' => (string) Str::uuid(),
+                'open_bill_id' => $billId,
+                'transaction_number' => 'TRX-'.Str::upper(Str::random(6)),
+                'source' => 'open_bill',
+                'items' => $items,
+                'payments' => [['method' => 'cash', 'amount' => $amount, 'tendered_amount' => $amount]],
+            ]],
+        ];
+    }
+
     public function test_it_pushes_catalog_changes_and_stock_movements_idempotently(): void
     {
         $unitId = (string) Str::uuid();

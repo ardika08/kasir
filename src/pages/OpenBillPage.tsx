@@ -1,26 +1,37 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowRight, Plus } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
+import SyncStatusBadge from "../components/transactions/SyncStatusBadge";
 import { normalizeQty, saveCart, type CartLine } from "../lib/cart";
 import { formatDateTime, formatNumber, formatRupiah } from "../lib/format";
 import { loadInventoryProducts } from "../lib/inventory-storage";
 import {
   loadOpenBills,
   setActiveOpenBill,
+  subscribeOpenBills,
   type StoredOpenBill,
 } from "../lib/open-bills";
+import { translateSyncError } from "../lib/sync-errors";
 
 /** Nama bill yang barusan dilanjutkan & jumlah baris yang tidak bisa ikut. */
 export const RESUME_NOTICE_KEY = "kasirpro:open-bill:resume-notice";
 
+function sortedOpenBills(): StoredOpenBill[] {
+  return [...loadOpenBills()].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+  );
+}
+
 export default function OpenBillPage() {
   const navigate = useNavigate();
   const [resumeError, setResumeError] = useState<string | null>(null);
-  const bills = useMemo(
+  const [bills, setBills] = useState<StoredOpenBill[]>(() => sortedOpenBills());
+
+  useEffect(
     () =>
-      [...loadOpenBills()].sort(
-        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-      ),
+      subscribeOpenBills(() => {
+        setBills(sortedOpenBills());
+      }),
     [],
   );
 
@@ -151,9 +162,19 @@ export default function OpenBillPage() {
                 <li key={bill.id} className="flex min-h-[44px] items-center gap-3 px-4 py-3">
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[15px] font-semibold">{displayName}</p>
-                    <p className="mt-0.5 text-[13px] text-muted">
-                      {formatNumber(bill.itemCount)} barang · {formatDateTime(bill.createdAt)}
-                    </p>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <p className="text-[13px] text-muted">
+                        {formatNumber(bill.itemCount)} barang · {formatDateTime(bill.createdAt)}
+                      </p>
+                      {bill.syncState && bill.syncState !== "synced" && (
+                        <SyncStatusBadge state={bill.syncState} />
+                      )}
+                    </div>
+                    {bill.syncState === "failed" && bill.syncError && (
+                      <p className="mt-0.5 text-[13px] font-semibold text-danger">
+                        {translateSyncError(bill.syncError, "Open Bill")}
+                      </p>
+                    )}
                     {resumeError === bill.id && (
                       <p className="mt-0.5 text-[13px] font-semibold text-danger">
                         Produk pada tagihan ini sudah tidak tersedia.
@@ -180,7 +201,7 @@ export default function OpenBillPage() {
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-2.5 text-[13px] text-muted">
             <span>Menampilkan {formatNumber(bills.length)} tagihan</span>
-            <span>Tagihan tersimpan di perangkat</span>
+            <span>Tagihan tersimpan &amp; tersinkron otomatis</span>
           </div>
         </section>
       )}

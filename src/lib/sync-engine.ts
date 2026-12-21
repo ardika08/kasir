@@ -3,7 +3,9 @@ import {
   getStoreId,
   syncPull,
   syncPush,
+  type ApiOpenBill,
   type ApiProduct,
+  type SyncPushOpenBill,
   type SyncPushRequest,
   type SyncPushTransaction,
 } from "./api";
@@ -13,6 +15,11 @@ import {
   resolveBackendProductId,
   type PendingStockItem,
 } from "./catalog";
+import {
+  applyPulledOpenBills,
+  ensureOpenBillsQueued,
+  markOpenBillSynced,
+} from "./open-bills";
 import {
   loadSyncQueue,
   markSyncItemFailed,
@@ -56,7 +63,7 @@ function scheduleRetry(): void {
 }
 
 function hasRetryablePending(): boolean {
-  return loadSyncQueue().some((item) => item.type === "transaction" && item.status !== "failed");
+  return loadSyncQueue().some((item) => item.status !== "failed");
 }
 
 export function stableUuidFromString(input: string): string {
@@ -94,6 +101,10 @@ type QueuedPayload = {
   paidAt?: unknown;
   items?: unknown;
   orderDiscount?: { type?: unknown; value?: unknown } | null;
+  customerName?: unknown;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+  openBillId?: unknown;
 };
 
 function normalizeDiscount(
@@ -142,16 +153,26 @@ function toBackendTransaction(item: SyncQueueItem): SyncPushTransaction {
   const cashReceived = Number(payload.cashReceived ?? total);
   const change = Number(payload.change ?? 0);
   const orderDiscount = normalizeDiscount(payload.orderDiscount);
+  const openBillId =
+    typeof payload.openBillId === "string" && isUuid(payload.openBillId)
+      ? payload.openBillId
+      : undefined;
+  const customerName =
+    typeof payload.customerName === "string" && payload.customerName.trim() !== ""
+      ? payload.customerName.trim().slice(0, 120)
+      : undefined;
 
   const transaction: SyncPushTransaction = {
     id: transactionId,
+    ...(openBillId ? { open_bill_id: openBillId } : {}),
     ...(typeof payload.number === "string" && payload.number.trim() !== ""
       ? { transaction_number: payload.number.trim() }
       : {}),
     ...(typeof payload.paidAt === "string" && payload.paidAt !== ""
       ? { occurred_at: payload.paidAt }
       : {}),
-    source: "pos",
+    ...(customerName ? { customer_name: customerName } : {}),
+    source: openBillId ? "open_bill" : "pos",
     items,
     payments: [
       {
@@ -171,7 +192,59 @@ function toBackendTransaction(item: SyncQueueItem): SyncPushTransaction {
   return transaction;
 }
 
+function toBackendOpenBill(item: SyncQueueItem): SyncPushOpenBill {
+  const payload = (item.payload ?? {}) as QueuedPayload;
+  if (typeof payload.id !== "string" || !isUuid(payload.id)) {
+    throw new Error("ID Open Bill tidak valid.");
+  }
+
+  const rawItems = Array.isArray(payload.items) ? (payload.items as QueuedItem[]) : [];
+  const items = rawItems.map((line) => {
+    const discount = normalizeDiscount(line.discount);
+    return {
+      product_id: resolveBackendProductId(String(line.productId ?? "")),
+      qty: Number(line.qty ?? 0),
+      ...(discount ? { discount } : {}),
+    };
+  });
+
+  if (items.length === 0) {
+    throw new Error("Open Bill tidak memiliki item.");
+  }
+
+  const customerName =
+    typeof payload.customerName === "string" && payload.customerName.trim() !== ""
+      ? payload.customerName.trim().slice(0, 120)
+      : null;
+  const orderDiscount = normalizeDiscount(payload.orderDiscount);
+
+  return {
+    id: payload.id,
+    customer_name: customerName,
+    items,
+    ...(orderDiscount ? { order_discount: orderDiscount } : {}),
+  };
+}
+
 function buildPushRequest(item: SyncQueueItem): SyncPushRequest {
+  if (item.type === "open_bill_upsert") {
+    return {
+      store_id: getStoreId(),
+      open_bills: [toBackendOpenBill(item)],
+    };
+  }
+
+  if (item.type === "open_bill_delete") {
+    const payload = (item.payload ?? {}) as QueuedPayload;
+    if (typeof payload.id !== "string" || !isUuid(payload.id)) {
+      throw new Error("ID Open Bill tidak valid.");
+    }
+    return {
+      store_id: getStoreId(),
+      deleted_open_bills: [payload.id],
+    };
+  }
+
   return {
     store_id: getStoreId(),
     transactions: [toBackendTransaction(item)],
@@ -196,8 +269,17 @@ function collectPendingStockItems(): PendingStockItem[] {
   return result;
 }
 
+function newerServerBill(previous: ApiOpenBill, next: ApiOpenBill): ApiOpenBill {
+  const previousTime = Date.parse(previous.updated_at ?? previous.created_at ?? "");
+  const nextTime = Date.parse(next.updated_at ?? next.created_at ?? "");
+  if (!Number.isFinite(previousTime)) return next;
+  if (!Number.isFinite(nextTime)) return previous;
+  return nextTime >= previousTime ? next : previous;
+}
+
 async function pullCatalog(): Promise<void> {
   const products = new Map<string, ApiProduct>();
+  const openBills = new Map<string, ApiOpenBill>();
   let since: string | undefined;
   let pages = 0;
 
@@ -208,22 +290,27 @@ async function pullCatalog(): Promise<void> {
       limit: 200,
     });
 
-    let newCount = 0;
-    for (const product of response.data.products) {
-      if (!products.has(product.id)) {
+    for (const product of response.data.products ?? []) {
+      if (product?.id && !products.has(product.id)) {
         products.set(product.id, product);
-        newCount += 1;
       }
+    }
+
+    for (const bill of response.data.open_bills ?? []) {
+      if (!bill || typeof bill.id !== "string") continue;
+      const previous = openBills.get(bill.id);
+      openBills.set(bill.id, previous ? newerServerBill(previous, bill) : bill);
     }
 
     pages += 1;
     if (!response.meta.has_more) break;
     const nextCursor = response.meta.next_cursor ?? undefined;
-    if (!nextCursor || nextCursor === since || newCount === 0) break;
+    if (!nextCursor || nextCursor === since) break;
     since = nextCursor;
   }
 
   applyPulledCatalog([...products.values()], collectPendingStockItems());
+  applyPulledOpenBills([...openBills.values()]);
 }
 
 function validationMessage(error: ApiError): string {
@@ -233,9 +320,7 @@ function validationMessage(error: ApiError): string {
 
 async function pushQueue(): Promise<boolean> {
   let pushedAny = false;
-  const items = loadSyncQueue().filter(
-    (item) => item.type === "transaction" && item.status !== "failed",
-  );
+  const items = loadSyncQueue().filter((item) => item.status !== "failed");
 
   for (const item of items) {
     let request: SyncPushRequest;
@@ -249,6 +334,14 @@ async function pushQueue(): Promise<boolean> {
     try {
       await syncPush(request);
       removeSyncItem(item.id);
+      if (item.type === "open_bill_upsert") {
+        const payload = (item.payload ?? {}) as QueuedPayload;
+        if (typeof payload.id === "string") {
+          const expectedUpdatedAt =
+            typeof payload.updatedAt === "string" ? payload.updatedAt : undefined;
+          markOpenBillSynced(payload.id, expectedUpdatedAt);
+        }
+      }
       pushedAny = true;
       backoffMs = INITIAL_BACKOFF_MS;
     } catch (error) {
@@ -271,6 +364,8 @@ async function runSyncCycle(): Promise<void> {
     let pullError: unknown = null;
 
     try {
+      ensureOpenBillsQueued();
+
       try {
         await pullCatalog();
       } catch (error) {
@@ -288,7 +383,7 @@ async function runSyncCycle(): Promise<void> {
         try {
           await pullCatalog();
         } catch {
-          // Push sudah sukses; katalog akan disegarkan pada siklus berikutnya.
+          // Push sudah sukses; katalog & Open Bill akan disegarkan pada siklus berikutnya.
         }
       }
 

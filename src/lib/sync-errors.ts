@@ -3,17 +3,22 @@
  * bisa dipahami pemilik toko. Pesan validasi backend yang sudah Indonesia
  * dirapikan; pesan teknis berbahasa Inggris dipetakan ke penyebab umum.
  */
-export function translateSyncError(raw: string | undefined | null): string {
+export function translateSyncError(
+  raw: string | undefined | null,
+  subject: "transaksi" | "Open Bill" = "transaksi",
+): string {
   const message = (raw ?? "").trim();
 
   if (!message) {
-    return "Transaksi ditolak server. Periksa kembali data transaksi.";
+    return subject === "Open Bill"
+      ? "Open Bill ditolak server. Periksa kembali data Open Bill."
+      : "Transaksi ditolak server. Periksa kembali data transaksi.";
   }
 
   const normalized = message.toLowerCase();
 
   if (
-    normalized.includes("tidak bisa") ||
+    normalized.includes("pecahan") ||
     normalized.includes("harus bilangan bulat") ||
     normalized.includes("must be an integer") ||
     normalized.includes("integer")
@@ -29,7 +34,9 @@ export function translateSyncError(raw: string | undefined | null): string {
   }
 
   if (normalized.includes("produk") && normalized.includes("tidak ditemukan")) {
-    return "Produk sudah tidak tersedia di toko. Hapus transaksi ini bila memang tidak dipakai.";
+    return subject === "Open Bill"
+      ? "Produk sudah tidak tersedia di toko. Hapus Open Bill ini bila memang tidak dipakai."
+      : "Produk sudah tidak tersedia di toko. Hapus transaksi ini bila memang tidak dipakai.";
   }
 
   if (normalized.includes("product") && (normalized.includes("not found") || normalized.includes("does not exist"))) {
@@ -50,7 +57,9 @@ export function translateSyncError(raw: string | undefined | null): string {
     normalized.includes("diskon") ||
     normalized.includes("discount")
   ) {
-    return "Diskon tidak valid untuk transaksi ini.";
+    return subject === "Open Bill"
+      ? "Diskon tidak valid untuk Open Bill ini."
+      : "Diskon tidak valid untuk transaksi ini.";
   }
 
   if (
@@ -66,11 +75,15 @@ export function translateSyncError(raw: string | undefined | null): string {
     normalized.includes("required") ||
     normalized.includes("the given data was invalid")
   ) {
-    return "Data transaksi belum lengkap atau formatnya tidak sesuai.";
+    return subject === "Open Bill"
+      ? "Data Open Bill belum lengkap atau formatnya tidak sesuai."
+      : "Data transaksi belum lengkap atau formatnya tidak sesuai.";
   }
 
   if (normalized.includes("tidak boleh") || normalized.includes("not valid") || normalized.includes("invalid")) {
-    return "Data transaksi ditolak server. Periksa kembali isi transaksi.";
+    return subject === "Open Bill"
+      ? "Data Open Bill ditolak server. Periksa kembali isi Open Bill."
+      : "Data transaksi ditolak server. Periksa kembali isi transaksi.";
   }
 
   // Pesan dari backend sudah berbahasa Indonesia dan cukup jelas.

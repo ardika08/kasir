@@ -22,11 +22,46 @@ function payloadTotal(item: SyncQueueItem): number {
   return Number.isFinite(total) ? total : 0;
 }
 
+function isOpenBillItem(item: SyncQueueItem): boolean {
+  return item.type !== "transaction";
+}
+
+function itemErrorSubject(item: SyncQueueItem): "transaksi" | "Open Bill" {
+  return isOpenBillItem(item) ? "Open Bill" : "transaksi";
+}
+
+function itemTitle(item: SyncQueueItem): string {
+  if (item.type === "open_bill_upsert") {
+    const name = item.payload?.customerName;
+    const displayName = typeof name === "string" && name.trim() !== "" ? name.trim() : "tanpa nama";
+    return `Open Bill ${displayName}`;
+  }
+  if (item.type === "open_bill_delete") {
+    return "Hapus Open Bill";
+  }
+  return payloadNumber(item);
+}
+
+function itemSubtitle(item: SyncQueueItem): string {
+  if (item.type === "open_bill_upsert") return "Simpan perubahan Open Bill";
+  if (item.type === "open_bill_delete") return "Hapus Open Bill";
+  return payloadNumber(item);
+}
+
 export default function SyncFailedDialog({ onClose }: SyncFailedDialogProps) {
   const { failedItems } = useSyncQueue();
   const dialogRef = useFocusTrap<HTMLDivElement>();
   const closeRef = useRef<HTMLButtonElement>(null);
   const [deleteTarget, setDeleteTarget] = useState<SyncQueueItem | null>(null);
+
+  const hasOpenBillFailed = failedItems.some(isOpenBillItem);
+  const hasTransactionFailed = failedItems.some((item) => item.type === "transaction");
+  const failedLabel =
+    hasOpenBillFailed && hasTransactionFailed
+      ? "Transaksi & Open Bill"
+      : hasOpenBillFailed
+        ? "Open Bill"
+        : "Transaksi";
 
   useEffect(() => {
     window.setTimeout(() => closeRef.current?.focus(), 0);
@@ -59,6 +94,12 @@ export default function SyncFailedDialog({ onClose }: SyncFailedDialogProps) {
     setDeleteTarget(null);
   };
 
+  const deleteMessage = deleteTarget
+    ? isOpenBillItem(deleteTarget)
+      ? `${itemTitle(deleteTarget)} akan dihapus dari antrean dan tidak dikirim ke cloud. Perubahan Open Bill di perangkat ini tidak lagi disinkronkan.`
+      : `Transaksi ${payloadNumber(deleteTarget)} akan dihapus dari antrean dan tidak dikirim ke cloud. Stok yang sudah terpotong di perangkat tidak dikembalikan.`
+    : "";
+
   return (
     <>
       <div
@@ -78,12 +119,12 @@ export default function SyncFailedDialog({ onClose }: SyncFailedDialogProps) {
           <div className="flex items-start justify-between gap-3 border-b border-line p-5">
             <div className="min-w-0">
               <h2 id="sync-failed-title" className="text-[18px] font-bold leading-tight text-foreground">
-                Transaksi gagal terkirim
+                {failedLabel} gagal terkirim
               </h2>
               <p className="mt-1 text-[13px] leading-snug text-muted">
                 {failedItems.length > 0
-                  ? `${failedItems.length} transaksi ditolak server dan belum masuk ke cloud.`
-                  : "Tidak ada transaksi yang gagal saat ini."}
+                  ? `${failedItems.length} ${failedLabel} ditolak server dan belum masuk ke cloud.`
+                  : "Tidak ada transaksi atau Open Bill yang gagal saat ini."}
               </p>
             </div>
             <button
@@ -91,7 +132,7 @@ export default function SyncFailedDialog({ onClose }: SyncFailedDialogProps) {
               type="button"
               onClick={onClose}
               className="grid size-11 shrink-0 place-items-center rounded-[6px] text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
-              aria-label="Tutup daftar transaksi gagal"
+              aria-label="Tutup daftar data gagal"
             >
               <X className="size-4" />
             </button>
@@ -100,25 +141,39 @@ export default function SyncFailedDialog({ onClose }: SyncFailedDialogProps) {
           <div className="min-h-0 flex-1 overflow-y-auto p-5">
             {failedItems.length === 0 ? (
               <p className="text-[14px] leading-relaxed text-muted">
-                Semua transaksi di antrean sedang diproses atau sudah terkirim. Tutup dialog ini untuk
-                melihat status terbaru di bilah atas.
+                Semua transaksi dan Open Bill di antrean sedang diproses atau sudah terkirim. Tutup
+                dialog ini untuk melihat status terbaru di bilah atas.
               </p>
             ) : (
               <ul className="flex flex-col gap-3">
                 {failedItems.map((item) => (
                   <li key={item.id} className="rounded-[8px] border border-line p-4">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                      <p className="text-[14px] font-semibold text-foreground">{payloadNumber(item)}</p>
-                      <p className="tabular text-[14px] font-semibold text-foreground">
-                        {formatRupiah(payloadTotal(item))}
-                      </p>
+                      <div className="min-w-0">
+                        <p className="text-[12px] font-semibold uppercase tracking-wide text-muted">
+                          {isOpenBillItem(item) ? "Open Bill" : "Transaksi"}
+                        </p>
+                        <p className="text-[14px] font-semibold text-foreground">
+                          {itemTitle(item)}
+                        </p>
+                        {item.type === "open_bill_upsert" && (
+                          <p className="mt-0.5 text-[13px] text-muted">{itemSubtitle(item)}</p>
+                        )}
+                      </div>
+                      {item.type === "open_bill_delete" ? (
+                        <span className="text-[13px] text-muted">Tanpa nominal</span>
+                      ) : (
+                        <p className="tabular text-[14px] font-semibold text-foreground">
+                          {formatRupiah(payloadTotal(item))}
+                        </p>
+                      )}
                     </div>
                     <p className="mt-1 text-[13px] text-muted">
                       {formatDateTime(item.failedAt ?? item.createdAt)}
                     </p>
                     <p className="mt-2 flex items-start gap-1.5 text-[13px] leading-relaxed text-danger">
                       <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
-                      <span>{translateSyncError(item.lastError)}</span>
+                      <span>{translateSyncError(item.lastError, itemErrorSubject(item))}</span>
                     </p>
                     <div className="mt-3 flex flex-wrap items-center gap-2">
                       <button
@@ -149,7 +204,7 @@ export default function SyncFailedDialog({ onClose }: SyncFailedDialogProps) {
       {deleteTarget && (
         <ConfirmDialog
           title="Hapus dari antrean?"
-          message={`Transaksi ${payloadNumber(deleteTarget)} akan dihapus dari antrean dan tidak dikirim ke cloud. Stok yang sudah terpotong di perangkat tidak dikembalikan.`}
+          message={deleteMessage}
           confirmLabel="Hapus dari antrean"
           onConfirm={handleConfirmDelete}
           onClose={() => setDeleteTarget(null)}

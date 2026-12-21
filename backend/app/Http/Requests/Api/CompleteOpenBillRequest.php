@@ -17,6 +17,7 @@ class CompleteOpenBillRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'id' => ['nullable', 'uuid'],
             'store_id' => ['required', 'uuid'],
             'user_id' => ['nullable', 'uuid'],
             'cashier_name' => ['nullable', 'string', 'max:120'],
