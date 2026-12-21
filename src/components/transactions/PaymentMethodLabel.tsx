@@ -1,5 +1,5 @@
 import { Banknote, CreditCard, Landmark, QrCode } from "lucide-react";
-import type { PaymentMethod } from "../../data/transactions";
+import type { PaymentMethod } from "../../lib/transactions-api";
 
 export const paymentMethodOptions: Record<
   PaymentMethod,

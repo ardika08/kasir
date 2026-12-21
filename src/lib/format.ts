@@ -35,6 +35,13 @@ export function formatNumber(value: number, maxFractionDigits = 0): string {
   return formatter.format(value);
 }
 
+/** Qty dengan satuan, termasuk pecahan (mis. "0,5 kg"); maksimal 3 desimal. */
+export function formatQty(qty: number, unit?: string | null): string {
+  const amount = formatNumber(qty, 3);
+  const trimmedUnit = unit?.trim();
+  return trimmedUnit ? `${amount} ${trimmedUnit}` : amount;
+}
+
 export function formatDateTime(isoDate: string): string {
   const date = new Date(isoDate);
 

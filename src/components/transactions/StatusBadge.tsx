@@ -1,4 +1,4 @@
-import type { TransactionStatus } from "../../data/transactions";
+import type { TransactionStatus } from "../../lib/transactions-api";
 
 const styles: Record<TransactionStatus, { label: string; className: string; dot: string }> = {
   completed: {

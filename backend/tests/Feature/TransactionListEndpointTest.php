@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Payment;
+use App\Models\Store;
 use App\Models\Transaction;
 use App\Models\TransactionItem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -236,6 +237,128 @@ class TransactionListEndpointTest extends TestCase
             ->assertOk()
             ->assertJsonCount(2, 'data')
             ->assertJsonPath('meta.data_mode', 'all');
+    }
+
+    public function test_it_filters_by_status_and_returns_status_counts_and_summary(): void
+    {
+        $this->createTransaction('2026-10-18 09:00:00', [
+            'transaction_number' => 'DONE-1',
+            'status' => 'completed',
+            'total' => 100_000,
+        ], [1], ['cash']);
+        $this->createTransaction('2026-10-18 10:00:00', [
+            'transaction_number' => 'OPEN-1',
+            'status' => 'open',
+            'total' => 40_000,
+        ], [1], []);
+        $this->createTransaction('2026-10-18 11:00:00', [
+            'transaction_number' => 'VOID-1',
+            'status' => 'voided',
+            'total' => 25_000,
+        ], [1], ['cash']);
+
+        $all = $this->getJson($this->url());
+
+        $all->assertOk()
+            ->assertJsonCount(3, 'data')
+            ->assertJsonPath('meta.total', 3)
+            ->assertJsonPath('meta.status_counts.all', 3)
+            ->assertJsonPath('meta.status_counts.completed', 1)
+            ->assertJsonPath('meta.status_counts.open', 1)
+            ->assertJsonPath('meta.status_counts.voided', 1)
+            ->assertJsonPath('meta.summary.total', 3)
+            ->assertJsonPath('meta.summary.completed_revenue', 100_000)
+            ->assertJsonPath('meta.summary.open_count', 1)
+            ->assertJsonPath('meta.summary.voided_total', 25_000);
+
+        $this->getJson($this->url(['status' => 'completed']))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.transaction_number', 'DONE-1')
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('meta.status_counts.all', 3);
+
+        $this->getJson($this->url(['status' => 'voided']))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.transaction_number', 'VOID-1');
+
+        $this->getJson($this->url(['status' => 'batal']))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['status']);
+    }
+
+    public function test_status_counts_and_summary_follow_search_and_period_filters(): void
+    {
+        $this->createTransaction('2026-10-17 09:00:00', [
+            'transaction_number' => 'OLD-1',
+            'customer_name' => 'Bu Sari',
+            'status' => 'completed',
+            'total' => 70_000,
+        ], [1], ['cash']);
+        $this->createTransaction('2026-10-18 09:00:00', [
+            'transaction_number' => 'NEW-1',
+            'customer_name' => 'Bu Sari',
+            'status' => 'completed',
+            'total' => 30_000,
+        ], [1], ['cash']);
+        $this->createTransaction('2026-10-18 10:00:00', [
+            'transaction_number' => 'NEW-2',
+            'customer_name' => 'Pak Budi',
+            'status' => 'completed',
+            'total' => 55_000,
+        ], [1], ['cash']);
+
+        $this->getJson($this->url([
+            'q' => 'sari',
+            'from' => '2026-10-18',
+            'to' => '2026-10-18',
+        ]))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('meta.status_counts.all', 1)
+            ->assertJsonPath('meta.summary.completed_revenue', 30_000);
+    }
+
+    public function test_date_only_filter_uses_store_timezone_boundaries(): void
+    {
+        Store::factory()->create([
+            'id' => $this->storeId,
+            'timezone' => 'Asia/Jakarta',
+        ]);
+
+        // 18:30 UTC = 19 Oktober 01:30 WIB.
+        $this->createTransaction('2026-10-18 18:30:00', [
+            'transaction_number' => 'WIB-LATE',
+        ], [1], ['cash']);
+        // 16:30 UTC = 18 Oktober 23:30 WIB.
+        $this->createTransaction('2026-10-18 16:30:00', [
+            'transaction_number' => 'WIB-EVENING',
+        ], [1], ['cash']);
+
+        $this->getJson($this->url(['from' => '2026-10-18', 'to' => '2026-10-18']))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.transaction_number', 'WIB-EVENING');
+
+        $this->getJson($this->url(['from' => '2026-10-19', 'to' => '2026-10-19']))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.transaction_number', 'WIB-LATE');
+    }
+
+    public function test_datetime_range_filter_uses_exact_instants(): void
+    {
+        $this->createTransaction('2026-10-18 17:30:00', ['transaction_number' => 'INSTANT-IN'], [1], ['cash']);
+        $this->createTransaction('2026-10-18 19:30:00', ['transaction_number' => 'INSTANT-OUT'], [1], ['cash']);
+
+        $this->getJson($this->url([
+            'from' => '2026-10-18T17:00:00.000Z',
+            'to' => '2026-10-18T18:00:00.000Z',
+        ]))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.transaction_number', 'INSTANT-IN');
     }
 
     public function test_it_validates_search_and_period_parameters(): void

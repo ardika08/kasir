@@ -8,7 +8,7 @@ import {
   TriangleAlert,
   X,
 } from "lucide-react";
-import type { TransactionStatus } from "../../data/transactions";
+import type { TransactionStatus } from "../../lib/transactions-api";
 import { isRangeValid, rangeDayCount } from "../../lib/date-range";
 import { formatNumber } from "../../lib/format";
 import {

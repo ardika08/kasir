@@ -59,7 +59,7 @@ function hasRetryablePending(): boolean {
   return loadSyncQueue().some((item) => item.type === "transaction" && item.status !== "failed");
 }
 
-function stableUuidFromString(input: string): string {
+export function stableUuidFromString(input: string): string {
   // UUID deterministik untuk item antrean lama yang belum menyimpan id transaksi.
   let hash = 2166136261;
   const bytes: number[] = [];
@@ -106,14 +106,20 @@ function normalizeDiscount(
   return { type: value.type, value: amount };
 }
 
+/**
+ * ID transaksi yang dipakai backend untuk item antrean. Dipakai juga oleh
+ * halaman detail/struk agar tautan transaksi lokal cocok dengan hasil sinkron.
+ */
+export function resolveQueuedTransactionId(item: SyncQueueItem): string {
+  const payload = (item.payload ?? {}) as QueuedPayload;
+  if (typeof payload.id === "string" && isUuid(payload.id)) return payload.id;
+  if (isUuid(item.id)) return item.id;
+  return stableUuidFromString(item.id);
+}
+
 function toBackendTransaction(item: SyncQueueItem): SyncPushTransaction {
   const payload = (item.payload ?? {}) as QueuedPayload;
-  const transactionId =
-    typeof payload.id === "string" && isUuid(payload.id)
-      ? payload.id
-      : isUuid(item.id)
-        ? item.id
-        : stableUuidFromString(item.id);
+  const transactionId = resolveQueuedTransactionId(item);
 
   const rawItems = Array.isArray(payload.items) ? (payload.items as QueuedItem[]) : [];
   const items = rawItems.map((line) => {

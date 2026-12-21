@@ -19,6 +19,7 @@ class ListTransactionsRequest extends FormRequest
         return [
             'store_id' => ['required', 'uuid'],
             'q' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', 'in:completed,open,voided'],
             'data_mode' => ['nullable', 'in:real,sample,all'],
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
@@ -36,6 +37,7 @@ class ListTransactionsRequest extends FormRequest
             'store_id.required' => 'Toko wajib dipilih.',
             'store_id.uuid' => 'ID toko tidak valid.',
             'q.max' => 'Kata kunci pencarian maksimal 100 karakter.',
+            'status.in' => 'Status transaksi tidak dikenal.',
             'data_mode.in' => 'Mode data harus real, sample, atau all.',
             'from.date' => 'Tanggal mulai tidak valid.',
             'to.date' => 'Tanggal akhir tidak valid.',
