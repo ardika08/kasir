@@ -17,10 +17,15 @@ function describeLoginError(error: unknown): string {
     switch (error.kind) {
       case "offline":
         return "Perangkat sedang offline. Sambungkan internet untuk masuk.";
+      // Perangkat online (sudah dicek di atas), jadi masalahnya di server, bukan internet.
       case "network":
+        return "Server KasirPro sedang tidak bisa dihubungi. Internet perangkat ini tersambung; coba lagi beberapa saat lagi atau hubungi pemilik toko.";
       case "timeout":
+        return "Server KasirPro terlalu lama merespons. Coba lagi beberapa saat lagi.";
       case "server":
-        return "Server tidak dapat dijangkau. Periksa koneksi lalu coba lagi.";
+        return "Server KasirPro sedang bermasalah. Coba lagi beberapa saat lagi atau hubungi pemilik toko.";
+      case "rate_limited":
+        return "Terlalu banyak percobaan masuk. Tunggu sebentar lalu coba lagi.";
       case "unauthorized":
         return "Email atau kata sandi salah.";
       case "device_disabled":
