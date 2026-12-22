@@ -26,6 +26,18 @@ type ExportToast = {
   message: string;
 };
 
+const updatedTimeFormatter = new Intl.DateTimeFormat("id-ID", {
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+
+function formatUpdatedTime(isoDate: string): string {
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return "—";
+  return updatedTimeFormatter.format(date).replace(":", ".");
+}
+
 export default function LaporanPage() {
   const online = useOnlineStatus();
   const { pendingTransactionCount } = useSyncQueue();
@@ -117,21 +129,46 @@ export default function LaporanPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleExport}
-          disabled={exporting || !hasReportData}
-          aria-label={exporting ? "Menyiapkan laporan…" : "Ekspor laporan"}
-          aria-busy={exporting}
-          className="inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-4 text-[15px] font-semibold text-on-brand transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-45"
-        >
-          {exporting ? (
-            <Loader2 className="size-4 animate-spin" aria-hidden />
-          ) : (
-            <Download className="size-4" strokeWidth={2.2} aria-hidden />
+        <div className="flex flex-wrap items-center gap-2">
+          {report.savedAt && (
+            <span
+              className="text-[13px] text-muted"
+              title={formatDateTime(report.savedAt)}
+            >
+              {report.loading ? "Memperbarui…" : `Diperbarui ${formatUpdatedTime(report.savedAt)}`}
+            </span>
           )}
-          <span className="hidden sm:inline">{exporting ? "Menyiapkan…" : "Ekspor"}</span>
-        </button>
+
+          <button
+            type="button"
+            onClick={report.refresh}
+            disabled={report.loading}
+            aria-label="Muat ulang laporan"
+            className="inline-flex h-11 items-center gap-1.5 rounded-[6px] border border-line bg-surface px-3 text-[14px] font-semibold text-foreground transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <RefreshCw
+              className={`size-4 ${report.loading ? "animate-spin" : ""}`}
+              aria-hidden
+            />
+            Muat ulang
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExport}
+            disabled={exporting || !hasReportData}
+            aria-label={exporting ? "Menyiapkan laporan…" : "Ekspor laporan"}
+            aria-busy={exporting}
+            className="inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-4 text-[15px] font-semibold text-on-brand transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            {exporting ? (
+              <Loader2 className="size-4 animate-spin" aria-hidden />
+            ) : (
+              <Download className="size-4" strokeWidth={2.2} aria-hidden />
+            )}
+            <span>{exporting ? "Menyiapkan…" : "Ekspor"}</span>
+          </button>
+        </div>
       </div>
 
       {showStaleBanner && error && (
@@ -149,8 +186,7 @@ export default function LaporanPage() {
               {error.kind === "offline" ? "Mode offline" : error.title}
             </p>
             <p className="mt-0.5 text-[13px] leading-relaxed text-warning">
-              {error.message} Menampilkan laporan tersimpan
-              {report.savedAt ? ` (${formatDateTime(report.savedAt)})` : ""}.
+              {error.message} Menampilkan laporan tersimpan.
               {pendingTransactionCount > 0
                 ? ` ${pendingTransactionCount} transaksi belum terkirim dan sudah dihitung di angka laporan.`
                 : ""}
@@ -188,8 +224,6 @@ export default function LaporanPage() {
           summary={data?.summary ?? null}
           loading={report.loading}
           hasError={error !== null && !data}
-          source={report.source}
-          savedAt={report.savedAt}
         />
 
         {showLoadingPanel ? (
@@ -220,24 +254,24 @@ export default function LaporanPage() {
             <TrendChart
               range={range}
               dailySeries={data.dailySeries}
+              weeklySeries={data.weeklySeries}
               monthlySeries={data.monthlySeries}
               previousDailySeries={data.previousDailySeries}
+              previousWeeklySeries={data.previousWeeklySeries}
               previousMonthlySeries={data.previousMonthlySeries}
+              comparisonUnavailable={data.comparisonUnavailable}
               loading={report.loading}
             />
             <TopProducts
               range={range}
               products={data.topProducts}
+              totalCount={data.topProductsTotalCount}
+              netSalesTotal={data.topProductsNetSales}
               loading={report.loading}
             />
           </div>
         ) : null}
       </div>
-
-      <p className="text-center text-[12px] text-muted">
-        Omzet = total belanja setelah diskon. Rata-rata per transaksi = omzet ÷ jumlah transaksi
-        selesai. Laporan hanya menghitung transaksi berstatus selesai; data contoh tidak dihitung.
-      </p>
 
       {toast && <Toast tone={toast.tone} message={toast.message} />}
     </div>

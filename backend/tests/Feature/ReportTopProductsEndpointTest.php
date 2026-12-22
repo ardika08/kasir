@@ -146,6 +146,39 @@ class ReportTopProductsEndpointTest extends TestCase
             ->assertJsonPath('data.0.qty_sold', 5);
     }
 
+    public function test_it_reports_totals_for_all_products_and_can_sort_by_net_sales(): void
+    {
+        $cheap = $this->createProduct('Permen', 1_000);
+        $expensive = $this->createProduct('Madu', 100_000);
+        $items = [[$cheap, 20, 1_000, 0, 20_000], [$expensive, 1, 100_000, 0, 100_000]];
+
+        for ($index = 0; $index < 9; $index++) {
+            $extra = $this->createProduct('Produk '.$index, 2_000);
+            $items[] = [$extra, 1, 2_000, 0, 2_000];
+        }
+
+        $this->createTransaction('2026-10-18 09:00:00', 138_000, 0, 138_000, 138_000, ['cash' => 138_000], $items);
+
+        $default = $this->getJson($this->url('2026-10-18', '2026-10-18'))
+            ->assertOk()
+            ->assertJsonCount(10, 'data')
+            ->assertJsonPath('meta.count', 10)
+            ->assertJsonPath('meta.totals.count', 11)
+            ->assertJsonPath('meta.totals.net_sales', 138_000);
+
+        $default->assertJsonPath('data.0.product_id', $cheap->id);
+
+        $byValue = $this->getJson($this->url('2026-10-18', '2026-10-18', ['sort' => 'net_sales']))
+            ->assertOk()
+            ->assertJsonPath('data.0.product_id', $expensive->id)
+            ->assertJsonPath('data.0.net_sales', 100_000)
+            ->assertJsonPath('meta.sort', 'net_sales');
+
+        $this->getJson($this->url('2026-10-18', '2026-10-18', ['sort' => 'acak']))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['sort']);
+    }
+
     public function test_it_validates_period_and_limit(): void
     {
         $this->getJson('/api/reports/top-products')

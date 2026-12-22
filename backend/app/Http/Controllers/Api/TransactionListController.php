@@ -70,16 +70,22 @@ class TransactionListController extends Controller
             'voided' => (int) ($statusCounts['voided'] ?? 0),
         ];
 
-        $completedRevenue = (float) (clone $base)->where('status', 'completed')->sum('total');
-        $voidedTotal = (float) (clone $base)->where('status', 'voided')->sum('total');
-
-        $query = (clone $base)
-            ->withSum('items', 'qty')
-            ->with('payments:id,transaction_id,method');
+        $summaryBase = clone $base;
 
         if ($status !== null && $status !== '') {
-            $query->where('status', $status);
+            $summaryBase->where('status', $status);
         }
+
+        $completedCount = (int) (clone $summaryBase)->where('status', 'completed')->count();
+        $completedRevenue = (float) (clone $summaryBase)->where('status', 'completed')->sum('total');
+        $openCount = (int) (clone $summaryBase)->where('status', 'open')->count();
+        $voidedCount = (int) (clone $summaryBase)->where('status', 'voided')->count();
+        $voidedTotal = (float) (clone $summaryBase)->where('status', 'voided')->sum('total');
+        $summaryTotal = (int) (clone $summaryBase)->count();
+
+        $query = (clone $summaryBase)
+            ->with(['items:id,transaction_id,qty,unit_name'])
+            ->with('payments:id,transaction_id,method');
 
         $paginator = $query
             ->orderByDesc('occurred_at')
@@ -98,9 +104,11 @@ class TransactionListController extends Controller
                 'data_mode' => $dataMode,
                 'status_counts' => $statusCountMap,
                 'summary' => [
-                    'total' => $statusCountMap['all'],
+                    'total' => $summaryTotal,
+                    'completed_count' => $completedCount,
                     'completed_revenue' => $completedRevenue,
-                    'open_count' => $statusCountMap['open'],
+                    'open_count' => $openCount,
+                    'voided_count' => $voidedCount,
                     'voided_total' => $voidedTotal,
                 ],
             ],

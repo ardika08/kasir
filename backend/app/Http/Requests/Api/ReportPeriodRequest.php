@@ -23,6 +23,7 @@ class ReportPeriodRequest extends FormRequest
             'from' => ['required', 'date'],
             'to' => ['required', 'date', 'after_or_equal:from'],
             'limit' => ['nullable', 'integer', 'min:1', 'max:50'],
+            'sort' => ['nullable', 'string', 'in:qty,net_sales'],
         ];
     }
 
@@ -60,6 +61,7 @@ class ReportPeriodRequest extends FormRequest
             'to.after_or_equal' => 'Tanggal akhir tidak boleh lebih awal dari tanggal mulai.',
             'limit.min' => 'Batas produk minimal 1.',
             'limit.max' => 'Batas produk maksimal 50.',
+            'sort.in' => 'Urutan produk tidak dikenal.',
         ];
     }
 }

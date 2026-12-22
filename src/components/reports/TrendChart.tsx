@@ -1,21 +1,32 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
 import { BarChart3 } from "lucide-react";
 import {
-  DAILY_WEEKLY_BUCKET_THRESHOLD_DAYS,
+  MONTHLY_MODE_MIN_DAYS,
+  WEEKLY_MODE_MIN_DAYS,
   previousPeriodRange,
   type ReportTrendPoint,
 } from "../../lib/reports-api";
 import { formatRangeLabel, rangeDayCount, type DateRange } from "../../lib/date-range";
 import { formatRupiah } from "../../lib/format";
 
-type ChartMode = "daily" | "monthly";
+type ChartMode = "daily" | "weekly" | "monthly";
 
 type TrendChartProps = {
   range: DateRange;
   dailySeries: ReportTrendPoint[];
+  weeklySeries: ReportTrendPoint[];
   monthlySeries: ReportTrendPoint[];
   previousDailySeries: ReportTrendPoint[];
+  previousWeeklySeries: ReportTrendPoint[];
   previousMonthlySeries: ReportTrendPoint[];
+  comparisonUnavailable?: boolean;
   loading?: boolean;
 };
 
@@ -93,30 +104,54 @@ function mapPoints(series: ReportTrendPoint[], maxValue: number): Point[] {
 export default function TrendChart({
   range,
   dailySeries,
+  weeklySeries,
   monthlySeries,
   previousDailySeries,
+  previousWeeklySeries,
   previousMonthlySeries,
+  comparisonUnavailable = false,
   loading = false,
 }: TrendChartProps) {
   const [mode, setMode] = useState<ChartMode>("daily");
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
   const pointRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const plotRef = useRef<HTMLDivElement>(null);
+  const draggingRef = useRef(false);
 
-  const series = mode === "daily" ? dailySeries : monthlySeries;
-  const previousSeries = mode === "daily" ? previousDailySeries : previousMonthlySeries;
+  const days = rangeDayCount(range);
+  const modeOptions: { mode: ChartMode; label: string }[] = [
+    { mode: "daily", label: "Harian" },
+    ...(days >= WEEKLY_MODE_MIN_DAYS ? [{ mode: "weekly" as const, label: "Mingguan" }] : []),
+    ...(days >= MONTHLY_MODE_MIN_DAYS && monthlySeries.length >= 2
+      ? [{ mode: "monthly" as const, label: "Bulanan" }]
+      : []),
+  ];
+  const activeMode = modeOptions.some((option) => option.mode === mode) ? mode : "daily";
+
+  const series =
+    activeMode === "weekly"
+      ? weeklySeries
+      : activeMode === "monthly"
+        ? monthlySeries
+        : dailySeries;
+  const previousSeries =
+    activeMode === "weekly"
+      ? previousWeeklySeries
+      : activeMode === "monthly"
+        ? previousMonthlySeries
+        : previousDailySeries;
   const previousRange = useMemo(() => previousPeriodRange(range), [range]);
   const comparisonLabel = formatRangeLabel(previousRange);
   const comparisonDays = rangeDayCount(previousRange);
-  const dailyIsWeekly =
-    mode === "daily" && rangeDayCount(range) > DAILY_WEEKLY_BUCKET_THRESHOLD_DAYS;
 
   useEffect(() => {
     setActiveIndex(null);
     setFocusedIndex(null);
-  }, [mode, range.start, range.end]);
+    pointRefs.current = [];
+  }, [activeMode, range.start, range.end]);
 
-  const { currentPoints, previousPoints, yMax, total, previousTotal, delta } = useMemo(() => {
+  const { currentPoints, previousPoints, yMax, previousTotal, delta } = useMemo(() => {
     const maxValue = Math.max(
       ...series.map((point) => point.value),
       ...previousSeries.map((point) => point.value),
@@ -130,7 +165,6 @@ export default function TrendChart({
       currentPoints: mapPoints(series, roundedMax),
       previousPoints: mapPoints(previousSeries, roundedMax),
       yMax: roundedMax,
-      total: currentSum,
       previousTotal: previousSum,
       delta: previousSum > 0 ? ((currentSum - previousSum) / previousSum) * 100 : 0,
     };
@@ -139,7 +173,8 @@ export default function TrendChart({
   const currentPath = buildSmoothPath(currentPoints);
   const previousPath = buildSmoothPath(previousPoints);
 
-  const unitLabel = mode === "monthly" ? "bulan" : dailyIsWeekly ? "minggu" : "hari";
+  const unitLabel =
+    activeMode === "monthly" ? "bulan" : activeMode === "weekly" ? "minggu" : "hari";
   const activePoint = activeIndex !== null ? series[activeIndex] : null;
   const activePrevious = activeIndex !== null ? previousSeries[activeIndex] : null;
   const activePosition = activeIndex !== null ? currentPoints[activeIndex] : null;
@@ -180,6 +215,39 @@ export default function TrendChart({
     pointRefs.current[next]?.focus();
   };
 
+  const indexFromPointer = (clientX: number): number | null => {
+    const rect = plotRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0 || series.length === 0) return null;
+    if (series.length === 1) return 0;
+    const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+    return Math.round(ratio * (series.length - 1));
+  };
+
+  const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    const index = indexFromPointer(event.clientX);
+    if (index === null) return;
+    draggingRef.current = true;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setActiveIndex(index);
+  };
+
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (!draggingRef.current && event.pointerType !== "mouse") return;
+    const index = indexFromPointer(event.clientX);
+    if (index !== null) setActiveIndex(index);
+  };
+
+  const handlePointerEnd = (event: PointerEvent<HTMLDivElement>) => {
+    draggingRef.current = false;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  };
+
+  const handlePointerLeave = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "mouse" && !draggingRef.current) setActiveIndex(null);
+  };
+
   const modeTab = (active: boolean) =>
     [
       "-mb-px inline-flex h-11 shrink-0 items-center border-b-[3px] px-3 text-[15px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px]",
@@ -190,7 +258,7 @@ export default function TrendChart({
 
   return (
     <section
-      aria-label="Tren penjualan"
+      aria-label={`Tren penjualan per ${unitLabel}`}
       className="flex min-w-0 flex-col border-t border-line"
     >
       <div className="flex flex-wrap items-end justify-between gap-3 pt-3">
@@ -199,31 +267,33 @@ export default function TrendChart({
           <p className="mt-0.5 text-[13px] text-muted">{formatRangeLabel(range)}</p>
         </div>
 
-        <div className="flex items-center gap-0.5 border-b border-line" role="group" aria-label="Tampilan grafik">
-          <button
-            type="button"
-            aria-pressed={mode === "daily"}
-            onClick={() => setMode("daily")}
-            className={modeTab(mode === "daily")}
-          >
-            Harian
-          </button>
-          <button
-            type="button"
-            aria-pressed={mode === "monthly"}
-            onClick={() => setMode("monthly")}
-            className={modeTab(mode === "monthly")}
-          >
-            Bulanan
-          </button>
+        <div
+          className="flex items-center gap-0.5 border-b border-line"
+          role="group"
+          aria-label="Granularitas grafik"
+        >
+          {modeOptions.map((option) => (
+            <button
+              key={option.mode}
+              type="button"
+              aria-pressed={activeMode === option.mode}
+              onClick={() => setMode(option.mode)}
+              className={modeTab(activeMode === option.mode)}
+            >
+              {option.label}
+            </button>
+          ))}
         </div>
       </div>
 
       {series.length > 0 && (
         <>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[22px] font-bold leading-tight tabular">{formatRupiah(total)}</p>
-            {previousTotal > 0 ? (
+            {comparisonUnavailable ? (
+              <span className="text-[13px] font-semibold text-muted">
+                Pembanding gagal dimuat
+              </span>
+            ) : previousTotal > 0 ? (
               <span
                 className={[
                   "text-[13px] font-semibold",
@@ -234,29 +304,48 @@ export default function TrendChart({
                 {delta.toLocaleString("id-ID", { maximumFractionDigits: 1 })}% dari periode lalu
               </span>
             ) : (
-              <span className="text-[13px] font-semibold text-muted">Belum ada pembanding</span>
+              <span className="text-[13px] font-semibold text-muted">
+                Belum ada penjualan periode lalu
+              </span>
+            )}
+
+            {!comparisonUnavailable && (
+              <span className="text-[13px] text-muted">
+                Periode lalu{" "}
+                <span className="font-semibold tabular text-foreground">
+                  {formatRupiah(previousTotal)}
+                </span>
+              </span>
             )}
           </div>
 
-          <p className="mt-0.5 text-[12px] text-muted">
-            Periode lalu: {comparisonLabel} ({comparisonDays} hari, tepat sebelum periode ini).
-          </p>
+          {comparisonUnavailable ? (
+            <p className="mt-0.5 text-[13px] leading-snug text-muted">
+              Angka pembanding periode sebelumnya tidak berhasil dimuat; grafik hanya
+              menampilkan periode ini.
+            </p>
+          ) : (
+            <p className="mt-0.5 text-[13px] text-muted">
+              Periode lalu: {comparisonLabel} ({comparisonDays} hari, tepat sebelum periode ini).
+            </p>
+          )}
 
           <div className="mt-1 flex flex-wrap items-center gap-4 text-[12px] text-muted">
             <span className="inline-flex items-center gap-1.5">
               <span className="size-2 rounded-full bg-brand" aria-hidden />
               Periode ini
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="size-2 rounded-full bg-muted" aria-hidden />
-              Periode lalu
-            </span>
+            {!comparisonUnavailable && (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-2 rounded-full bg-muted" aria-hidden />
+                Periode lalu
+              </span>
+            )}
           </div>
 
-          {dailyIsWeekly && (
-            <p className="mt-1 text-[12px] text-muted">
-              Rentang {rangeDayCount(range)} hari ditampilkan per minggu (7 hari) agar sumbu tetap
-              terbaca.
+          {activeMode === "weekly" && days > 31 && (
+            <p className="mt-1 text-[13px] text-muted">
+              Rentang {days} hari ditampilkan per minggu (7 hari) agar sumbu tetap terbaca.
             </p>
           )}
         </>
@@ -292,11 +381,11 @@ export default function TrendChart({
             </div>
 
             <div className="min-w-0 flex-1">
-              <div className="relative h-[170px] sm:h-[200px]">
+              <div ref={plotRef} className="relative h-[170px] sm:h-[200px]">
                 <svg
                   viewBox="0 0 100 100"
                   preserveAspectRatio="none"
-                  className="absolute inset-0 h-full w-full overflow-visible"
+                  className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
                   aria-hidden
                 >
                   {[0, 25, 50, 75, 100].map((y) => (
@@ -335,30 +424,45 @@ export default function TrendChart({
 
                 {/* Satu titik tidak membentuk garis; gambar sebagai batang agar tetap terlihat. */}
                 {series.length === 1 && (
-                  <div className="pointer-events-none absolute inset-0 flex items-end justify-center gap-2" aria-hidden>
-                    {previousTotal > 0 && (
+                  <div
+                    className="pointer-events-none absolute inset-0 flex items-end justify-center gap-2"
+                    aria-hidden
+                  >
+                    {!comparisonUnavailable && previousTotal > 0 && (
                       <span
                         className="w-10 bg-muted/50"
                         style={{ height: `${100 - (previousPoints[0]?.y ?? 100)}%` }}
                       />
                     )}
-                    <span className="w-10 bg-brand" style={{ height: `${100 - currentPoints[0].y}%` }} />
+                    <span
+                      className="w-10 bg-brand"
+                      style={{ height: `${100 - currentPoints[0].y}%` }}
+                    />
                   </div>
                 )}
 
-                <div className="absolute inset-0 flex">
+                {/* Area scrub: satu target sentuh selebar grafik, bukan titik kecil. */}
+                <div
+                  className="absolute inset-0 z-[1] cursor-crosshair touch-pan-y"
+                  onPointerDown={handlePointerDown}
+                  onPointerMove={handlePointerMove}
+                  onPointerUp={handlePointerEnd}
+                  onPointerCancel={handlePointerEnd}
+                  onPointerLeave={handlePointerLeave}
+                  aria-hidden
+                />
+
+                <div className="pointer-events-none absolute inset-0 flex">
                   {series.map((point, index) => {
                     const previousPoint = previousSeries[index];
                     return (
                       <button
-                        key={`hit-${mode}-${point.fullLabel}-${index}`}
+                        key={`hit-${activeMode}-${point.fullLabel}-${index}`}
                         ref={(node) => {
                           pointRefs.current[index] = node;
                         }}
                         type="button"
                         tabIndex={index === activeTabIndex ? 0 : -1}
-                        onMouseEnter={() => setActiveIndex(index)}
-                        onMouseLeave={() => setActiveIndex(null)}
                         onFocus={() => {
                           setActiveIndex(index);
                           setFocusedIndex(index);
@@ -367,14 +471,13 @@ export default function TrendChart({
                           setActiveIndex(null);
                           setFocusedIndex(null);
                         }}
-                        onClick={() => setActiveIndex(activeIndex === index ? null : index)}
                         onKeyDown={(event) => handlePointKeyDown(event, index)}
                         aria-label={`${point.fullLabel}: ${formatRupiah(point.value)}${
-                          previousPoint
+                          !comparisonUnavailable && previousPoint
                             ? `; periode lalu ${comparisonLabel}: ${formatRupiah(previousPoint.value)}`
                             : ""
                         }`}
-                        className="h-full flex-1 rounded-sm outline-none focus-visible:bg-brand/5 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand"
+                        className="h-full min-w-0 flex-1 rounded-sm outline-none focus-visible:bg-brand/5 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand"
                       />
                     );
                   })}
@@ -383,7 +486,7 @@ export default function TrendChart({
                 {activePoint && activePosition && (
                   <>
                     <span
-                      className="pointer-events-none absolute inset-y-0 w-px bg-brand/25"
+                      className="pointer-events-none absolute inset-y-0 z-10 w-px bg-brand/25"
                       style={{ left: `${activePosition.x}%` }}
                     />
                     {focusedIndex === activeIndex && (
@@ -400,7 +503,7 @@ export default function TrendChart({
                     <div
                       className="pointer-events-none absolute z-20 min-w-36 rounded-[6px] border border-line bg-surface px-2.5 py-2 text-[12px] shadow-[0_12px_32px_-12px_rgb(0_0_0/0.25)]"
                       style={tooltipStyle}
-                      role="status"
+                      role="tooltip"
                     >
                       <p className="text-[12px] font-semibold uppercase tracking-wide text-muted">
                         {activePoint.fullLabel}
@@ -414,7 +517,7 @@ export default function TrendChart({
                           {formatRupiah(activePoint.value)}
                         </span>
                       </p>
-                      {activePrevious && (
+                      {!comparisonUnavailable && activePrevious && (
                         <p className="mt-0.5 flex items-center justify-between gap-3">
                           <span className="inline-flex items-center gap-1 text-muted">
                             <span className="size-1.5 rounded-full bg-muted" />
@@ -430,10 +533,13 @@ export default function TrendChart({
                 )}
               </div>
 
-              <div className="mt-2 grid" style={{ gridTemplateColumns: `repeat(${series.length}, 1fr)` }}>
+              <div
+                className="mt-2 grid"
+                style={{ gridTemplateColumns: `repeat(${series.length}, 1fr)` }}
+              >
                 {series.map((point, index) => (
                   <span
-                    key={`label-${mode}-${point.fullLabel}-${index}`}
+                    key={`label-${activeMode}-${point.fullLabel}-${index}`}
                     className="truncate text-center text-[12px] text-muted"
                   >
                     {index % labelStep === 0 || index === series.length - 1 ? point.label : ""}
@@ -445,10 +551,18 @@ export default function TrendChart({
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line py-2.5 text-[13px] text-muted">
             <span>
-              Total {series.length} {unitLabel} · periode lalu{" "}
-              <span className="tabular">{formatRupiah(previousTotal)}</span>
+              {activeMode === "daily"
+                ? `${series.length} hari`
+                : `${series.length} ${unitLabel} (${days} hari)`}
+              {!comparisonUnavailable && (
+                <>
+                  {" "}
+                  · periode lalu{" "}
+                  <span className="tabular">{formatRupiah(previousTotal)}</span>
+                </>
+              )}
             </span>
-            <span className="font-semibold text-foreground tabular">{formatRupiah(total)}</span>
+            {comparisonUnavailable && <span>Pembanding tidak ditampilkan</span>}
           </div>
         </>
       )}

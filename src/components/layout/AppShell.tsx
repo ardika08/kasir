@@ -18,6 +18,12 @@ export default function AppShell() {
 
   return (
     <div className="flex min-h-dvh bg-background text-foreground">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-[6px] focus:bg-brand focus:px-4 focus:py-2.5 focus:text-[14px] focus:font-semibold focus:text-on-brand"
+      >
+        Lewati ke konten
+      </a>
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar theme={theme} onToggleTheme={toggleTheme} />
@@ -34,7 +40,11 @@ export default function AppShell() {
             </Link>
           </div>
         )}
-        <main className="mx-auto w-full max-w-[1500px] flex-1 px-4 pb-24 pt-4 md:px-6 md:pb-6 md:pt-5">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-[1500px] flex-1 px-4 pb-24 pt-4 focus:outline-none md:px-6 md:pb-6 md:pt-5"
+        >
           <Outlet />
         </main>
         <MobileNav />

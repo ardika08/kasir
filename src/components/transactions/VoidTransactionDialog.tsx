@@ -57,7 +57,7 @@ export default function VoidTransactionDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="void-transaction-title"
-        className="w-full max-w-md rounded-[8px] border border-line bg-surface p-5 shadow-[0_16px_40px_-16px_rgb(0_0_0/0.3)]"
+        className="w-full max-w-md rounded-[8px] border border-line bg-surface p-5"
       >
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -97,9 +97,14 @@ export default function VoidTransactionDialog({
               className="mt-1.5 w-full resize-none rounded-[6px] border-[1.5px] border-foreground/80 bg-surface px-3 py-2.5 text-[15px] outline-none transition-colors placeholder:text-muted focus:border-brand focus-visible:outline-none"
             />
           </label>
-          <p className="mt-1 text-right text-[12px] text-muted tabular">
-            {reason.length}/500
-          </p>
+          <div className="mt-1 flex items-center justify-between gap-2 text-[12px] text-muted">
+            <p>
+              {reason.length > 0 && trimmedReason === ""
+                ? "Alasan tidak boleh hanya spasi."
+                : "Tulis alasan pembatalan untuk mengaktifkan tombol."}
+            </p>
+            <p className="shrink-0 tabular">{trimmedReason.length}/500</p>
+          </div>
 
           {error && (
             <p

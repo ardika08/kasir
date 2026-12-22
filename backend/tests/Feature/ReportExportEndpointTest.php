@@ -154,6 +154,33 @@ class ReportExportEndpointTest extends TestCase
         }
     }
 
+    public function test_it_neutralizes_spreadsheet_formulas_in_text_cells(): void
+    {
+        $formula = $this->createProduct('=HYPERLINK("http://evil.example","klik")', 25_000);
+        $plus = $this->createProduct('+2+3', 10_000);
+        $at = $this->createProduct('@SUM(A1:A2)', 5_000);
+
+        $this->createTransaction('2026-10-18 09:00:00', 40_000, 0, 40_000, 40_000, ['cash' => 40_000], [
+            [$formula, 1, 25_000, 0, 25_000],
+            [$plus, 1, 10_000, 0, 10_000],
+            [$at, 1, 5_000, 0, 5_000],
+        ]);
+
+        $response = $this->get($this->url('2026-10-18', '2026-10-18'));
+        $response->assertOk();
+        $content = $response->getContent();
+
+        $this->assertStringContainsString(
+            '1,"\'=HYPERLINK(""http://evil.example"",""klik"")",1,pcs,25000',
+            $content,
+        );
+        $this->assertStringContainsString("2,'+2+3,1,pcs,10000", $content);
+        $this->assertStringContainsString("3,'@SUM(A1:A2),1,pcs,5000", $content);
+        // Angka murni tidak diberi apostrof.
+        $this->assertStringContainsString('Omzet,40000', $content);
+        $this->assertStringContainsString('Total 3 produk', $content);
+    }
+
     public function test_it_rejects_export_without_a_token(): void
     {
         $this->app['auth']->forgetGuards();

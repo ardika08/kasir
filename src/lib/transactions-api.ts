@@ -36,6 +36,11 @@ export type TransactionLine = {
   subtotal: number;
 };
 
+export type TransactionQuantity = {
+  unit: string | null;
+  qty: number;
+};
+
 export type TransactionSummary = {
   id: string;
   number: string;
@@ -44,7 +49,12 @@ export type TransactionSummary = {
   cashierName: string | null;
   status: TransactionStatus;
   total: number;
+  /** Total kuantitas lintas satuan (mis. 0,5 kg + 2 pcs = 2,5). */
   itemCount: number;
+  /** Jumlah produk/baris pada transaksi. */
+  productCount: number;
+  /** Kuantitas dikelompokkan per satuan; satuan null berarti tanpa satuan. */
+  quantities: TransactionQuantity[];
   paymentMethods: PaymentMethod[];
   syncState: TransactionSyncState;
   syncError?: string | null;
@@ -92,10 +102,39 @@ export type TransactionStatusCounts = Record<"all" | TransactionStatus, number>;
 
 export type TransactionSummaryStats = {
   total: number;
+  completedCount: number;
   completedRevenue: number;
   openCount: number;
+  voidedCount: number;
   voidedTotal: number;
 };
+
+export function summarizeTransactions(
+  items: TransactionSummary[],
+): TransactionSummaryStats {
+  const stats: TransactionSummaryStats = {
+    total: items.length,
+    completedCount: 0,
+    completedRevenue: 0,
+    openCount: 0,
+    voidedCount: 0,
+    voidedTotal: 0,
+  };
+
+  items.forEach((transaction) => {
+    if (transaction.status === "completed") {
+      stats.completedCount += 1;
+      stats.completedRevenue += transaction.total;
+    } else if (transaction.status === "open") {
+      stats.openCount += 1;
+    } else if (transaction.status === "voided") {
+      stats.voidedCount += 1;
+      stats.voidedTotal += transaction.total;
+    }
+  });
+
+  return stats;
+}
 
 export type TransactionsListMeta = {
   currentPage: number;
@@ -134,6 +173,8 @@ type ApiTransactionListItem = {
   paid_total?: number;
   change_total?: number;
   item_count: number;
+  product_count?: number;
+  quantities?: Array<{ unit?: string | null; qty?: number }>;
   payment_methods: string[];
   is_sample?: boolean;
 };
@@ -151,8 +192,10 @@ type ApiTransactionListResponse = {
     status_counts?: Partial<Record<"all" | TransactionStatus, number>>;
     summary?: {
       total?: number;
+      completed_count?: number;
       completed_revenue?: number;
       open_count?: number;
+      voided_count?: number;
       voided_total?: number;
     };
   };
@@ -333,6 +376,38 @@ function uniqueMethods(payments: TransactionPayment[]): PaymentMethod[] {
   return result;
 }
 
+function normalizeQuantities(value: unknown): TransactionQuantity[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((entry) => {
+      if (!entry || typeof entry !== "object") return null;
+      const record = entry as { unit?: unknown; qty?: unknown };
+      const qty = finiteNumber(record.qty, NaN);
+      if (!Number.isFinite(qty) || qty <= 0) return null;
+      const unit =
+        typeof record.unit === "string" && record.unit.trim() !== ""
+          ? record.unit.trim()
+          : null;
+      return { unit, qty };
+    })
+    .filter((entry): entry is TransactionQuantity => entry !== null);
+}
+
+export function quantitiesFromLines(lines: TransactionLine[]): TransactionQuantity[] {
+  const grouped = new Map<string, TransactionQuantity>();
+  lines.forEach((line) => {
+    const unit = line.unit?.trim() || null;
+    const key = unit ?? "";
+    const existing = grouped.get(key);
+    if (existing) {
+      existing.qty += line.qty;
+    } else {
+      grouped.set(key, { unit, qty: line.qty });
+    }
+  });
+  return [...grouped.values()];
+}
+
 export function mapListItem(item: ApiTransactionListItem): TransactionSummary {
   const methods = Array.isArray(item.payment_methods)
     ? item.payment_methods
@@ -349,6 +424,8 @@ export function mapListItem(item: ApiTransactionListItem): TransactionSummary {
     status: toStatus(item.status),
     total: finiteNumber(item.total),
     itemCount: finiteNumber(item.item_count),
+    productCount: Math.max(0, finiteNumber(item.product_count, 0)),
+    quantities: normalizeQuantities(item.quantities),
     paymentMethods: methods,
     syncState: "synced",
     isLocal: false,
@@ -376,6 +453,8 @@ export function mapTransactionDetail(api: ApiTransactionDetail): TransactionDeta
     status: toStatus(api.status),
     total: finiteNumber(api.total),
     itemCount: items.reduce((sum, item) => sum + item.qty, 0),
+    productCount: items.length,
+    quantities: quantitiesFromLines(items),
     paymentMethods: uniqueMethods(payments),
     syncState: "synced",
     isLocal: false,
@@ -427,6 +506,8 @@ export function mapReceipt(api: ApiReceipt): ReceiptData {
     status: toStatus(transaction.status),
     total: finiteNumber(transaction.total),
     itemCount: items.reduce((sum, item) => sum + item.qty, 0),
+    productCount: items.length,
+    quantities: quantitiesFromLines(items),
     paymentMethods: uniqueMethods(payments),
     syncState: "synced",
     isLocal: false,
@@ -579,6 +660,8 @@ export function mapQueuedTransaction(
     status: "completed",
     total,
     itemCount: items.reduce((sum, line) => sum + line.qty, 0),
+    productCount: items.length,
+    quantities: quantitiesFromLines(items),
     paymentMethods: uniqueMethods(payments),
     syncState: item.status === "failed" ? "failed" : "pending",
     syncError: item.lastError ?? null,
@@ -609,6 +692,8 @@ export function toSummary(detail: TransactionDetail): TransactionSummary {
     status: detail.status,
     total: detail.total,
     itemCount: detail.itemCount,
+    productCount: detail.productCount,
+    quantities: detail.quantities,
     paymentMethods: detail.paymentMethods,
     syncState: detail.syncState,
     syncError: detail.syncError,
@@ -703,8 +788,13 @@ export async function fetchTransactions(
       statusCounts,
       summary: {
         total: finiteNumber(meta?.summary?.total, statusCounts.all),
+        completedCount: finiteNumber(
+          meta?.summary?.completed_count,
+          statusCounts.completed,
+        ),
         completedRevenue: finiteNumber(meta?.summary?.completed_revenue),
         openCount: finiteNumber(meta?.summary?.open_count, statusCounts.open),
+        voidedCount: finiteNumber(meta?.summary?.voided_count, statusCounts.voided),
         voidedTotal: finiteNumber(meta?.summary?.voided_total),
       },
     },
@@ -806,6 +896,21 @@ function isSummaryLike(value: unknown): value is TransactionSummary {
   );
 }
 
+function normalizeCachedSummary(item: TransactionSummary): TransactionSummary {
+  return {
+    ...item,
+    syncState: "synced",
+    isLocal: false,
+    customerName: item.customerName ?? null,
+    cashierName: item.cashierName ?? null,
+    productCount:
+      typeof item.productCount === "number" && Number.isFinite(item.productCount)
+        ? Math.max(0, item.productCount)
+        : 0,
+    quantities: normalizeQuantities(item.quantities),
+  };
+}
+
 function sortByNewest(items: TransactionSummary[]): TransactionSummary[] {
   return [...items].sort((a, b) => {
     const timeA = new Date(a.occurredAt).getTime();
@@ -824,13 +929,7 @@ export function loadTransactionsCache(): { items: TransactionSummary[]; savedAt:
   }
 
   return {
-    items: stored.items.filter(isSummaryLike).map((item) => ({
-      ...item,
-      syncState: "synced",
-      isLocal: false,
-      customerName: item.customerName ?? null,
-      cashierName: item.cashierName ?? null,
-    })),
+    items: stored.items.filter(isSummaryLike).map(normalizeCachedSummary),
     savedAt: typeof stored.savedAt === "string" ? stored.savedAt : null,
   };
 }
@@ -878,9 +977,17 @@ function normalizeCachedDetail(detail: TransactionDetail | undefined): Transacti
   const itemDiscountTotal =
     detail.itemDiscountTotal ??
     Math.max(0, (detail.discountTotal ?? 0) - (detail.orderDiscountAmount ?? 0));
+  const items = Array.isArray(detail.items) ? detail.items : [];
   return {
     ...detail,
     itemDiscountTotal,
+    productCount:
+      typeof detail.productCount === "number" && Number.isFinite(detail.productCount)
+        ? detail.productCount
+        : items.length,
+    quantities: Array.isArray(detail.quantities)
+      ? normalizeQuantities(detail.quantities)
+      : quantitiesFromLines(items),
     voidedAt: detail.voidedAt ?? null,
     voidedByName: detail.voidedByName ?? null,
     voidReason: detail.voidReason ?? null,

@@ -42,6 +42,16 @@ export function formatQty(qty: number, unit?: string | null): string {
   return trimmedUnit ? `${amount} ${trimmedUnit}` : amount;
 }
 
+/** Gabungkan kuantitas per satuan, mis. "2 pcs · 0,5 kg". */
+export function formatQuantities(
+  quantities: Array<{ unit: string | null; qty: number }>,
+): string {
+  return quantities
+    .filter((entry) => entry.qty > 0)
+    .map((entry) => formatQty(entry.qty, entry.unit))
+    .join(" · ");
+}
+
 export function formatDateTime(isoDate: string): string {
   const date = new Date(isoDate);
 

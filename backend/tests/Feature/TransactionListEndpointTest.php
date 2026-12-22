@@ -314,6 +314,90 @@ class TransactionListEndpointTest extends TestCase
             ->assertJsonValidationErrors(['status']);
     }
 
+    public function test_summary_follows_status_filter_while_status_counts_stay_scoped_to_search_and_period(): void
+    {
+        $this->createTransaction('2026-10-18 09:00:00', [
+            'transaction_number' => 'DONE-1',
+            'status' => 'completed',
+            'total' => 100_000,
+        ], [1], ['cash']);
+        $this->createTransaction('2026-10-18 10:00:00', [
+            'transaction_number' => 'DONE-2',
+            'status' => 'completed',
+            'total' => 40_000,
+        ], [1], ['qris']);
+        $this->createTransaction('2026-10-18 11:00:00', [
+            'transaction_number' => 'VOID-1',
+            'status' => 'voided',
+            'total' => 25_000,
+        ], [1], ['cash']);
+
+        $this->getJson($this->url(['status' => 'voided']))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.transaction_number', 'VOID-1')
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('meta.status_counts.all', 3)
+            ->assertJsonPath('meta.status_counts.completed', 2)
+            ->assertJsonPath('meta.status_counts.voided', 1)
+            ->assertJsonPath('meta.summary.total', 1)
+            ->assertJsonPath('meta.summary.completed_count', 0)
+            ->assertJsonPath('meta.summary.completed_revenue', 0)
+            ->assertJsonPath('meta.summary.voided_count', 1)
+            ->assertJsonPath('meta.summary.voided_total', 25_000);
+
+        $this->getJson($this->url(['status' => 'completed']))
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('meta.summary.total', 2)
+            ->assertJsonPath('meta.summary.completed_count', 2)
+            ->assertJsonPath('meta.summary.completed_revenue', 140_000)
+            ->assertJsonPath('meta.summary.voided_count', 0)
+            ->assertJsonPath('meta.summary.voided_total', 0);
+
+        $this->getJson($this->url(['status' => 'voided', 'q' => 'DONE']))
+            ->assertOk()
+            ->assertJsonCount(0, 'data')
+            ->assertJsonPath('meta.status_counts.all', 2)
+            ->assertJsonPath('meta.summary.total', 0)
+            ->assertJsonPath('meta.summary.voided_total', 0);
+    }
+
+    public function test_it_returns_product_count_and_quantities_per_unit_separately_from_qty_sum(): void
+    {
+        $transaction = $this->createTransaction('2026-10-18 09:00:00', [
+            'transaction_number' => 'KG-1',
+        ], [], ['cash']);
+
+        TransactionItem::factory()->create([
+            'transaction_id' => $transaction->id,
+            'product_name' => 'Gula Pasir',
+            'unit_name' => 'kg',
+            'qty' => 0.5,
+        ]);
+        TransactionItem::factory()->create([
+            'transaction_id' => $transaction->id,
+            'product_name' => 'Teh Botol',
+            'unit_name' => 'pcs',
+            'qty' => 2,
+        ]);
+        TransactionItem::factory()->create([
+            'transaction_id' => $transaction->id,
+            'product_name' => 'Beras',
+            'unit_name' => 'kg',
+            'qty' => 1.25,
+        ]);
+
+        $this->getJson($this->url())
+            ->assertOk()
+            ->assertJsonPath('data.0.item_count', 3.75)
+            ->assertJsonPath('data.0.product_count', 3)
+            ->assertJsonPath('data.0.quantities', [
+                ['unit' => 'kg', 'qty' => 1.75],
+                ['unit' => 'pcs', 'qty' => 2],
+            ]);
+    }
+
     public function test_status_counts_and_summary_follow_search_and_period_filters(): void
     {
         $this->createTransaction('2026-10-17 09:00:00', [

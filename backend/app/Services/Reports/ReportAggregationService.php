@@ -133,6 +133,62 @@ class ReportAggregationService
         CarbonInterface $from,
         CarbonInterface $to,
         int $limit = 10,
+        string $sort = 'qty',
+    ): Collection {
+        return $this->sortedProducts($storeId, $from, $to, $sort)
+            ->take($limit)
+            ->values();
+    }
+
+    /**
+     * Total seluruh produk pada periode (bukan hanya yang masuk daftar teratas).
+     *
+     * @return array{count: int, gross_sales: float, net_sales: float}
+     */
+    public function productTotals(
+        string $storeId,
+        CarbonInterface $from,
+        CarbonInterface $to,
+    ): array {
+        $products = $this->aggregateProducts($storeId, $from, $to);
+
+        return [
+            'count' => $products->count(),
+            'gross_sales' => $this->money((float) $products->sum('gross_sales')),
+            'net_sales' => $this->money((float) $products->sum('net_sales')),
+        ];
+    }
+
+    /**
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function sortedProducts(
+        string $storeId,
+        CarbonInterface $from,
+        CarbonInterface $to,
+        string $sort,
+    ): Collection {
+        $products = $this->aggregateProducts($storeId, $from, $to);
+
+        if ($sort === 'net_sales') {
+            return $products
+                ->sort(function (array $a, array $b) {
+                    return [$b['net_sales'], $b['qty_sold'], $a['product_name']]
+                        <=> [$a['net_sales'], $a['qty_sold'], $b['product_name']];
+                })
+                ->values();
+        }
+
+        return $products->sortByDesc('qty_sold')->values();
+    }
+
+    /**
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function aggregateProducts(
+        string $storeId,
+        CarbonInterface $from,
+        CarbonInterface $to,
     ): Collection {
         $rows = ReportProductSummary::query()
             ->where('store_id', $storeId)
@@ -158,8 +214,6 @@ class ReportAggregationService
                     'net_sales' => $this->money($group->sum(fn ($row) => (float) $row->net_sales)),
                 ];
             })
-            ->sortByDesc('qty_sold')
-            ->take($limit)
             ->values();
     }
 

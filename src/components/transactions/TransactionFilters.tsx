@@ -9,6 +9,7 @@ import {
   X,
 } from "lucide-react";
 import type { TransactionStatus } from "../../lib/transactions-api";
+
 import { isRangeValid, rangeDayCount } from "../../lib/date-range";
 import { formatNumber } from "../../lib/format";
 import {
@@ -19,11 +20,11 @@ import {
 } from "../../lib/transaction-period";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 
-export type StatusFilter = "all" | TransactionStatus;
+export type StatusFilter = "all" | Exclude<TransactionStatus, "open">;
 
 type TransactionFiltersProps = {
   status: StatusFilter;
-  counts: Record<StatusFilter, number>;
+  counts: Record<StatusFilter, number | null>;
   onStatusChange: (status: StatusFilter) => void;
   query: string;
   onQueryChange: (value: string) => void;
@@ -36,7 +37,6 @@ type TransactionFiltersProps = {
 const statusOptions: { id: StatusFilter; label: string }[] = [
   { id: "all", label: "Semua" },
   { id: "completed", label: "Selesai" },
-  { id: "open", label: "Open Bill" },
   { id: "voided", label: "Dibatalkan" },
 ];
 
@@ -81,7 +81,6 @@ function PeriodPopover({
     <div
       ref={dialogRef}
       role="dialog"
-      aria-modal="true"
       aria-label="Pilih periode transaksi"
       className="absolute right-0 top-full z-40 mt-1.5 w-[min(20rem,calc(100vw-2rem))] rounded-[8px] border border-line bg-surface p-4 shadow-[0_16px_40px_-16px_rgb(0_0_0/0.3)]"
     >
@@ -244,10 +243,15 @@ export default function TransactionFilters({
   });
 
   return (
-    <div className="flex flex-col gap-2 border-b border-line pb-4 xl:flex-row xl:items-center xl:justify-between xl:pb-0">
-      <div className="grid grid-cols-2 gap-x-1 sm:flex sm:items-center sm:gap-1">
+    <div className="flex flex-col gap-2 border-b border-line pb-3 xl:flex-row xl:items-center xl:justify-between xl:pb-0">
+      <div
+        role="group"
+        aria-label="Filter status"
+        className="-mx-1 flex items-center gap-1 overflow-x-auto px-1"
+      >
         {statusOptions.map((option) => {
           const active = status === option.id;
+          const count = counts[option.id];
 
           return (
             <button
@@ -256,7 +260,7 @@ export default function TransactionFilters({
               onClick={() => onStatusChange(option.id)}
               aria-pressed={active}
               className={[
-                "inline-flex h-11 min-w-0 items-center justify-between gap-2 rounded-t-[6px] border-b-[3px] px-3 text-[15px] transition-colors sm:shrink-0 sm:justify-start",
+                "inline-flex h-11 shrink-0 items-center gap-2 rounded-t-[6px] border-b-[3px] px-2.5 text-[14px] transition-colors sm:px-3 sm:text-[15px]",
                 active
                   ? "border-brand font-bold text-brand"
                   : "border-transparent font-medium text-muted hover:bg-surface-muted hover:text-foreground",
@@ -269,25 +273,37 @@ export default function TransactionFilters({
                   active ? "bg-brand-soft text-brand" : "bg-surface-muted text-muted",
                 ].join(" ")}
               >
-                {formatNumber(counts[option.id])}
+                {count === null ? "—" : formatNumber(count)}
               </span>
             </button>
           );
         })}
       </div>
 
-      <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
-        <div className="relative w-full min-w-0 sm:min-w-[17rem] sm:flex-1">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-muted" />
+      <div className="flex w-full items-center gap-2 sm:w-auto">
+        <div className="relative min-w-0 flex-1 sm:min-w-[17rem]">
+          <Search
+            className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-muted"
+            aria-hidden
+          />
           <input
             ref={searchRef}
             type="search"
             value={query}
             onChange={(event) => onQueryChange(event.target.value)}
             placeholder="Cari nomor / pelanggan"
+            aria-label="Cari nomor transaksi atau pelanggan"
             aria-keyshortcuts="/"
             className="h-11 w-full rounded-[6px] border-[1.5px] border-foreground/80 bg-surface pl-11 pr-11 text-[16px] outline-none transition-colors placeholder:text-muted focus:border-brand focus-visible:outline-none"
           />
+          {query === "" && (
+            <kbd
+              aria-hidden="true"
+              className="pointer-events-none absolute right-2.5 top-1/2 hidden h-6 min-w-6 -translate-y-1/2 items-center justify-center rounded-[4px] border border-line bg-surface-muted px-1.5 text-[12px] font-semibold text-muted sm:inline-flex"
+            >
+              /
+            </kbd>
+          )}
           {query !== "" && (
             <button
               type="button"
@@ -295,18 +311,19 @@ export default function TransactionFilters({
               className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-[6px] text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
               aria-label="Hapus pencarian"
             >
-              <X className="size-[18px]" />
+              <X className="size-[18px]" aria-hidden />
             </button>
           )}
         </div>
 
-        <div ref={wrapperRef} className="relative w-full sm:w-auto">
+        <div ref={wrapperRef} className="relative shrink-0 sm:w-auto">
           <button
             type="button"
             onClick={openPeriod}
             aria-expanded={open}
             aria-haspopup="dialog"
-            className="inline-flex h-11 w-full max-w-[calc(100vw-2rem)] items-center gap-2 rounded-[6px] border border-line bg-surface px-3 text-[15px] font-medium text-foreground transition-colors hover:bg-surface-muted sm:w-auto"
+            title={formatTransactionPeriod(period)}
+            className="inline-flex h-11 w-auto max-w-[42vw] items-center gap-2 rounded-[6px] border border-line bg-surface px-2.5 text-[14px] font-medium text-foreground transition-colors hover:bg-surface-muted sm:max-w-none sm:px-3 sm:text-[15px]"
           >
             <CalendarDays className="size-[18px] shrink-0 text-muted" aria-hidden />
             <span className="truncate">{formatTransactionPeriod(period)}</span>
@@ -337,10 +354,11 @@ export default function TransactionFilters({
           <button
             type="button"
             onClick={onReset}
-            className="inline-flex h-11 items-center gap-1.5 rounded-[6px] px-2.5 text-[14px] font-semibold text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
+            aria-label="Reset filter"
+            className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-[6px] px-2.5 text-[14px] font-semibold text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
           >
             <RotateCcw className="size-4" aria-hidden />
-            Reset
+            <span className="hidden sm:inline">Reset</span>
           </button>
         )}
       </div>

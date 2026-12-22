@@ -602,8 +602,21 @@ async function pullCatalog(): Promise<void> {
       const status: "completed" | "open" | "voided" =
         rawStatus === "voided" || rawStatus === "open" ? rawStatus : "completed";
       const items = Array.isArray(raw.items)
-        ? (raw.items as Array<{ qty?: unknown }>)
+        ? (raw.items as Array<{ qty?: unknown; unit_name?: unknown }>)
         : [];
+      const quantityGroups = new Map<string, { unit: string | null; qty: number }>();
+      for (const item of items) {
+        const qty = Number(item.qty ?? 0);
+        if (!Number.isFinite(qty) || qty <= 0) continue;
+        const unit =
+          typeof item.unit_name === "string" && item.unit_name.trim() !== ""
+            ? item.unit_name.trim()
+            : null;
+        const key = unit ?? "";
+        const existing = quantityGroups.get(key);
+        if (existing) existing.qty += qty;
+        else quantityGroups.set(key, { unit, qty });
+      }
       const payments = Array.isArray(raw.payments)
         ? (raw.payments as Array<{ method?: unknown }>)
         : [];
@@ -638,6 +651,8 @@ async function pullCatalog(): Promise<void> {
         status,
         total: Number.isFinite(total) ? total : 0,
         itemCount: items.reduce((sum, item) => sum + Number(item.qty ?? 0), 0),
+        productCount: items.length,
+        quantities: [...quantityGroups.values()],
         paymentMethods,
         syncState: "synced",
         isLocal: false,

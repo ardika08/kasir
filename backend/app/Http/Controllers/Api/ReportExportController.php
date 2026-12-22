@@ -27,8 +27,9 @@ class ReportExportController extends Controller
             $reports->periodSummary($storeId, $from, $to),
             $reports->dailyTrend($storeId, $from, $to),
             $reports->monthlyTrend($storeId, $from, $to),
-            $reports->topProducts($storeId, $from, $to, 10),
+            $reports->topProducts($storeId, $from, $to, 10, 'net_sales'),
             now()->toIso8601String(),
+            $reports->productTotals($storeId, $from, $to),
         );
 
         $suffix = $from->toDateString() === $to->toDateString()

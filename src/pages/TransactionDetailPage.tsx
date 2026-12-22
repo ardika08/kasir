@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowLeft, Ban, ReceiptText } from "lucide-react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import PaymentMethodLabel, {
   paymentMethodOptions,
 } from "../components/transactions/PaymentMethodLabel";
@@ -11,7 +11,13 @@ import Toast from "../components/ui/Toast";
 import { useCurrentUser } from "../context/CurrentUserContext";
 import { useSyncQueue } from "../hooks/useSyncQueue";
 import { ApiError } from "../lib/api";
-import { formatDateTime, formatNumber, formatQty, formatRupiah } from "../lib/format";
+import {
+  formatDateTime,
+  formatNumber,
+  formatQty,
+  formatQuantities,
+  formatRupiah,
+} from "../lib/format";
 import { useOnlineStatus } from "../lib/hooks";
 import { translateSyncError } from "../lib/sync-errors";
 import {
@@ -45,9 +51,15 @@ function InfoRow({ label, value }: { label: string; value: ReactNode }) {
 }
 
 function BackLink() {
+  const location = useLocation();
+  const state = location.state as { from?: unknown } | null;
+  const from = state?.from;
+  const target =
+    typeof from === "string" && from.startsWith("/riwayat") ? from : "/riwayat";
+
   return (
     <Link
-      to="/riwayat"
+      to={target}
       className="inline-flex h-11 w-fit items-center gap-1.5 text-[14px] font-medium text-muted transition-colors hover:text-brand"
     >
       <ArrowLeft className="size-4" aria-hidden />
@@ -213,6 +225,7 @@ export default function TransactionDetailPage() {
 
   const { detail: transaction, source, message } = state;
   const isFailedSync = transaction.syncState === "failed";
+  const quantitiesText = formatQuantities(transaction.quantities);
   const itemDiscountTotal = Math.max(
     0,
     transaction.itemDiscountTotal ??
@@ -271,13 +284,13 @@ export default function TransactionDetailPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {transaction.status === "completed" && (
+          {transaction.status !== "open" && (
             <Link
               to={`/riwayat/${transaction.id}/struk`}
               className="inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-4 text-[15px] font-bold text-on-brand transition-colors hover:bg-brand-strong"
             >
               <ReceiptText className="size-[18px]" aria-hidden />
-              Struk Digital
+              {transaction.status === "voided" ? "Struk Pembatalan" : "Struk Digital"}
             </Link>
           )}
           {canVoid && transaction.status !== "voided" && (
@@ -386,9 +399,10 @@ export default function TransactionDetailPage() {
               <InfoRow label="Kasir" value={transaction.cashierName ?? "—"} />
               <InfoRow label="Pelanggan" value={transaction.customerName ?? "Umum"} />
               <InfoRow
-                label="Jumlah Item"
-                value={`${formatNumber(transaction.itemCount, 3)} item`}
+                label="Jumlah Produk"
+                value={`${formatNumber(transaction.productCount)} produk`}
               />
+              <InfoRow label="Kuantitas" value={quantitiesText || "—"} />
               <InfoRow
                 label="Metode Bayar"
                 value={<PaymentMethodLabel methods={transaction.paymentMethods} />}
@@ -396,13 +410,13 @@ export default function TransactionDetailPage() {
             </dl>
           </section>
 
-          <section aria-label="Item transaksi" className="border border-line bg-surface">
+          <section aria-label="Produk transaksi" className="border border-line bg-surface">
             <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
               <div>
-                <h2 className="text-[16px] font-bold leading-tight">Item Dibeli</h2>
+                <h2 className="text-[16px] font-bold leading-tight">Produk Dibeli</h2>
                 <p className="mt-0.5 text-[13px] text-muted">
-                  {formatNumber(transaction.itemCount, 3)} item ·{" "}
-                  {transaction.items.length} produk
+                  {formatNumber(transaction.productCount)} produk
+                  {quantitiesText ? ` · ${quantitiesText}` : ""}
                 </p>
               </div>
               <ReceiptText className="size-5 text-muted" aria-hidden />
@@ -512,12 +526,7 @@ export default function TransactionDetailPage() {
                   </p>
                 </div>
               ) : (
-                <div
-                  className={[
-                    "mt-2 divide-y divide-line",
-                    transaction.status === "voided" ? "opacity-60" : "",
-                  ].join(" ")}
-                >
+                <div className="mt-2 divide-y divide-line">
                   {transaction.payments.map((payment, index) => {
                     const option = paymentMethodOptions[payment.method];
                     const Icon = option.icon;
@@ -544,20 +553,11 @@ export default function TransactionDetailPage() {
                           </div>
                         )}
 
-                        {isCash && (
+                        {isCash && payment.changeAmount > 0 && (
                           <div className="flex items-center justify-between gap-2 py-1 pl-5 text-[14px] text-muted">
-                            <span>
-                              {payment.changeAmount > 0 ? "Kembalian" : "Uang pas"}
-                            </span>
-                            <span
-                              className={[
-                                "font-semibold tabular",
-                                payment.changeAmount > 0 ? "text-success" : "text-muted",
-                              ].join(" ")}
-                            >
-                              {payment.changeAmount > 0
-                                ? formatRupiah(payment.changeAmount)
-                                : "—"}
+                            <span>Kembalian</span>
+                            <span className="font-semibold text-success tabular">
+                              {formatRupiah(payment.changeAmount)}
                             </span>
                           </div>
                         )}
@@ -586,7 +586,7 @@ export default function TransactionDetailPage() {
 
           <section aria-label="Pelanggan" className="border border-line bg-surface px-4 py-3">
             <h2 className="text-[12px] font-bold text-muted">Pelanggan</h2>
-            <p className="mt-1.5 text-[15px] font-semibold">
+            <p className="mt-1.5 text-pretty text-[15px] font-semibold">
               {transaction.customerName ?? "Pelanggan umum"}
             </p>
             <p className="mt-0.5 text-[13px] text-muted">

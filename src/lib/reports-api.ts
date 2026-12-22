@@ -68,14 +68,19 @@ export type ServerReportData = {
   dailyTrend: ReportDailyPoint[];
   monthlyTrend: ReportMonthlyPoint[];
   topProducts: ReportTopProduct[];
+  topProductsTotalCount: number;
+  topProductsNetSales: number;
   previousDailyTrend: ReportDailyPoint[];
   previousMonthlyTrend: ReportMonthlyPoint[];
+  comparisonUnavailable: boolean;
 };
 
 export type ReportPeriodData = ServerReportData & {
   dailySeries: ReportTrendPoint[];
+  weeklySeries: ReportTrendPoint[];
   monthlySeries: ReportTrendPoint[];
   previousDailySeries: ReportTrendPoint[];
+  previousWeeklySeries: ReportTrendPoint[];
   previousMonthlySeries: ReportTrendPoint[];
   localCount: number;
   localTotal: number;
@@ -113,6 +118,13 @@ type ApiReportSummaryResponse = {
 
 type ApiReportTopProductsResponse = {
   data: Array<Record<string, unknown>>;
+  meta?: {
+    count?: unknown;
+    totals?: {
+      count?: unknown;
+      net_sales?: unknown;
+    } | null;
+  };
 };
 
 /* ---------- Mapping ---------- */
@@ -230,13 +242,29 @@ export function fetchReportSummaryBundle(range: DateRange): Promise<SummaryBundl
   });
 }
 
-async function fetchReportTopProducts(range: DateRange): Promise<ReportTopProduct[]> {
-  const query = reportQuery(range);
+type TopProductsBundle = {
+  products: ReportTopProduct[];
+  totalCount: number;
+  netSalesTotal: number;
+};
+
+async function fetchReportTopProducts(range: DateRange): Promise<TopProductsBundle> {
+  const query = `${reportQuery(range)}&limit=10&sort=net_sales`;
 
   const response = await dedupe(`top-products:${query}`, () =>
     apiRequest<ApiReportTopProductsResponse>(`/reports/top-products?${query}`),
   );
-  return mapTopProducts(response.data);
+  const products = mapTopProducts(response.data);
+  const totals = response.meta?.totals;
+
+  return {
+    products,
+    totalCount: finiteNumber(totals?.count, products.length),
+    netSalesTotal: finiteNumber(
+      totals?.net_sales,
+      products.reduce((sum, product) => sum + product.netSales, 0),
+    ),
+  };
 }
 
 /**
@@ -266,9 +294,12 @@ export async function loadServerReport(range: DateRange): Promise<ServerReportDa
     summary: current.summary,
     dailyTrend: current.dailyTrend,
     monthlyTrend: current.monthlyTrend,
-    topProducts: products,
+    topProducts: products.products,
+    topProductsTotalCount: products.totalCount,
+    topProductsNetSales: products.netSalesTotal,
     previousDailyTrend: previous?.dailyTrend ?? [],
     previousMonthlyTrend: previous?.monthlyTrend ?? [],
+    comparisonUnavailable: previous === null,
   };
 }
 
@@ -289,7 +320,8 @@ const dayMonthYearFormatter = new Intl.DateTimeFormat("id-ID", {
 const monthShortFormatter = new Intl.DateTimeFormat("id-ID", { month: "short" });
 const monthLongFormatter = new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric" });
 
-export const DAILY_WEEKLY_BUCKET_THRESHOLD_DAYS = 31;
+export const WEEKLY_MODE_MIN_DAYS = 14;
+export const MONTHLY_MODE_MIN_DAYS = 28;
 
 function dailyPoint(date: Date, value: number): ReportTrendPoint {
   return {
@@ -328,16 +360,23 @@ export function buildDailySeries(range: DateRange, rows: ReportDailyPoint[]): Re
 
   if (days <= 0) return [];
 
-  if (days <= DAILY_WEEKLY_BUCKET_THRESHOLD_DAYS) {
-    const series: ReportTrendPoint[] = [];
-    for (let index = 0; index < days; index += 1) {
-      const iso = shiftISODate(range.start, index);
-      series.push(dailyPoint(parseISODate(iso), byDate.get(iso) ?? 0));
-    }
-    return series;
+  const series: ReportTrendPoint[] = [];
+  for (let index = 0; index < days; index += 1) {
+    const iso = shiftISODate(range.start, index);
+    series.push(dailyPoint(parseISODate(iso), byDate.get(iso) ?? 0));
   }
+  return series;
+}
 
-  // Rentang panjang: setiap hari tetap dihitung, dikelompokkan per minggu (7 hari).
+/** Bucket 7 hari sejak awal periode; selalu satu titik per minggu. */
+export function buildWeeklySeries(range: DateRange, rows: ReportDailyPoint[]): ReportTrendPoint[] {
+  if (rows.length === 0) return [];
+
+  const byDate = new Map(rows.map((row) => [row.date, row.total]));
+  const days = rangeDayCount(range);
+
+  if (days <= 0) return [];
+
   const series: ReportTrendPoint[] = [];
   for (let offset = 0; offset < days; offset += 7) {
     const span = Math.min(7, days - offset);
@@ -432,6 +471,8 @@ export function applyLocalQueue(
     byMethod: { ...serverData.summary.byMethod },
   };
   const topProducts = serverData.topProducts.map((product) => ({ ...product }));
+  let topProductsTotalCount = serverData.topProductsTotalCount;
+  let topProductsNetSales = serverData.topProductsNetSales;
 
   for (const transaction of localTransactions) {
     const localTotal = transaction.total;
@@ -480,21 +521,24 @@ export function applyLocalQueue(
           netSales: 0,
         };
         topProducts.push(existing);
+        topProductsTotalCount += 1;
       }
 
       existing.qty += line.qty;
       existing.grossSales += line.grossAmount;
       existing.discountTotal += line.discountAmount;
       existing.netSales += line.subtotal;
+      topProductsNetSales += line.subtotal;
     }
   }
 
-  topProducts.sort((a, b) => b.qty - a.qty);
+  topProducts.sort((a, b) => b.netSales - a.netSales);
 
   const dailyTrend = [...dailyRows.values()].sort((a, b) => a.date.localeCompare(b.date));
   const monthlyTrend = [...monthlyRows.values()].sort((a, b) => a.period.localeCompare(b.period));
   const prevRange = previousPeriodRange(range);
   const previousDailySeries = buildDailySeries(prevRange, serverData.previousDailyTrend);
+  const previousWeeklySeries = buildWeeklySeries(prevRange, serverData.previousDailyTrend);
   const previousMonthlySeries = buildMonthlySeries(prevRange, serverData.previousMonthlyTrend);
 
   return {
@@ -502,11 +546,16 @@ export function applyLocalQueue(
     dailyTrend,
     monthlyTrend,
     topProducts,
+    topProductsTotalCount: Math.max(topProductsTotalCount, topProducts.length),
+    topProductsNetSales,
     previousDailyTrend: serverData.previousDailyTrend,
     previousMonthlyTrend: serverData.previousMonthlyTrend,
+    comparisonUnavailable: serverData.comparisonUnavailable,
     dailySeries: buildDailySeries(range, dailyTrend),
+    weeklySeries: buildWeeklySeries(range, dailyTrend),
     monthlySeries: buildMonthlySeries(range, monthlyTrend),
     previousDailySeries,
+    previousWeeklySeries,
     previousMonthlySeries,
     localCount: localTransactions.length,
     localTotal: localTransactions.reduce((total, transaction) => total + transaction.total, 0),
@@ -569,7 +618,22 @@ function loadCache(): StoredReportsCache {
 }
 
 export function loadCachedReport(range: DateRange): ReportCacheRecord | null {
-  return loadCache().records[reportCacheKey(range)] ?? null;
+  const record = loadCache().records[reportCacheKey(range)];
+  if (!record) return null;
+
+  // Cache lama (sebelum field total & status pembanding ada) tetap bisa dibaca.
+  const data = record.data as Partial<ServerReportData> & ServerReportData;
+  const fallbackNetSales = data.topProducts.reduce((sum, product) => sum + product.netSales, 0);
+
+  return {
+    ...record,
+    data: {
+      ...data,
+      topProductsTotalCount: data.topProductsTotalCount ?? data.topProducts.length,
+      topProductsNetSales: data.topProductsNetSales ?? fallbackNetSales,
+      comparisonUnavailable: data.comparisonUnavailable ?? false,
+    },
+  };
 }
 
 export function saveCachedReport(range: DateRange, data: ServerReportData): void {

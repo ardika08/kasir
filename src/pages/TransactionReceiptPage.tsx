@@ -104,11 +104,9 @@ function buildReceiptText(receipt: ReceiptData): string {
         if (payment.tenderedAmount !== null) {
           lines.push(`Uang diterima: ${formatRupiah(payment.tenderedAmount)}`);
         }
-        lines.push(
-          payment.changeAmount > 0
-            ? `Kembalian: ${formatRupiah(payment.changeAmount)}`
-            : "Uang pas",
-        );
+        if (payment.changeAmount > 0) {
+          lines.push(`Kembalian: ${formatRupiah(payment.changeAmount)}`);
+        }
       }
     });
   }
@@ -545,12 +543,7 @@ export default function TransactionReceiptPage() {
 
         <div className="my-2.5 border-t border-dashed border-black/40" />
 
-        <dl
-          className={[
-            "space-y-1 text-[13px]",
-            transaction.status === "voided" ? "opacity-60" : "",
-          ].join(" ")}
-        >
+        <dl className="space-y-1 text-[13px]">
           {transaction.payments.length === 0
             ? receiptRow(
                 "unpaid",
@@ -573,12 +566,11 @@ export default function TransactionReceiptPage() {
                       formatRupiah(payment.tenderedAmount),
                     )}
                   {payment.method === "cash" &&
+                    payment.changeAmount > 0 &&
                     receiptRow(
                       `${payment.method}-${index}-change`,
-                      payment.changeAmount > 0 ? "Kembalian" : "Uang pas",
-                      payment.changeAmount > 0
-                        ? formatRupiah(payment.changeAmount)
-                        : "—",
+                      "Kembalian",
+                      formatRupiah(payment.changeAmount),
                     )}
                 </div>
               ))}

@@ -19,9 +19,11 @@ class ReportTopProductsController extends Controller
         $from = Carbon::parse($data['from']);
         $to = Carbon::parse($data['to']);
         $limit = (int) ($data['limit'] ?? 10);
+        $sort = (string) ($data['sort'] ?? 'qty');
 
         $reports->rebuild($storeId, $from, $to);
-        $products = $reports->topProducts($storeId, $from, $to, $limit);
+        $products = $reports->topProducts($storeId, $from, $to, $limit, $sort);
+        $totals = $reports->productTotals($storeId, $from, $to);
 
         return response()->json([
             'data' => $products,
@@ -30,7 +32,9 @@ class ReportTopProductsController extends Controller
                 'from' => $from->toDateString(),
                 'to' => $to->toDateString(),
                 'limit' => $limit,
+                'sort' => $sort,
                 'count' => $products->count(),
+                'totals' => $totals,
             ],
         ]);
     }
