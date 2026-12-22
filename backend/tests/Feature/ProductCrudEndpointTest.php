@@ -80,6 +80,7 @@ class ProductCrudEndpointTest extends TestCase
     public function test_it_uploads_a_product_photo_to_r2_disk(): void
     {
         Storage::fake('r2');
+        config(['filesystems.product_photo_disk' => 'r2']);
 
         $response = $this->post('/api/products', [
             'store_id' => $this->store->id,
@@ -92,14 +93,16 @@ class ProductCrudEndpointTest extends TestCase
         $response->assertCreated();
 
         $productId = $response->json('data.id');
-        $path = "stores/{$this->store->id}/products/{$productId}.jpg";
+        $url = (string) $response->json('data.image_url');
+        $path = (string) parse_url($url, PHP_URL_PATH);
 
-        Storage::disk('r2')->assertExists($path);
         $this->assertNotNull($response->json('data.image_url'));
-        $this->assertStringContainsString(
-            "stores/{$this->store->id}/products/{$productId}",
-            (string) $response->json('data.image_url'),
+        $this->assertMatchesRegularExpression(
+            '#^/storage/stores/'.preg_quote($this->store->id, '#').'/products/[a-z0-9]{32}\.jpg$#',
+            $path,
         );
+        $this->assertStringNotContainsString($productId, $url);
+        Storage::disk('r2')->assertExists((string) Str::after($path, '/storage/'));
     }
 
     public function test_it_validates_product_payload_and_scope(): void
@@ -201,6 +204,7 @@ class ProductCrudEndpointTest extends TestCase
     public function test_it_updates_a_product_and_its_photo(): void
     {
         Storage::fake('r2');
+        config(['filesystems.product_photo_disk' => 'r2']);
         $product = $this->createProduct(['name' => 'Kopi Susu', 'price' => 18_000]);
 
         $response = $this->putJson($this->productUrl($product), [
@@ -224,8 +228,14 @@ class ProductCrudEndpointTest extends TestCase
         ], ['Accept' => 'application/json']);
 
         $photoResponse->assertOk();
-        $path = "stores/{$this->store->id}/products/{$product->id}.png";
-        Storage::disk('r2')->assertExists($path);
+        $url = (string) $photoResponse->json('data.image_url');
+        $path = (string) parse_url($url, PHP_URL_PATH);
+        $this->assertMatchesRegularExpression(
+            '#^/storage/stores/'.preg_quote($this->store->id, '#').'/products/[a-z0-9]{32}\.png$#',
+            $path,
+        );
+        $this->assertStringNotContainsString($product->id, $url);
+        Storage::disk('r2')->assertExists((string) Str::after($path, '/storage/'));
         $this->assertNotNull($product->fresh()->image_url);
         $this->assertDatabaseHas('stock_movements', [
             'product_id' => $product->id,

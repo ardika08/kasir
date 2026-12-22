@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import ProductFormModal from "../components/products/ProductFormModal";
+import ProductPhoto from "../components/products/ProductPhoto";
 import Toast from "../components/ui/Toast";
 import {
   getCategoryName,
@@ -59,7 +60,7 @@ function StatusText({ active }: { active: boolean }) {
 export default function ProdukPage() {
   const { role } = useCurrentUser();
   const canManage = role === "owner" || role === "admin" || role === "warehouse";
-  const { products, saveProduct, deleteProduct } = useInventory();
+  const { products, saveProduct, deleteProduct, updateProductPhoto } = useInventory();
   const { suppliers } = useSuppliers();
   const [filter, setFilter] = useState<ActiveFilter>("all");
   const [query, setQuery] = useState("");
@@ -432,15 +433,13 @@ export default function ProdukPage() {
                     >
                       <td className="px-4 py-2.5">
                         <div className="flex items-center gap-2.5">
-                          {product.imageUrl && (
-                            <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-[6px] bg-surface-muted">
-                              <img
-                                src={product.imageUrl}
-                                alt={product.name}
-                                className="size-full object-contain"
-                              />
-                            </span>
-                          )}
+                          <ProductPhoto
+                            src={product.imageUrl}
+                            alt={`Foto ${product.name}`}
+                            className="size-9 rounded-[6px] border border-line"
+                            imageClassName="object-contain"
+                            loading="lazy"
+                          />
                           <div className="min-w-0">
                             <p className="truncate text-[15px] font-semibold">{product.name}</p>
                             <p className="text-[13px] text-muted tabular">{product.sku}</p>
@@ -504,15 +503,13 @@ export default function ProdukPage() {
                     ].join(" ")}
                   >
                     <div className="flex items-start gap-2.5">
-                      {product.imageUrl && (
-                        <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-[6px] bg-surface-muted">
-                          <img
-                            src={product.imageUrl}
-                            alt={product.name}
-                            className="size-full object-contain"
-                          />
-                        </span>
-                      )}
+                      <ProductPhoto
+                        src={product.imageUrl}
+                        alt={`Foto ${product.name}`}
+                        className="size-10 rounded-[6px] border border-line"
+                        imageClassName="object-contain"
+                        loading="lazy"
+                      />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
@@ -566,6 +563,7 @@ export default function ProdukPage() {
           product={editing}
           onSave={handleSave}
           onDelete={editing ? handleDelete : undefined}
+          onPhotoChange={updateProductPhoto}
           onClose={closeForm}
         />
       )}

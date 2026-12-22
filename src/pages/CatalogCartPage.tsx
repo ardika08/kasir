@@ -1,6 +1,7 @@
 import { ArrowLeft, ArrowRight, Minus, Plus, Trash2 } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import CatalogUnavailable from "../components/catalog/CatalogUnavailable";
+import ProductPhoto from "../components/products/ProductPhoto";
 import { useCatalogCart } from "../hooks/useCatalogCart";
 import { usePublicCatalog } from "../hooks/usePublicCatalog";
 import { formatNumber, formatQty, formatRupiah } from "../lib/format";
@@ -127,6 +128,13 @@ export default function CatalogCartPage() {
                     return (
                       <li key={product.id} className="px-4 py-3">
                         <div className="flex items-start gap-3">
+                          <ProductPhoto
+                            src={product.image_url}
+                            alt={`Foto ${product.name}`}
+                            className="size-14 rounded-[6px] border border-line"
+                            imageClassName="object-cover"
+                            loading="lazy"
+                          />
                           <div className="min-w-0 flex-1">
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">

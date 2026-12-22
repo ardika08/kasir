@@ -312,11 +312,6 @@ function toBackendProduct(item: SyncQueueItem) {
   const unitRef = asString(product.unitId) || asString(product.unit);
   const supplierRef = asString(product.supplierId);
   const category = asString(product.categoryId).trim();
-  const imageUrl = asString(product.imageUrl).trim();
-  const safeImageUrl =
-    imageUrl !== "" && imageUrl.length <= 2048 && /^https?:\/\//i.test(imageUrl)
-      ? imageUrl
-      : null;
 
   const body: SyncPushProduct = {
     id: resolveBackendProductId(localId),
@@ -330,7 +325,7 @@ function toBackendProduct(item: SyncQueueItem) {
     price: asNumber(product.price),
     cost_price: asNumber(product.costPrice),
     min_stock: Math.max(0, Math.round(asNumber(product.minStock))),
-    image_url: safeImageUrl,
+    // Foto hanya diubah lewat endpoint foto; push produk tidak menyentuh image_url.
     is_active: product.isActive !== false,
   };
 

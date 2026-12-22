@@ -14,6 +14,11 @@ export default defineConfig({
         target: `http://127.0.0.1:${apiPort}`,
         changeOrigin: true,
       },
+      // Foto produk disk lokal disajikan backend lewat storage:link.
+      "/storage": {
+        target: `http://127.0.0.1:${apiPort}`,
+        changeOrigin: true,
+      },
     },
   },
 });

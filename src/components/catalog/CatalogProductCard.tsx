@@ -1,4 +1,5 @@
 import { Minus, Plus } from "lucide-react";
+import ProductPhoto from "../products/ProductPhoto";
 import { formatNumber, formatRupiah } from "../../lib/format";
 import {
   catalogProductUnit,
@@ -14,9 +15,10 @@ type CatalogProductCardProps = {
 };
 
 /**
- * Satu sel produk di katalog buku kas: foto ringkas hanya bila tersedia,
- * lalu nama, status ketersediaan, dan harga bertinta biru. Sel dibatasi garis
- * rambut oleh grid induknya, tanpa kartu, bayangan, atau gradien.
+ * Satu sel produk di katalog buku kas: bingkai foto berukuran tetap (fallback
+ * ikon tanpa emoji bila kosong/gagal), lalu nama, status ketersediaan, dan
+ * harga bertinta biru. Sel dibatasi garis rambut oleh grid induknya, tanpa
+ * kartu, bayangan, atau gradien.
  */
 export default function CatalogProductCard({
   product,
@@ -31,16 +33,13 @@ export default function CatalogProductCard({
 
   return (
     <article className="flex flex-col bg-surface text-left transition-colors focus-within:outline-2 focus-within:outline-brand">
-      {product.image_url && (
-        <div className="aspect-[4/3] shrink-0 overflow-hidden bg-surface-muted">
-          <img
-            src={product.image_url}
-            alt={product.name}
-            className="size-full object-cover"
-            loading="lazy"
-          />
-        </div>
-      )}
+      <ProductPhoto
+        src={product.image_url}
+        alt={`Foto ${product.name}`}
+        className="aspect-[4/3] w-full shrink-0 border-b border-line"
+        imageClassName="object-cover"
+        loading="lazy"
+      />
 
       <div className="flex min-h-0 flex-1 flex-col gap-1 px-3 py-2.5">
         {product.is_featured && (

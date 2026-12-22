@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\ListProductsRequest;
 use App\Http\Requests\Api\ShowProductRequest;
+use App\Http\Requests\Api\StoreProductPhotoRequest;
 use App\Http\Requests\Api\StoreProductRequest;
 use App\Http\Requests\Api\UpdateProductRequest;
 use App\Http\Resources\ProductResource;
@@ -103,8 +104,7 @@ class ProductController extends Controller
         $product->save();
 
         if ($photo !== null) {
-            $product->image_url = $photos->store($photo, $storeId, $product->id);
-            $product->save();
+            $photos->replaceForProduct($product, $photo);
         }
 
         $this->stock->recordInitial($product, $user->id);
@@ -170,10 +170,10 @@ class ProductController extends Controller
         $photo = $request->file('photo');
 
         if ($photo !== null) {
-            $product->image_url = $photos->store($photo, $storeId, $product->id);
+            $photos->replaceForProduct($product, $photo);
+        } else {
+            $product->save();
         }
-
-        $product->save();
 
         $currentStock = round((float) $product->stock, 3);
 
@@ -198,13 +198,48 @@ class ProductController extends Controller
         return new ProductResource($product);
     }
 
-    public function destroy(ShowProductRequest $request, Product $product): Response
-    {
+    public function destroy(
+        ShowProductRequest $request,
+        Product $product,
+        ProductPhotoService $photos,
+    ): Response {
         $this->ensureStore($request, $product);
 
+        $photos->deleteByUrl($product->image_url, (string) $product->store_id);
         $product->delete();
 
         return response()->noContent();
+    }
+
+    public function uploadPhoto(
+        StoreProductPhotoRequest $request,
+        Product $product,
+        ProductPhotoService $photos,
+    ): ProductResource {
+        $this->ensureStore($request, $product);
+
+        $photo = $request->file('photo');
+        if ($photo !== null) {
+            $photos->replaceForProduct($product, $photo);
+        }
+
+        $product->refresh()->load(['unit:id,name,abbreviation', 'supplier:id,name']);
+
+        return new ProductResource($product);
+    }
+
+    public function destroyPhoto(
+        ShowProductRequest $request,
+        Product $product,
+        ProductPhotoService $photos,
+    ): ProductResource {
+        $this->ensureStore($request, $product);
+
+        $photos->removeForProduct($product);
+
+        $product->refresh()->load(['unit:id,name,abbreviation', 'supplier:id,name']);
+
+        return new ProductResource($product);
     }
 
     private function ensureStore(Request $request, Product $product): void

@@ -32,7 +32,6 @@ export type ProductFormValues = {
   minStock: number;
   isActive: boolean;
   emoji: string;
-  imageUrl?: string;
   supplierId?: string | null;
   supplierName?: string | null;
   stockMovement?: ProductStockMovementInput | null;
@@ -113,7 +112,8 @@ export function useInventory() {
       sold30d: existing?.sold30d ?? 0,
       supplierId: values.supplierId ?? null,
       supplierName: values.supplierName ?? null,
-      imageUrl: values.imageUrl || existing?.imageUrl,
+      // Foto dikelola lewat endpoint foto; simpan produk tidak boleh menimpa URL foto terbaru.
+      imageUrl: existing?.imageUrl,
     };
 
     const nextProducts = existing
@@ -158,6 +158,14 @@ export function useInventory() {
     return product;
   };
 
+  const updateProductPhoto = (productId: string, imageUrl: string | undefined) => {
+    const current = loadInventoryProducts();
+    const next = current.map((product) =>
+      product.id === productId ? { ...product, imageUrl } : product,
+    );
+    saveInventoryProducts(next);
+  };
+
   const deleteProduct = (productId: string) => {
     const current = loadInventoryProducts();
     const existing = current.find((product) => product.id === productId);
@@ -172,5 +180,5 @@ export function useInventory() {
     triggerSync();
   };
 
-  return { products, saveProduct, deleteProduct };
+  return { products, saveProduct, deleteProduct, updateProductPhoto };
 }

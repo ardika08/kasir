@@ -319,6 +319,30 @@ export type MeResponse = {
   };
 };
 
+export type ProductResponse = {
+  data: ApiProduct;
+};
+
+export function uploadProductPhoto(productId: string, file: File): Promise<ProductResponse> {
+  const body = new FormData();
+  body.append("store_id", getStoreId());
+  body.append("photo", file);
+
+  return apiRequest<ProductResponse>(`/products/${encodeURIComponent(productId)}/photo`, {
+    method: "POST",
+    body,
+    timeoutMs: 30_000,
+  });
+}
+
+export function deleteProductPhoto(productId: string): Promise<ProductResponse> {
+  const query = new URLSearchParams({ store_id: getStoreId() });
+  return apiRequest<ProductResponse>(
+    `/products/${encodeURIComponent(productId)}/photo?${query.toString()}`,
+    { method: "DELETE", timeoutMs: 15_000 },
+  );
+}
+
 function extractValidationErrors(payload: unknown): Record<string, string[]> {
   if (!payload || typeof payload !== "object") return {};
   const errors = (payload as { errors?: unknown }).errors;
@@ -362,6 +386,11 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     throw new ApiError("offline", "Perangkat sedang offline.");
   }
 
+  const formData =
+    typeof FormData !== "undefined" && options.body instanceof FormData ? options.body : null;
+  const requestBody: BodyInit | undefined =
+    options.body === undefined ? undefined : (formData ?? JSON.stringify(options.body));
+
   let response: Response;
   try {
     response = await fetch(url, {
@@ -370,9 +399,11 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
         Accept: "application/json",
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(deviceId ? { "X-Device-Id": deviceId } : {}),
-        ...(options.body !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(options.body !== undefined && formData === null
+          ? { "Content-Type": "application/json" }
+          : {}),
       },
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      body: requestBody,
       signal: controller.signal,
     });
   } catch (error) {

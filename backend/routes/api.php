@@ -61,6 +61,10 @@ Route::middleware(['auth:sanctum', 'active', 'device', 'store.scope'])->group(fu
             ->name('api.products.update.post');
         Route::delete('/products/{product}', [ProductController::class, 'destroy'])
             ->name('api.products.destroy');
+        Route::post('/products/{product}/photo', [ProductController::class, 'uploadPhoto'])
+            ->name('api.products.photo.store');
+        Route::delete('/products/{product}/photo', [ProductController::class, 'destroyPhoto'])
+            ->name('api.products.photo.destroy');
 
         Route::get('/products/{product}/stock-movements', [StockMovementController::class, 'index'])
             ->name('api.products.stock-movements.index');

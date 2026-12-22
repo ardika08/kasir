@@ -17,6 +17,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Product Photo Disk
+    |--------------------------------------------------------------------------
+    |
+    | Disk untuk foto produk. Default-nya disk "public" agar bisa disajikan
+    | saat dev lewat storage:link. Set PRODUCT_PHOTO_DISK=r2 untuk pindah ke
+    | Cloudflare R2 tanpa mengubah kode.
+    |
+    */
+
+    'product_photo_disk' => env('PRODUCT_PHOTO_DISK', 'public'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Filesystem Disks
     |--------------------------------------------------------------------------
     |

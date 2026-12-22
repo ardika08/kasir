@@ -1,19 +1,24 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
-import { Check, ImagePlus, Trash2, X } from "lucide-react";
+import { Check, ImagePlus, Loader2, Trash2, X } from "lucide-react";
+import ProductPhoto from "./ProductPhoto";
 import Switch from "../ui/Switch";
 import type { InventoryProduct } from "../../data/inventory";
 import { categories } from "../../data/mock";
 import type { ProductFormValues } from "../../hooks/useInventory";
 import { useUnits } from "../../hooks/useUnits";
 import { useSuppliers } from "../../hooks/useSuppliers";
+import { ApiError, deleteProductPhoto, uploadProductPhoto } from "../../lib/api";
 import { allowsDecimalQty } from "../../lib/cart";
+import { resolveBackendProductId } from "../../lib/catalog";
 import { formatNumber } from "../../lib/format";
+import { useOnlineStatus } from "../../lib/hooks";
 
 type ProductFormModalProps = {
   product: InventoryProduct | null;
   onSave: (values: ProductFormValues) => void;
   onDelete?: () => void;
+  onPhotoChange?: (productId: string, imageUrl: string | undefined) => void;
   onClose: () => void;
 };
 
@@ -24,14 +29,42 @@ type MovementMode = "" | "in" | "out" | "adjust";
 
 const baseCategoryOptions = categories.filter((category) => category.id !== "all");
 
+function photoErrorMessage(error: unknown): string {
+  if (!(error instanceof ApiError)) {
+    return "Foto gagal diproses. Coba lagi.";
+  }
+
+  if (error.kind === "validation") {
+    return error.errors.photo?.[0] ?? error.message;
+  }
+  if (error.kind === "offline") {
+    return "Perangkat sedang offline. Foto hanya bisa diubah saat online.";
+  }
+  if (error.kind === "forbidden") {
+    return "Anda tidak memiliki izin untuk mengubah foto produk.";
+  }
+  if (error.kind === "unauthorized") {
+    return "Sesi berakhir. Silakan masuk lagi.";
+  }
+  if (error.kind === "network" || error.kind === "timeout") {
+    return "Server tidak dapat dijangkau. Coba lagi saat online.";
+  }
+  if (error.status === 404) {
+    return "Produk belum tersinkron ke server. Sinkronkan produk dulu sebelum mengubah foto.";
+  }
+  return error.message || "Foto gagal diproses. Coba lagi.";
+}
+
 export default function ProductFormModal({
   product,
   onSave,
   onDelete,
+  onPhotoChange,
   onClose,
 }: ProductFormModalProps) {
   const { units } = useUnits();
   const { suppliers } = useSuppliers();
+  const online = useOnlineStatus();
 
   const [name, setName] = useState(product?.name ?? "");
   const [sku, setSku] = useState(product?.sku ?? "");
@@ -56,6 +89,8 @@ export default function ProductFormModal({
   const [movementNotes, setMovementNotes] = useState("");
   const [errors, setErrors] = useState<FormErrors>({});
   const [imageError, setImageError] = useState<string | null>(null);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [deletingPhoto, setDeletingPhoto] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const [supplierId, setSupplierId] = useState(
@@ -86,7 +121,15 @@ export default function ProductFormModal({
     };
   }, [onClose]);
 
-  const handleFile = (event: ChangeEvent<HTMLInputElement>) => {
+  const photoBusy = uploadingPhoto || deletingPhoto;
+  const canEditPhoto = Boolean(product) && online && !photoBusy;
+  const photoHelper = !product
+    ? "Simpan produk dulu, lalu buka Ubah untuk mengunggah foto."
+    : !online
+      ? "Unggah atau hapus foto memerlukan koneksi internet. Data produk lain tetap tersimpan."
+      : "PNG/JPG/WEBP, maks 2 MB. Foto diperkecil dan dibersihkan otomatis oleh server.";
+
+  const handleFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
@@ -98,17 +141,55 @@ export default function ProductFormModal({
       return;
     }
 
-    if (file.size > 1024 * 1024) {
-      setImageError("Ukuran foto maksimal 1 MB.");
+    if (file.size > 2 * 1024 * 1024) {
+      setImageError("Ukuran foto maksimal 2 MB.");
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") setImageUrl(reader.result);
-    };
-    reader.onerror = () => setImageError("Foto gagal dibaca. Coba lagi.");
-    reader.readAsDataURL(file);
+    if (!product) {
+      setImageError("Simpan produk dulu, lalu buka Ubah untuk mengunggah foto.");
+      return;
+    }
+
+    if (!online) {
+      setImageError("Perangkat sedang offline. Foto hanya bisa diubah saat online.");
+      return;
+    }
+
+    setUploadingPhoto(true);
+    try {
+      const response = await uploadProductPhoto(resolveBackendProductId(product.id), file);
+      const nextUrl = response.data.image_url ?? undefined;
+      setImageUrl(nextUrl);
+      onPhotoChange?.(product.id, nextUrl);
+    } catch (error) {
+      setImageError(photoErrorMessage(error));
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  const handleDeletePhoto = async () => {
+    if (!imageUrl || !product) return;
+
+    setImageError(null);
+
+    if (!online) {
+      setImageError("Perangkat sedang offline. Hapus foto hanya bisa dilakukan saat online.");
+      return;
+    }
+
+    setDeletingPhoto(true);
+    try {
+      const response = await deleteProductPhoto(resolveBackendProductId(product.id));
+      const nextUrl = response.data.image_url ?? undefined;
+      setImageUrl(nextUrl);
+      onPhotoChange?.(product.id, nextUrl);
+    } catch (error) {
+      setImageError(photoErrorMessage(error));
+    } finally {
+      setDeletingPhoto(false);
+    }
   };
 
   const numericValue = (value: string) => (value.trim() === "" ? Number.NaN : Number(value));
@@ -210,7 +291,6 @@ export default function ProductFormModal({
       minStock: minStockValue,
       isActive,
       emoji,
-      imageUrl,
       supplierId: supplierId || null,
       supplierName: suppliers.find((supplier) => supplier.id === supplierId)?.name ?? null,
       stockMovement,
@@ -272,14 +352,30 @@ export default function ProductFormModal({
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              aria-label="Tambah foto"
-              className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-[6px] border border-line bg-surface-muted"
+              disabled={!canEditPhoto}
+              aria-label={imageUrl ? "Ganti foto produk" : "Tambah foto produk"}
+              className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-[6px] border border-line bg-surface-muted transition-colors enabled:hover:border-brand/40 disabled:cursor-not-allowed disabled:opacity-70"
             >
-              {imageUrl ? (
-                <img
+              {photoBusy ? (
+                <span className="flex flex-col items-center gap-1 text-muted" role="status">
+                  <Loader2 className="size-5 animate-spin" aria-hidden />
+                  <span className="text-[12px] font-medium">
+                    {uploadingPhoto ? "Mengunggah..." : "Menghapus..."}
+                  </span>
+                </span>
+              ) : imageUrl ? (
+                <ProductPhoto
                   src={imageUrl}
-                  alt={name || "Foto produk"}
-                  className="size-full object-contain"
+                  alt={`Foto ${name.trim() || "produk"}`}
+                  className="size-full bg-surface-muted"
+                  imageClassName="object-contain"
+                  loading="lazy"
+                  fallback={
+                    <span className="flex flex-col items-center gap-1 text-muted">
+                      <ImagePlus className="size-5" aria-hidden />
+                      <span className="text-[13px] font-medium">Foto</span>
+                    </span>
+                  }
                 />
               ) : (
                 <span className="flex flex-col items-center gap-1 text-muted">
@@ -307,31 +403,36 @@ export default function ProductFormModal({
                 <button
                   type="button"
                   onClick={() => fileRef.current?.click()}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-[6px] border border-line bg-surface px-2.5 text-[14px] font-semibold text-muted transition-colors hover:border-brand/30 hover:text-brand"
+                  disabled={!canEditPhoto}
+                  className="inline-flex h-10 items-center gap-1.5 rounded-[6px] border border-line bg-surface px-2.5 text-[14px] font-semibold text-muted transition-colors enabled:hover:border-brand/30 enabled:hover:text-brand disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <ImagePlus className="size-4" />
                   Unggah foto
                 </button>
-                {imageUrl && (
+                {imageUrl && product && (
                   <button
                     type="button"
-                    onClick={() => setImageUrl(undefined)}
-                    className="h-10 text-[14px] font-semibold text-danger hover:underline"
+                    onClick={() => void handleDeletePhoto()}
+                    disabled={!canEditPhoto}
+                    className="h-10 text-[14px] font-semibold text-danger hover:underline disabled:cursor-not-allowed disabled:opacity-50 disabled:no-underline"
                   >
                     Hapus foto
                   </button>
                 )}
-                <span className="text-[13px] text-muted">PNG/JPG/WEBP · maks 1 MB</span>
+                <span className="text-[13px] text-muted">PNG/JPG/WEBP · maks 2 MB</span>
               </div>
               <input
                 ref={fileRef}
                 type="file"
                 accept="image/png,image/jpeg,image/webp"
-                onChange={handleFile}
+                onChange={(event) => void handleFile(event)}
                 className="hidden"
               />
+              <p className="mt-1.5 text-[13px] leading-relaxed text-muted">{photoHelper}</p>
               {imageError && (
-                <p className="mt-1.5 text-[13px] font-medium text-danger">{imageError}</p>
+                <p className="mt-1.5 text-[13px] font-medium text-danger" role="alert">
+                  {imageError}
+                </p>
               )}
             </div>
           </div>

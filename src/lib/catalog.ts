@@ -549,7 +549,8 @@ export function applyPulledCatalog(
       supplierId,
       supplierName,
       sold30d: meta?.sold30d ?? 0,
-      imageUrl: api.image_url ?? meta?.imageUrl,
+      // null dari server berarti foto sudah dihapus; jangan pertahankan URL lama.
+      imageUrl: api.image_url === undefined ? meta?.imageUrl : (api.image_url ?? undefined),
     });
   }
 

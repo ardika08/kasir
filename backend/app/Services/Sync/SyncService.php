@@ -11,6 +11,7 @@ use App\Models\Transaction;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Catalog\OrderConversionService;
+use App\Services\Catalog\ProductPhotoService;
 use App\Services\Catalog\StockService;
 use App\Services\Checkout\CheckoutService;
 use App\Services\OpenBill\OpenBillService;
@@ -44,6 +45,7 @@ class SyncService
         private readonly OpenBillService $openBills,
         private readonly StockService $stock,
         private readonly OrderConversionService $orderConversion,
+        private readonly ProductPhotoService $photos,
     ) {
     }
 
@@ -659,7 +661,12 @@ class SyncService
         $product->price = $payload['price'];
         $product->cost_price = $payload['cost_price'] ?? 0;
         $product->min_stock = $payload['min_stock'] ?? 0;
-        $product->image_url = $payload['image_url'] ?? null;
+        // Foto dikelola lewat endpoint foto; jangan hapus foto yang sudah ada
+        // hanya karena payload produk lama dari perangkat lain belum memilikinya.
+        $incomingImage = $payload['image_url'] ?? null;
+        if (is_string($incomingImage) && trim($incomingImage) !== '') {
+            $product->image_url = trim($incomingImage);
+        }
         $product->is_active = $payload['is_active'] ?? true;
         $product->is_sample = $payload['is_sample'] ?? false;
 
@@ -931,6 +938,7 @@ class SyncService
             return ['id' => $productId, 'status' => 'existing'];
         }
 
+        $this->photos->deleteByUrl($product->image_url, $storeId);
         $product->delete();
 
         return ['id' => $productId, 'status' => 'deleted'];
