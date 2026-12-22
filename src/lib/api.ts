@@ -1,5 +1,4 @@
 import {
-  getAuthStoreId,
   getAuthToken,
   markSessionExpired,
   setDeviceDisabled,
@@ -7,8 +6,6 @@ import {
   type AuthUser,
 } from "./auth-session";
 import { getDeviceId, getDeviceIdentity } from "./device-identity";
-
-export const SEED_STORE_ID = "a0000000-0000-4000-8000-000000000000";
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 
@@ -19,13 +16,6 @@ function normalizeBaseUrl(value: string | undefined): string {
 }
 
 export const API_BASE_URL = normalizeBaseUrl(import.meta.env.VITE_API_URL as string | undefined);
-
-export function getStoreId(): string {
-  const fromSession = getAuthStoreId();
-  if (fromSession) return fromSession;
-  const fromEnv = (import.meta.env.VITE_STORE_ID as string | undefined)?.trim();
-  return fromEnv || SEED_STORE_ID;
-}
 
 export type ApiErrorKind =
   | "offline"
@@ -201,7 +191,6 @@ export type SyncPushOpenBill = {
 };
 
 export type SyncPushRequest = {
-  store_id: string;
   transactions?: SyncPushTransaction[];
   open_bills?: SyncPushOpenBill[];
   deleted_open_bills?: string[];
@@ -333,7 +322,6 @@ export type ProductResponse = {
 
 export function uploadProductPhoto(productId: string, file: File): Promise<ProductResponse> {
   const body = new FormData();
-  body.append("store_id", getStoreId());
   body.append("photo", file);
 
   return apiRequest<ProductResponse>(`/products/${encodeURIComponent(productId)}/photo`, {
@@ -344,9 +332,8 @@ export function uploadProductPhoto(productId: string, file: File): Promise<Produ
 }
 
 export function deleteProductPhoto(productId: string): Promise<ProductResponse> {
-  const query = new URLSearchParams({ store_id: getStoreId() });
   return apiRequest<ProductResponse>(
-    `/products/${encodeURIComponent(productId)}/photo?${query.toString()}`,
+    `/products/${encodeURIComponent(productId)}/photo`,
     { method: "DELETE", timeoutMs: 15_000 },
   );
 }
@@ -526,6 +513,74 @@ export async function loginRequest(
   });
 }
 
+export type RegisterInput = {
+  name: string;
+  storeName: string;
+  email: string;
+  password: string;
+  passwordConfirmation: string;
+  website?: string;
+};
+
+export async function registerRequest(input: RegisterInput): Promise<LoginResponse> {
+  const identity = getDeviceIdentity();
+  return apiRequest<LoginResponse>("/auth/register", {
+    method: "POST",
+    body: {
+      name: input.name,
+      store_name: input.storeName,
+      email: input.email,
+      password: input.password,
+      password_confirmation: input.passwordConfirmation,
+      website: input.website ?? "",
+      device_name: identity.name,
+      device_id: identity.id,
+      device_type: identity.type,
+      device_os: identity.os,
+      device_browser: identity.browser,
+    },
+    auth: false,
+    timeoutMs: 15_000,
+  });
+}
+
+export type MessageResponse = { message: string };
+
+export function forgotPasswordRequest(email: string): Promise<MessageResponse> {
+  return apiRequest<MessageResponse>("/auth/forgot-password", {
+    method: "POST",
+    body: { email },
+    auth: false,
+    timeoutMs: 15_000,
+  });
+}
+
+export function resetPasswordRequest(input: {
+  email: string;
+  token: string;
+  password: string;
+  passwordConfirmation: string;
+}): Promise<MessageResponse> {
+  return apiRequest<MessageResponse>("/auth/reset-password", {
+    method: "POST",
+    body: {
+      email: input.email,
+      token: input.token,
+      password: input.password,
+      password_confirmation: input.passwordConfirmation,
+    },
+    auth: false,
+    timeoutMs: 15_000,
+  });
+}
+
+export function resendVerificationRequest(): Promise<MessageResponse> {
+  return apiRequest<MessageResponse>("/auth/email/resend", {
+    method: "POST",
+    timeoutMs: 15_000,
+  });
+}
+
 export async function fetchMe(): Promise<MeResponse> {
   return apiRequest<MeResponse>("/auth/me");
 }
@@ -557,11 +612,10 @@ export function syncPush(body: SyncPushRequest): Promise<SyncPushResponse> {
 }
 
 export function syncPull(params: {
-  store_id: string;
   since?: string;
   limit?: number;
-}): Promise<SyncPullResponse> {
-  const query = new URLSearchParams({ store_id: params.store_id });
+} = {}): Promise<SyncPullResponse> {
+  const query = new URLSearchParams();
   if (params.since) query.set("since", params.since);
   if (params.limit) query.set("limit", String(params.limit));
   return apiRequest<SyncPullResponse>(`/sync/pull?${query.toString()}`);

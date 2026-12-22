@@ -6,19 +6,23 @@ import CatalogUnavailable from "./components/catalog/CatalogUnavailable";
 import CatalogPage from "./pages/CatalogPage";
 import CatalogCartPage from "./pages/CatalogCartPage";
 import CatalogCheckoutPage from "./pages/CatalogCheckoutPage";
+import DaftarPage from "./pages/DaftarPage";
 import DevicesPage from "./pages/DevicesPage";
 import KasirPage from "./pages/KasirPage";
 import LaporanPage from "./pages/LaporanPage";
 import LoginPage from "./pages/LoginPage";
+import LupaSandiPage from "./pages/LupaSandiPage";
 import OpenBillPage from "./pages/OpenBillPage";
 import PlaceholderPage from "./pages/PlaceholderPage";
 import ProdukPage from "./pages/ProdukPage";
+import ResetSandiPage from "./pages/ResetSandiPage";
 import RiwayatPage from "./pages/RiwayatPage";
 import SatuanPage from "./pages/SatuanPage";
 import SupplierPage from "./pages/SupplierPage";
 import TransactionDetailPage from "./pages/TransactionDetailPage";
 import TransactionReceiptPage from "./pages/TransactionReceiptPage";
 import UsersPage from "./pages/UsersPage";
+import VerifikasiEmailPage from "./pages/VerifikasiEmailPage";
 import WaOrderDetailPage from "./pages/WaOrderDetailPage";
 import WaOrderPage from "./pages/WaOrderPage";
 
@@ -35,6 +39,10 @@ export default function App() {
     <CurrentUserProvider>
       <Routes>
         <Route path="masuk" element={<LoginPage />} />
+        <Route path="daftar" element={<DaftarPage />} />
+        <Route path="lupa-sandi" element={<LupaSandiPage />} />
+        <Route path="reset-sandi" element={<ResetSandiPage />} />
+        <Route path="verifikasi-email" element={<VerifikasiEmailPage />} />
         <Route path="katalog" element={<CatalogUnavailable kind="not_found" />} />
         <Route path="katalog/:slug" element={<CatalogPage />} />
         <Route path="katalog/:slug/keranjang" element={<CatalogCartPage />} />

@@ -1,6 +1,5 @@
 import {
   ApiError,
-  getStoreId,
   syncPull,
   syncPush,
   type ApiOpenBill,
@@ -388,13 +387,11 @@ function toBackendStockMovement(item: SyncQueueItem) {
 }
 
 function buildPushRequest(item: SyncQueueItem): SyncPushRequest {
-  const store_id = getStoreId();
   const payload = asRecord(item.payload);
 
   switch (item.type) {
     case "open_bill_upsert":
       return {
-        store_id,
         open_bills: [toBackendOpenBill(item)],
       };
     case "open_bill_delete": {
@@ -403,45 +400,40 @@ function buildPushRequest(item: SyncQueueItem): SyncPushRequest {
         throw new Error("ID Open Bill tidak valid.");
       }
       return {
-        store_id,
         deleted_open_bills: [id],
       };
     }
     case "unit_upsert":
-      return { store_id, units: [toBackendUnit(item)] };
+      return { units: [toBackendUnit(item)] };
     case "unit_delete": {
       const localId = asString(payload.id);
       if (!localId) throw new Error("ID satuan tidak valid.");
       return {
-        store_id,
         deleted_units: [resolveDeleteBackendId(payload, localId, "unit")],
       };
     }
     case "supplier_upsert":
-      return { store_id, suppliers: [toBackendSupplier(item)] };
+      return { suppliers: [toBackendSupplier(item)] };
     case "supplier_delete": {
       const localId = asString(payload.id);
       if (!localId) throw new Error("ID supplier tidak valid.");
       return {
-        store_id,
         deleted_suppliers: [resolveDeleteBackendId(payload, localId, "supplier")],
       };
     }
     case "product_upsert":
-      return { store_id, products: [toBackendProduct(item)] };
+      return { products: [toBackendProduct(item)] };
     case "product_delete": {
       const localId = asString(payload.id);
       if (!localId) throw new Error("ID produk tidak valid.");
       return {
-        store_id,
         deleted_products: [resolveDeleteBackendId(payload, localId, "product")],
       };
     }
     case "stock_movement":
-      return { store_id, stock_movements: [toBackendStockMovement(item)] };
+      return { stock_movements: [toBackendStockMovement(item)] };
     default:
       return {
-        store_id,
         transactions: [toBackendTransaction(item)],
       };
   }
@@ -559,7 +551,6 @@ async function pullCatalog(): Promise<void> {
 
   while (pages < 50) {
     const response = await syncPull({
-      store_id: getStoreId(),
       since,
       limit: 200,
     });
@@ -715,6 +706,10 @@ async function pushQueue(): Promise<boolean> {
   const items = loadSyncQueue().filter((item) => item.status !== "failed");
 
   for (const item of items) {
+    // Request tidak lagi membawa store_id: server memakai toko dari token. Bila akun
+    // berganti (mis. daftar toko baru) di tengah siklus, berhenti sebelum antrean toko
+    // lama terkirim dengan token toko baru.
+    assertSameStore(sessionStoreId);
     let request: SyncPushRequest;
     try {
       request = buildPushRequest(item);

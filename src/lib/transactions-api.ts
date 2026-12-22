@@ -1,4 +1,4 @@
-import { ApiError, apiRequest, getStoreId } from "./api";
+import { ApiError, apiRequest } from "./api";
 import { calculateDiscountAmount } from "./cart";
 import type { InventoryProduct } from "../data/inventory";
 import { loadInventoryProducts } from "./inventory-storage";
@@ -753,7 +753,6 @@ export async function fetchTransactions(
   params: ListTransactionsParams = {},
 ): Promise<TransactionsListResult> {
   const query = new URLSearchParams({
-    store_id: getStoreId(),
     data_mode: "real",
     page: String(params.page ?? 1),
     per_page: String(params.perPage ?? 20),
@@ -802,17 +801,15 @@ export async function fetchTransactions(
 }
 
 export async function fetchTransactionDetail(id: string): Promise<TransactionDetail> {
-  const query = new URLSearchParams({ store_id: getStoreId() });
   const response = await apiRequest<{ data: ApiTransactionDetail }>(
-    `/transactions/${encodeURIComponent(id)}?${query.toString()}`,
+    `/transactions/${encodeURIComponent(id)}`,
   );
   return mapTransactionDetail(response.data);
 }
 
 export async function fetchTransactionReceipt(id: string): Promise<ReceiptData> {
-  const query = new URLSearchParams({ store_id: getStoreId() });
   const response = await apiRequest<{ data: ApiReceipt }>(
-    `/transactions/${encodeURIComponent(id)}/receipt?${query.toString()}`,
+    `/transactions/${encodeURIComponent(id)}/receipt`,
   );
   return mapReceipt(response.data);
 }
@@ -826,7 +823,6 @@ export async function voidTransaction(
     {
       method: "POST",
       body: {
-        store_id: getStoreId(),
         reason,
       },
     },

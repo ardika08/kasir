@@ -1,5 +1,5 @@
 import { suppliers as seedSuppliers, type Supplier } from "../data/suppliers";
-import { readStorage, resolveStorageKey, writeStorage } from "./storage";
+import { readStorage, resolveStorageKey, usesSampleCatalogFallback, writeStorage } from "./storage";
 import { stableUuidFromString } from "./uuid";
 
 export const SUPPLIER_STORAGE_KEY = "kasirpro:suppliers:v1";
@@ -22,7 +22,7 @@ export function loadSuppliers(): Supplier[] {
   const stored = readStorage<Partial<StoredSuppliers> | null>(SUPPLIER_STORAGE_KEY, null);
 
   if (!stored || stored.version !== 1 || !Array.isArray(stored.suppliers)) {
-    return seedSuppliers;
+    return usesSampleCatalogFallback() ? seedSuppliers : [];
   }
 
   return stored.suppliers.filter(

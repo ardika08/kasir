@@ -4,8 +4,10 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CatalogSettingsController;
 use App\Http\Controllers\Api\CheckoutController;
 use App\Http\Controllers\Api\DeviceController;
+use App\Http\Controllers\Api\EmailVerificationController;
 use App\Http\Controllers\Api\OpenBillController;
 use App\Http\Controllers\Api\OrderDetailController;
+use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\OrderListController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\ProductSearchController;
@@ -37,6 +39,18 @@ Route::post('/catalog/{slug}/orders', PublicOrderController::class)
 Route::post('/auth/login', [AuthController::class, 'login'])
     ->middleware('throttle:login')
     ->name('api.auth.login');
+Route::post('/auth/register', [AuthController::class, 'register'])
+    ->middleware('throttle:register')
+    ->name('api.auth.register');
+Route::get('/auth/email/verify/{id}/{hash}', [EmailVerificationController::class, 'verify'])
+    ->middleware('throttle:email-verify')
+    ->name('api.auth.verify');
+Route::post('/auth/forgot-password', [PasswordResetController::class, 'forgot'])
+    ->middleware('throttle:forgot-password')
+    ->name('api.auth.forgot-password');
+Route::post('/auth/reset-password', [PasswordResetController::class, 'reset'])
+    ->middleware('throttle:reset-password')
+    ->name('api.auth.reset-password');
 
 Route::middleware(['auth:sanctum', 'throttle:api', 'active', 'device', 'store.scope', 'token.renew'])->group(function () {
     Route::get('/auth/me', [AuthController::class, 'me'])->name('api.auth.me');
@@ -44,6 +58,9 @@ Route::middleware(['auth:sanctum', 'throttle:api', 'active', 'device', 'store.sc
     Route::post('/auth/password', [AuthController::class, 'changePassword'])
         ->middleware('throttle:password-change')
         ->name('api.auth.password');
+    Route::post('/auth/email/resend', [EmailVerificationController::class, 'resend'])
+        ->middleware('throttle:email-verify-resend')
+        ->name('api.auth.email.resend');
 
     Route::get('/products/search', ProductSearchController::class)
         ->middleware('role:'.implode(',', ['owner', 'admin', 'cashier', 'warehouse']))

@@ -1,4 +1,4 @@
-import { ApiError, API_BASE_URL, apiRequest, getStoreId } from "./api";
+import { ApiError, API_BASE_URL, apiRequest } from "./api";
 import { getAuthToken, markSessionExpired, setDeviceDisabled } from "./auth-session";
 import { getDeviceId } from "./device-identity";
 import {
@@ -217,7 +217,6 @@ function dedupe<T>(key: string, factory: () => Promise<T>): Promise<T> {
 
 export function reportQuery(range: DateRange): string {
   return new URLSearchParams({
-    store_id: getStoreId(),
     from: range.start,
     to: range.end,
   }).toString();

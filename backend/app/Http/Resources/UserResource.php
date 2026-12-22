@@ -20,6 +20,8 @@ class UserResource extends JsonResource
             'store_id' => $this->store_id,
             'name' => $this->name,
             'email' => $this->email,
+            'email_verified' => $this->email_verified_at !== null,
+            'email_verified_at' => $this->email_verified_at?->toIso8601String(),
             'phone' => $this->phone,
             'role' => $this->role,
             'status' => $this->status,

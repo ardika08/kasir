@@ -21,7 +21,14 @@ import {
   type AuthStore,
   type AuthUser,
 } from "../lib/auth-session";
-import { fetchMe, loginRequest, logoutRequest } from "../lib/api";
+import {
+  fetchMe,
+  loginRequest,
+  logoutRequest,
+  registerRequest,
+  type LoginResponse,
+  type RegisterInput,
+} from "../lib/api";
 import { clearLegacyDeviceStorage } from "../lib/device-storage";
 import { migrateLegacyStorage } from "../lib/storage";
 import { resumeSyncAfterLogin, stopSyncEngineTimers } from "../lib/sync-engine";
@@ -34,7 +41,12 @@ type CurrentUserContextValue = {
   reauthRequired: boolean;
   deviceDisabled: boolean;
   login: (email: string, password: string) => Promise<AuthSession>;
+  register: (input: RegisterInput) => Promise<AuthSession>;
   logout: () => Promise<void>;
+  /** Kosongkan sesi lokal tanpa memanggil server (mis. setelah reset kata sandi). */
+  clearLocalSession: () => void;
+  /** Segarkan profil & toko dari server (mis. setelah verifikasi email). */
+  refreshSession: () => Promise<void>;
   /** Perbarui data toko di sesi (mis. setelah pengaturan katalog disimpan). */
   updateStore: (patch: Partial<AuthStore>) => void;
 };
@@ -96,16 +108,30 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
     const handleOnline = () => {
       if (!isReauthRequired() && !isDeviceDisabled()) void refreshSession();
     };
+    const handleFocus = () => {
+      if (!isReauthRequired() && !isDeviceDisabled()) void refreshSession();
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible" && !isReauthRequired() && !isDeviceDisabled()) {
+        void refreshSession();
+      }
+    };
     window.addEventListener("online", handleOnline);
-    return () => window.removeEventListener("online", handleOnline);
+    window.addEventListener("focus", handleFocus);
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("focus", handleFocus);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
   }, [session?.token, reauthRequired, deviceDisabled, refreshSession]);
 
-  const login = useCallback(async (email: string, password: string) => {
-    const response = await loginRequest(email, password);
+  const establishSession = useCallback((response: LoginResponse, migrateLegacy: boolean) => {
     const { token, user, store } = response.data;
+    const storeId = store?.id ?? user.store_id;
 
-    migrateLegacyStorage(store?.id ?? user.store_id);
-    clearLegacyDeviceStorage(store?.id ?? user.store_id);
+    if (migrateLegacy) migrateLegacyStorage(storeId);
+    clearLegacyDeviceStorage(storeId);
 
     const next: AuthSession = {
       token,
@@ -119,6 +145,23 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
     saveAuthSession(next);
     resumeSyncAfterLogin();
     return next;
+  }, []);
+
+  const login = useCallback(
+    async (email: string, password: string) =>
+      establishSession(await loginRequest(email, password), true),
+    [establishSession],
+  );
+
+  const register = useCallback(
+    async (input: RegisterInput) =>
+      establishSession(await registerRequest(input), false),
+    [establishSession],
+  );
+
+  const clearLocalSession = useCallback(() => {
+    stopSyncEngineTimers();
+    clearAuthSession();
   }, []);
 
   const logout = useCallback(async () => {
@@ -157,10 +200,23 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
       reauthRequired,
       deviceDisabled,
       login,
+      register,
       logout,
+      clearLocalSession,
+      refreshSession,
       updateStore,
     };
-  }, [session, reauthRequired, deviceDisabled, login, logout, updateStore]);
+  }, [
+    session,
+    reauthRequired,
+    deviceDisabled,
+    login,
+    register,
+    logout,
+    clearLocalSession,
+    refreshSession,
+    updateStore,
+  ]);
 
   return (
     <CurrentUserContext.Provider value={value}>

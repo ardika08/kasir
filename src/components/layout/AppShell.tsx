@@ -1,5 +1,6 @@
 import { Link, Outlet } from "react-router-dom";
 import DeviceDisabledScreen from "./DeviceDisabledScreen";
+import EmailVerificationBanner from "./EmailVerificationBanner";
 import MobileNav from "./MobileNav";
 import Sidebar from "./Sidebar";
 import TopBar from "./TopBar";
@@ -40,6 +41,7 @@ export default function AppShell() {
             </Link>
           </div>
         )}
+        <EmailVerificationBanner />
         <main
           id="main-content"
           tabIndex={-1}

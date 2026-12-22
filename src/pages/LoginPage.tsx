@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { Eye, EyeOff, LockKeyhole, Moon, Sun } from "lucide-react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Eye, EyeOff, Moon, Sun } from "lucide-react";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useCurrentUser } from "../context/CurrentUserContext";
 import { ApiError } from "../lib/api";
 import { useTheme } from "../lib/hooks";
@@ -123,10 +123,7 @@ export default function LoginPage() {
 
         <main className="grid flex-1 items-center gap-8 py-8 lg:grid-cols-[minmax(0,1fr)_420px] lg:gap-16 lg:py-12">
           <section className="hidden lg:block" aria-label="Tentang KasirPro">
-            <p className="text-[13px] font-semibold uppercase tracking-[0.12em] text-brand">
-              Buku kas digital
-            </p>
-            <h1 className="mt-3 max-w-lg text-[2.5rem] font-bold leading-[1.15] tracking-tight">
+            <h1 className="max-w-lg text-[2.5rem] font-bold leading-[1.15] tracking-tight">
               Catat penjualan rapi, tetap jalan walau internet putus.
             </h1>
             <div className="mt-6 max-w-md border-y border-line">
@@ -147,18 +144,18 @@ export default function LoginPage() {
             aria-labelledby="login-title"
             className="mx-auto w-full max-w-[420px] rounded-[8px] border border-line bg-surface p-5 sm:p-6"
           >
-            <div className="flex items-center gap-2 text-brand">
-              <LockKeyhole className="size-4" aria-hidden />
-              <span className="text-[13px] font-semibold uppercase tracking-[0.08em]">
-                Masuk akun
-              </span>
-            </div>
-            <h2 id="login-title" className="mt-2 text-[22px] font-bold leading-tight tracking-tight">
+            <h2 id="login-title" className="text-[22px] font-bold leading-tight tracking-tight">
               Masuk ke buku kas
             </h2>
             <p className="mt-1.5 text-[14px] leading-relaxed text-muted">
-              Gunakan email dan kata sandi dari pemilik toko. Setelah masuk pertama kali,
-              aplikasi tetap bisa dipakai saat offline.
+              Masuk dengan email dan kata sandi akunmu. Setelah masuk pertama kali, aplikasi
+              tetap bisa dipakai saat offline.
+            </p>
+            <p className="mt-2 text-[14px] leading-relaxed">
+              Belum punya toko?{" "}
+              <Link to="/daftar" className="font-semibold text-brand underline underline-offset-2">
+                Daftar gratis
+              </Link>
             </p>
 
             {deviceDisabled && session && (
@@ -277,10 +274,19 @@ export default function LoginPage() {
               </button>
             </form>
 
-            <p className="mt-4 border-t border-line pt-3 text-[13px] leading-relaxed text-muted">
-              Belum punya akun atau lupa kata sandi? Hubungi pemilik toko untuk dibuatkan
-              akun dan kata sandi awal.
-            </p>
+            <div className="mt-4 space-y-2 border-t border-line pt-3 text-[13px] leading-relaxed text-muted">
+              <p>
+                Lupa kata sandi?{" "}
+                <Link to="/lupa-sandi" className="font-semibold text-brand underline underline-offset-2">
+                  Atur ulang kata sandi
+                </Link>
+                .
+              </p>
+              <p>
+                Karyawan yang belum punya akun? Hubungi pemilik toko untuk dibuatkan akun
+                dan kata sandi awal.
+              </p>
+            </div>
           </section>
         </main>
       </div>

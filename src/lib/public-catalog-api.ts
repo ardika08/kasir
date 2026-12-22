@@ -1,4 +1,4 @@
-import { apiRequest, getStoreId } from "./api";
+import { apiRequest } from "./api";
 
 export type OrderStatus = "new" | "processing" | "completed" | "cancelled";
 
@@ -134,7 +134,6 @@ export function fetchOrders(params: {
   perPage?: number;
 } = {}): Promise<OrderListResponse> {
   const query = new URLSearchParams({
-    store_id: getStoreId(),
     per_page: String(params.perPage ?? 50),
   });
   if (params.status) query.set("status", params.status);
@@ -144,9 +143,8 @@ export function fetchOrders(params: {
 }
 
 export function fetchOrder(orderId: string): Promise<{ data: ApiOrder }> {
-  const query = new URLSearchParams({ store_id: getStoreId() });
   return apiRequest<{ data: ApiOrder }>(
-    `/orders/${encodeURIComponent(orderId)}?${query.toString()}`,
+    `/orders/${encodeURIComponent(orderId)}`,
   );
 }
 
@@ -158,7 +156,7 @@ export function updateOrderStatus(
     `/orders/${encodeURIComponent(orderId)}/status`,
     {
       method: "PATCH",
-      body: { store_id: getStoreId(), status },
+      body: { status },
     },
   );
 }
@@ -168,7 +166,7 @@ export function updateCatalogSettings(
 ): Promise<CatalogSettingsResponse> {
   return apiRequest<CatalogSettingsResponse>("/catalog/settings", {
     method: "PATCH",
-    body: { store_id: getStoreId(), ...input },
+    body: { ...input },
   });
 }
 

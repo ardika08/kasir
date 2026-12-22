@@ -56,6 +56,7 @@ class DatabaseSeeder extends Seeder
                     'store_id' => self::STORE_ID,
                     'name' => $name,
                     'phone' => $phone,
+                    'email_verified_at' => now(),
                     'password' => $demoPassword,
                     'role' => $role,
                     'status' => User::STATUS_ACTIVE,

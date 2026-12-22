@@ -1,5 +1,5 @@
 import { units as seedUnits, type UnitOption } from "../data/units";
-import { readStorage, resolveStorageKey, writeStorage } from "./storage";
+import { readStorage, resolveStorageKey, usesSampleCatalogFallback, writeStorage } from "./storage";
 import { stableUuidFromString } from "./uuid";
 
 export const UNIT_STORAGE_KEY = "kasirpro:units:v1";
@@ -22,7 +22,7 @@ export function loadUnits(): UnitOption[] {
   const stored = readStorage<Partial<StoredUnits> | null>(UNIT_STORAGE_KEY, null);
 
   if (!stored || stored.version !== 1 || !Array.isArray(stored.units)) {
-    return seedUnits;
+    return usesSampleCatalogFallback() ? seedUnits : [];
   }
 
   return stored.units.filter(

@@ -1,5 +1,5 @@
 import { inventoryProducts, type InventoryProduct } from "../data/inventory";
-import { readStorage, resolveStorageKey, writeStorage } from "./storage";
+import { readStorage, resolveStorageKey, usesSampleCatalogFallback, writeStorage } from "./storage";
 import { stableUuidFromString } from "./uuid";
 
 export const INVENTORY_STORAGE_KEY = "kasirpro:inventory:v1";
@@ -34,7 +34,7 @@ export function loadInventoryProducts(): InventoryProduct[] {
   const stored = readStorage<Partial<StoredInventory> | null>(INVENTORY_STORAGE_KEY, null);
 
   if (!stored || stored.version !== 1 || !Array.isArray(stored.products)) {
-    return inventoryProducts;
+    return usesSampleCatalogFallback() ? inventoryProducts : [];
   }
 
   return stored.products

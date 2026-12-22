@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, PackageSearch } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, PackagePlus, PackageSearch } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useCurrentUser } from "../../context/CurrentUserContext";
 import { categories, type Product } from "../../data/mock";
@@ -43,6 +43,8 @@ export default function ProductGrid({
 }: ProductGridProps) {
   const { role } = useCurrentUser();
   const canManageProducts = canAccessPath(role, "/produk");
+  const canAddProducts = role === "owner" || role === "admin" || role === "warehouse";
+  const hasNoProductsAtAll = allProducts.length === 0;
   const [inStockOnly, setInStockOnly] = useState(false);
   const tabsRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -105,7 +107,10 @@ export default function ProductGrid({
         focusSignal={searchFocusSignal}
       />
 
-      <div className="mt-3 flex items-stretch border-b border-line">
+      {/* Toko baru tanpa produk: tab kategori berisi nol semua hanya jadi gangguan. */}
+      <div
+        className={["mt-3 items-stretch border-b border-line", allProducts.length === 0 ? "hidden" : "flex"].join(" ")}
+      >
         <div className="-mb-px flex min-w-0 flex-1 items-stretch">
           {canScrollLeft && (
             <button
@@ -217,21 +222,47 @@ export default function ProductGrid({
       {displayedProducts.length === 0 ? (
         <div className="grid place-items-center border-b border-line py-14 text-center">
           <div className="max-w-xs px-4">
-            <PackageSearch className="mx-auto size-7 text-muted" aria-hidden />
-            <p className="mt-2 text-[16px] font-semibold">Produk tidak ditemukan</p>
-            <p className="mt-1 text-[14px] text-muted">
-              {query.trim()
-                ? `Tidak ada yang cocok dengan “${query.trim()}”. Periksa ejaan atau scan barcode.`
-                : "Belum ada produk di kategori ini."}
-              {stockFilterActive ? " Filter “ada stok” sedang aktif." : ""}
-            </p>
-            {query.trim() && canManageProducts && (
-              <Link
-                to="/produk"
-                className="mt-3 inline-flex h-11 items-center rounded-[6px] border border-line px-4 text-[15px] font-semibold text-brand transition-colors hover:bg-surface-muted"
-              >
-                Tambah produk di menu Produk
-              </Link>
+            {hasNoProductsAtAll ? (
+              <>
+                <PackagePlus className="mx-auto size-8 text-muted" aria-hidden />
+                <p className="mt-2 text-[16px] font-semibold">Belum ada produk</p>
+                <p className="mt-1 text-[14px] leading-relaxed text-muted">
+                  Toko ini belum punya produk. Tambahkan produk pertama agar bisa dijual
+                  di kasir.
+                </p>
+                {canAddProducts ? (
+                  <Link
+                    to="/produk"
+                    className="mt-4 inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-4 text-[15px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
+                  >
+                    <PackagePlus className="size-4" aria-hidden />
+                    Tambah produk pertama
+                  </Link>
+                ) : (
+                  <p className="mt-3 text-[13px] leading-relaxed text-muted">
+                    Minta pemilik atau admin menambah produk di menu Produk.
+                  </p>
+                )}
+              </>
+            ) : (
+              <>
+                <PackageSearch className="mx-auto size-7 text-muted" aria-hidden />
+                <p className="mt-2 text-[16px] font-semibold">Produk tidak ditemukan</p>
+                <p className="mt-1 text-[14px] text-muted">
+                  {query.trim()
+                    ? `Tidak ada yang cocok dengan “${query.trim()}”. Periksa ejaan atau scan barcode.`
+                    : "Belum ada produk di kategori ini."}
+                  {stockFilterActive ? " Filter “ada stok” sedang aktif." : ""}
+                </p>
+                {query.trim() && canManageProducts && (
+                  <Link
+                    to="/produk"
+                    className="mt-3 inline-flex h-11 items-center rounded-[6px] border border-line px-4 text-[15px] font-semibold text-brand transition-colors hover:bg-surface-muted"
+                  >
+                    Tambah produk di menu Produk
+                  </Link>
+                )}
+              </>
             )}
           </div>
         </div>

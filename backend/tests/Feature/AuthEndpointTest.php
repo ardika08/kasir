@@ -217,7 +217,15 @@ class AuthEndpointTest extends TestCase
      */
     public function test_every_api_route_requires_login_except_the_public_ones(): void
     {
-        $public = ['api.catalog.show', 'api.catalog.orders.store', 'api.auth.login'];
+        $public = [
+            'api.catalog.show',
+            'api.catalog.orders.store',
+            'api.auth.login',
+            'api.auth.register',
+            'api.auth.verify',
+            'api.auth.forgot-password',
+            'api.auth.reset-password',
+        ];
         $checked = 0;
 
         foreach (\Illuminate\Support\Facades\Route::getRoutes() as $route) {

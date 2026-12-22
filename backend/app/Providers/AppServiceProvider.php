@@ -117,5 +117,72 @@ class AppServiceProvider extends ServiceProvider
                     'message' => 'Terlalu banyak percobaan ganti kata sandi. Coba lagi beberapa saat lagi.',
                 ], 429, $headers));
         });
+
+        // Pendaftaran: batasi per IP agar satu alamat tidak membanjiri pembuatan toko.
+        RateLimiter::for('register', function (Request $request) {
+            $max = (int) config('kasirpro.rate_limits.register_per_hour');
+
+            return Limit::perHour($max)
+                ->by('register|'.$request->ip())
+                ->response(fn (Request $request, array $headers) => response()->json([
+                    'message' => 'Terlalu banyak percobaan pendaftaran. Coba lagi beberapa saat lagi.',
+                ], 429, $headers));
+        });
+
+        // Lupa sandi: batasi per IP, dan per email (lintas IP) agar kotak masuk korban
+        // tidak bisa dibanjiri dari banyak alamat. Batas berlaku sama untuk email
+        // terdaftar maupun tidak, jadi tidak membocorkan keberadaan akun.
+        RateLimiter::for('forgot-password', function (Request $request) {
+            $max = (int) config('kasirpro.rate_limits.forgot_password_per_hour');
+            $maxPerEmail = (int) config('kasirpro.rate_limits.forgot_password_per_email_per_hour');
+            $email = strtolower(trim((string) $request->input('email')));
+
+            return [
+                Limit::perHour($max)
+                    ->by('forgot-password|ip:'.$request->ip())
+                    ->response(fn (Request $request, array $headers) => response()->json([
+                        'message' => 'Terlalu banyak permintaan atur ulang kata sandi. Coba lagi beberapa saat lagi.',
+                    ], 429, $headers)),
+                Limit::perHour(max(1, $maxPerEmail))
+                    ->by('forgot-password|email:'.sha1($email))
+                    ->response(fn (Request $request, array $headers) => response()->json([
+                        'message' => 'Terlalu banyak permintaan atur ulang kata sandi. Coba lagi beberapa saat lagi.',
+                    ], 429, $headers)),
+            ];
+        });
+
+        RateLimiter::for('reset-password', function (Request $request) {
+            $max = (int) config('kasirpro.rate_limits.reset_password_per_hour');
+
+            return Limit::perHour($max)
+                ->by('reset-password|'.$request->ip())
+                ->response(fn (Request $request, array $headers) => response()->json([
+                    'message' => 'Terlalu banyak percobaan atur ulang kata sandi. Coba lagi beberapa saat lagi.',
+                ], 429, $headers));
+        });
+
+        RateLimiter::for('email-verify', function (Request $request) {
+            $max = (int) config('kasirpro.rate_limits.email_verify_per_minute');
+
+            return Limit::perMinute($max)
+                ->by('email-verify|'.$request->ip())
+                ->response(fn (Request $request, array $headers) => response()->json([
+                    'message' => 'Terlalu banyak percobaan verifikasi email. Coba lagi beberapa saat lagi.',
+                ], 429, $headers));
+        });
+
+        RateLimiter::for('email-verify-resend', function (Request $request) {
+            $user = $request->user();
+            $key = $user !== null
+                ? 'user:'.$user->getAuthIdentifier()
+                : 'ip:'.$request->ip();
+            $max = (int) config('kasirpro.rate_limits.email_verify_resend_per_hour');
+
+            return Limit::perHour($max)
+                ->by('email-verify-resend|'.$key)
+                ->response(fn (Request $request, array $headers) => response()->json([
+                    'message' => 'Terlalu banyak permintaan kirim ulang email verifikasi. Coba lagi beberapa saat lagi.',
+                ], 429, $headers));
+        });
     }
 }

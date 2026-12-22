@@ -5,14 +5,20 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\ChangePasswordRequest;
 use App\Http\Requests\Api\LoginRequest;
+use App\Http\Requests\Api\RegisterRequest;
 use App\Http\Resources\UserResource;
 use App\Models\Device;
+use App\Models\Store;
 use App\Models\User;
+use App\Notifications\VerifyEmailNotification;
 use App\Support\TokenLifetime;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
@@ -100,28 +106,76 @@ class AuthController extends Controller
             $device->save();
         }
 
-        $tokenName = $device !== null
-            ? $device->name
-            : ($deviceName !== '' ? $deviceName : 'web');
-        $expiresAt = $this->tokenLifetime->expiresAt();
-        $newToken = $user->createToken($tokenName, ['*'], $expiresAt);
-
-        if ($device !== null) {
-            $newToken->accessToken->forceFill(['device_id' => $device->id])->save();
-        }
-
-        $token = $newToken->plainTextToken;
+        [$token, $expiresAt] = $this->issueToken($user, $device, $data);
         $user->load('store');
 
         return response()->json([
-            'data' => [
-                'token' => $token,
-                'token_type' => 'Bearer',
-                'token_expires_at' => $expiresAt->toIso8601String(),
-                'user' => new UserResource($user),
-                'store' => $this->storePayload($user),
-            ],
+            'data' => $this->authPayload($user, $token, $expiresAt),
         ]);
+    }
+
+    public function register(RegisterRequest $request): JsonResponse
+    {
+        $data = $request->validated();
+        $email = strtolower(trim((string) $data['email']));
+        $deviceSchemaReady = Device::schemaReady();
+        $clientId = trim((string) ($data['device_id'] ?? ''));
+
+        try {
+            [$user, $token, $expiresAt] = $this->createRegisteredAccount($data, $email, $deviceSchemaReady, $clientId);
+        } catch (UniqueConstraintViolationException) {
+            // Dua pendaftaran bersamaan dengan email sama: indeks unik menolak yang kedua.
+            throw ValidationException::withMessages([
+                'email' => 'Email sudah terdaftar. Gunakan email lain atau masuk ke akun Anda.',
+            ]);
+        }
+
+        // Verifikasi tidak memblokir; kegagalan kirim email tidak membatalkan pendaftaran.
+        try {
+            $user->notify(new VerifyEmailNotification);
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
+
+        $user->load('store');
+
+        return response()->json([
+            'data' => $this->authPayload($user, $token, $expiresAt),
+        ], 201);
+    }
+
+    /**
+     * Satu transaksi: toko (slug katalog unik + satuan dasar lewat event model),
+     * owner, perangkat, dan token.
+     *
+     * @return array{0: User, 1: string, 2: Carbon}
+     */
+    private function createRegisteredAccount(array $data, string $email, bool $deviceSchemaReady, string $clientId): array
+    {
+        return DB::transaction(function () use ($data, $email, $deviceSchemaReady, $clientId) {
+            $store = Store::create([
+                'name' => trim((string) $data['store_name']),
+                'timezone' => 'Asia/Jakarta',
+            ]);
+
+            $user = User::create([
+                'store_id' => $store->id,
+                'name' => trim((string) $data['name']),
+                'email' => $email,
+                'password' => $data['password'],
+                'role' => User::ROLE_OWNER,
+                'status' => User::STATUS_ACTIVE,
+                'last_active_at' => now(),
+            ]);
+
+            $device = $deviceSchemaReady && $clientId !== ''
+                ? $this->createDevice($user, $data)
+                : null;
+
+            [$token, $expiresAt] = $this->issueToken($user, $device, $data);
+
+            return [$user, $token, $expiresAt];
+        });
     }
 
     public function me(Request $request): JsonResponse
@@ -167,6 +221,65 @@ class AuthController extends Controller
         return response()->json([
             'message' => 'Kata sandi berhasil diperbarui. Sesi di perangkat lain telah dikeluarkan.',
         ]);
+    }
+
+    private function createDevice(User $user, array $data): Device
+    {
+        $deviceName = trim((string) ($data['device_name'] ?? ''));
+        $deviceType = (string) ($data['device_type'] ?? Device::TYPE_DESKTOP);
+        $deviceOs = isset($data['device_os']) ? trim((string) $data['device_os']) : null;
+        $deviceBrowser = isset($data['device_browser']) ? trim((string) $data['device_browser']) : null;
+        $type = in_array($deviceType, Device::TYPES, true) ? $deviceType : Device::TYPE_DESKTOP;
+
+        $device = new Device([
+            'store_id' => $user->store_id,
+            'client_id' => trim((string) ($data['device_id'] ?? '')),
+            'name' => $deviceName !== ''
+                ? $deviceName
+                : $this->defaultDeviceName($type, $deviceOs, $deviceBrowser),
+            'type' => $type,
+            'os' => $deviceOs !== null && $deviceOs !== '' ? $deviceOs : null,
+            'browser' => $deviceBrowser !== null && $deviceBrowser !== '' ? $deviceBrowser : null,
+            'user_id' => $user->id,
+            'status' => Device::STATUS_ACTIVE,
+            'last_active_at' => now(),
+        ]);
+        $device->save();
+
+        return $device;
+    }
+
+    /**
+     * @return array{0: string, 1: Carbon}
+     */
+    private function issueToken(User $user, ?Device $device, array $data): array
+    {
+        $deviceName = trim((string) ($data['device_name'] ?? ''));
+        $tokenName = $device !== null
+            ? $device->name
+            : ($deviceName !== '' ? $deviceName : 'web');
+        $expiresAt = $this->tokenLifetime->expiresAt();
+        $newToken = $user->createToken($tokenName, ['*'], $expiresAt);
+
+        if ($device !== null) {
+            $newToken->accessToken->forceFill(['device_id' => $device->id])->save();
+        }
+
+        return [$newToken->plainTextToken, $expiresAt];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function authPayload(User $user, string $token, Carbon $expiresAt): array
+    {
+        return [
+            'token' => $token,
+            'token_type' => 'Bearer',
+            'token_expires_at' => $expiresAt->toIso8601String(),
+            'user' => new UserResource($user),
+            'store' => $this->storePayload($user),
+        ];
     }
 
     private function defaultDeviceName(string $type, ?string $os, ?string $browser): string

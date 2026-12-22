@@ -60,6 +60,8 @@ class UserController extends Controller
             'store_id' => $owner->store_id,
             'name' => trim((string) $data['name']),
             'email' => strtolower(trim((string) $data['email'])),
+            // Karyawan dibuat & diverifikasi oleh pemilik toko, bukan lewat pendaftaran mandiri.
+            'email_verified_at' => now(),
             'phone' => isset($data['phone']) ? trim((string) $data['phone']) : null,
             'password' => $data['password'],
             'role' => $data['role'],

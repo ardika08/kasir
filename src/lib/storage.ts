@@ -4,6 +4,15 @@ export const STORE_DATA_PREFIX = "kasirpro:store:";
 
 const SAMPLE_STORE_ID = "a0000000-0000-4000-8000-000000000000";
 
+/**
+ * Data contoh (produk, satuan, supplier) hanya boleh muncul sebagai fallback
+ * untuk toko contoh atau sebelum ada sesi. Toko baru tidak boleh melihat data contoh.
+ */
+export function usesSampleCatalogFallback(): boolean {
+  const storeId = getAuthStoreId();
+  return storeId === null || storeId === SAMPLE_STORE_ID;
+}
+
 const GLOBAL_KEYS = new Set([
   "kasirpro:auth:v1",
   "kasirpro:reauth:v1",

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType, type FormEvent } from "react";
 import { Banknote, Check, CreditCard, Landmark, MessageCircle, Printer, QrCode, X } from "lucide-react";
 import ReceiptWatermark from "../receipt/ReceiptWatermark";
+import { useCurrentUser } from "../../context/CurrentUserContext";
 import { storeProfile } from "../../data/mock";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { lineDiscountAmount, lineNet, type CartLine } from "../../lib/cart";
@@ -123,6 +124,7 @@ function buildWhatsAppText(
   lines: CartLine[],
   result: PaymentResult,
   orderDiscountAmount: number,
+  store: { name: string; address: string },
 ): string {
   const rows = buildReceiptLines(lines).map((line) => [
     line.name,
@@ -131,8 +133,8 @@ function buildWhatsAppText(
   ].join("\n"));
 
   return [
-    `*${storeProfile.name}*`,
-    storeProfile.address,
+    `*${store.name}*`,
+    ...(store.address ? [store.address] : []),
     `No: ${result.number}`,
     formatDateTime(result.paidAt),
     "",
@@ -161,6 +163,11 @@ export default function PaymentModal({
   onClose,
   onNextSale,
 }: PaymentModalProps) {
+  const { store } = useCurrentUser();
+  const storeName = store?.name || storeProfile.name;
+  // Toko baru belum tentu punya alamat/telepon; jangan pakai data toko contoh.
+  const storeAddress = store?.address ?? "";
+  const storePhone = store?.phone ?? "";
   const openedAt = useRef(performance.now());
   // Simpan isi pesanan saat modal dibuka: setelah lunas keranjang dikosongkan,
   // tapi struk tetap butuh barangnya.
@@ -324,7 +331,11 @@ export default function PaymentModal({
     completePayment(cashReceived);
   };
 
-  const receiptWidthClass = storeProfile.receiptWidth === "58mm" ? "receipt-58mm" : "receipt-80mm";
+  const receiptWidthClass =
+    (store?.receipt_width ?? storeProfile.receiptWidth) === "58mm"
+      ? "receipt-58mm"
+      : "receipt-80mm";
+  const watermarkHidden = (store?.plan ?? storeProfile.plan) === "premium";
 
   return (
     <div
@@ -417,7 +428,12 @@ export default function PaymentModal({
                   Cetak struk
                 </button>
                 <a
-                  href={`https://wa.me/?text=${encodeURIComponent(buildWhatsAppText(snapshot.lines, result, snapshot.orderDiscountAmount))}`}
+                  href={`https://wa.me/?text=${encodeURIComponent(
+                    buildWhatsAppText(snapshot.lines, result, snapshot.orderDiscountAmount, {
+                      name: storeName,
+                      address: storeAddress,
+                    }),
+                  )}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex h-12 items-center justify-center gap-2 rounded-[6px] border border-line text-[15px] font-semibold transition-colors hover:bg-surface-muted"
@@ -632,9 +648,9 @@ export default function PaymentModal({
 
       {result && (
         <div className={`print-receipt ${receiptWidthClass} hidden bg-white p-2 text-black print:block`}>
-          <p className="text-center text-[13px] font-bold">{storeProfile.name}</p>
-          <p className="text-center">{storeProfile.address}</p>
-          <p className="text-center">{storeProfile.phone}</p>
+          <p className="text-center text-[13px] font-bold">{storeName}</p>
+          {storeAddress !== "" && <p className="text-center">{storeAddress}</p>}
+          {storePhone !== "" && <p className="text-center">{storePhone}</p>}
           <p className="mt-1 text-center">No: {result.number}</p>
           <p className="border-b border-dashed border-black pb-1 text-center">
             {formatDateTime(result.paidAt)}
@@ -679,7 +695,7 @@ export default function PaymentModal({
             )}
           </div>
           <p className="mt-2 text-center">Terima kasih</p>
-          <ReceiptWatermark hidden={storeProfile.plan === "premium"} />
+          <ReceiptWatermark hidden={watermarkHidden} />
         </div>
       )}
     </div>
