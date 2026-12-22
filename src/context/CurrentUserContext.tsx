@@ -10,9 +10,11 @@ import {
 import { mockUsers, type StoreUser, type UserRole } from "../data/users";
 import {
   clearAuthSession,
+  isDeviceDisabled,
   isReauthRequired,
   loadAuthSession,
   saveAuthSession,
+  setDeviceDisabled,
   setReauthRequired,
   subscribeAuth,
   type AuthSession,
@@ -20,6 +22,7 @@ import {
   type AuthUser,
 } from "../lib/auth-session";
 import { fetchMe, loginRequest, logoutRequest } from "../lib/api";
+import { clearLegacyDeviceStorage } from "../lib/device-storage";
 import { migrateLegacyStorage } from "../lib/storage";
 import { resumeSyncAfterLogin, stopSyncEngineTimers } from "../lib/sync-engine";
 
@@ -29,6 +32,7 @@ type CurrentUserContextValue = {
   role: UserRole;
   store: AuthStore | null;
   reauthRequired: boolean;
+  deviceDisabled: boolean;
   login: (email: string, password: string) => Promise<AuthSession>;
   logout: () => Promise<void>;
   /** Perbarui data toko di sesi (mis. setelah pengaturan katalog disimpan). */
@@ -54,17 +58,19 @@ function mapSessionUser(user: AuthUser, savedAt: string): StoreUser {
 export function CurrentUserProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<AuthSession | null>(() => loadAuthSession());
   const [reauthRequired, setReauthState] = useState<boolean>(() => isReauthRequired());
+  const [deviceDisabled, setDeviceDisabledState] = useState<boolean>(() => isDeviceDisabled());
 
   useEffect(() => {
     return subscribeAuth(() => {
       setSession(loadAuthSession());
       setReauthState(isReauthRequired());
+      setDeviceDisabledState(isDeviceDisabled());
     });
   }, []);
 
   const refreshSession = useCallback(async () => {
     const current = loadAuthSession();
-    if (!current || isReauthRequired()) return;
+    if (!current || isReauthRequired() || isDeviceDisabled()) return;
 
     try {
       const response = await fetchMe();
@@ -85,20 +91,21 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!session) return;
-    if (!reauthRequired) void refreshSession();
+    if (!reauthRequired && !deviceDisabled) void refreshSession();
 
     const handleOnline = () => {
-      if (!isReauthRequired()) void refreshSession();
+      if (!isReauthRequired() && !isDeviceDisabled()) void refreshSession();
     };
     window.addEventListener("online", handleOnline);
     return () => window.removeEventListener("online", handleOnline);
-  }, [session?.token, reauthRequired, refreshSession]);
+  }, [session?.token, reauthRequired, deviceDisabled, refreshSession]);
 
   const login = useCallback(async (email: string, password: string) => {
     const response = await loginRequest(email, password);
     const { token, user, store } = response.data;
 
     migrateLegacyStorage(store?.id ?? user.store_id);
+    clearLegacyDeviceStorage(store?.id ?? user.store_id);
 
     const next: AuthSession = {
       token,
@@ -108,6 +115,7 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
     };
 
     setReauthRequired(false);
+    setDeviceDisabled(false);
     saveAuthSession(next);
     resumeSyncAfterLogin();
     return next;
@@ -147,11 +155,12 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
       role: currentUser.role,
       store: session?.store ?? null,
       reauthRequired,
+      deviceDisabled,
       login,
       logout,
       updateStore,
     };
-  }, [session, reauthRequired, login, logout, updateStore]);
+  }, [session, reauthRequired, deviceDisabled, login, logout, updateStore]);
 
   return (
     <CurrentUserContext.Provider value={value}>

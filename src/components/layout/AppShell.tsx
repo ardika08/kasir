@@ -1,4 +1,5 @@
 import { Link, Outlet } from "react-router-dom";
+import DeviceDisabledScreen from "./DeviceDisabledScreen";
 import MobileNav from "./MobileNav";
 import Sidebar from "./Sidebar";
 import TopBar from "./TopBar";
@@ -8,8 +9,12 @@ import { useCurrentUser } from "../../context/CurrentUserContext";
 
 export default function AppShell() {
   const { theme, toggleTheme } = useTheme();
-  const { reauthRequired } = useCurrentUser();
+  const { reauthRequired, deviceDisabled } = useCurrentUser();
   useSyncEngine();
+
+  if (deviceDisabled) {
+    return <DeviceDisabledScreen />;
+  }
 
   return (
     <div className="flex min-h-dvh bg-background text-foreground">

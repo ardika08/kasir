@@ -3,15 +3,16 @@ import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { Save, X } from "lucide-react";
 import { deviceTypeLabels, type StoreDevice } from "../../data/devices";
 import type { StoreUser } from "../../data/users";
+import { describeDeviceError } from "../../lib/devices-api";
 
 type DeviceFormModalProps = {
   device: StoreDevice;
   users: StoreUser[];
-  onSubmit: (values: { name: string; assignedUserName: string }) => void;
+  onSubmit: (values: { name: string; userId: string | null }) => Promise<void>;
   onClose: () => void;
 };
 
-type FormErrors = Partial<Record<"name" | "assignedUserName", string>>;
+type FormErrors = Partial<Record<"name", string>>;
 
 export default function DeviceFormModal({
   device,
@@ -20,8 +21,10 @@ export default function DeviceFormModal({
   onClose,
 }: DeviceFormModalProps) {
   const [name, setName] = useState(device.name);
-  const [assignedUserName, setAssignedUserName] = useState(device.assignedUserName);
+  const [userId, setUserId] = useState(device.assignedUserId ?? "");
   const [errors, setErrors] = useState<FormErrors>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -43,11 +46,12 @@ export default function DeviceFormModal({
   }, [onClose]);
 
   const assignableUsers = users.filter(
-    (user) => user.status !== "inactive" || user.name === device.assignedUserName,
+    (user) => user.status !== "inactive" || String(user.id) === device.assignedUserId,
   );
 
-  const handleSubmit = (event: FormEvent) => {
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
+    if (saving) return;
 
     const nextErrors: FormErrors = {};
 
@@ -55,14 +59,18 @@ export default function DeviceFormModal({
       nextErrors.name = "Nama perangkat wajib diisi.";
     }
 
-    if (assignedUserName.trim() === "") {
-      nextErrors.assignedUserName = "Pilih pengguna untuk perangkat ini.";
-    }
-
     setErrors(nextErrors);
+    setFormError(null);
     if (Object.keys(nextErrors).length > 0) return;
 
-    onSubmit({ name: name.trim(), assignedUserName });
+    setSaving(true);
+    try {
+      await onSubmit({ name: name.trim(), userId: userId === "" ? null : userId });
+    } catch (error) {
+      setFormError(describeDeviceError(error));
+    } finally {
+      setSaving(false);
+    }
   };
 
   const inputClass = (hasError: boolean) =>
@@ -99,7 +107,9 @@ export default function DeviceFormModal({
               Ubah Perangkat
             </h2>
             <p className="mt-0.5 text-[13px] text-muted">
-              {deviceTypeLabels[device.type]} · {device.os} · {device.browser}
+              {deviceTypeLabels[device.type]}
+              {device.os ? ` · ${device.os}` : ""}
+              {device.browser ? ` · ${device.browser}` : ""}
             </p>
           </div>
           <button
@@ -114,6 +124,15 @@ export default function DeviceFormModal({
 
         <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto p-5">
           <div className="space-y-4">
+            {formError && (
+              <div
+                role="alert"
+                className="rounded-[6px] border border-danger/45 bg-danger-soft px-3 py-2.5 text-[13px] font-medium leading-snug text-danger"
+              >
+                {formError}
+              </div>
+            )}
+
             <div>
               <label htmlFor="device-name" className={labelClass}>
                 Nama perangkat
@@ -126,7 +145,7 @@ export default function DeviceFormModal({
                   setName(event.target.value);
                   if (errors.name) setErrors((current) => ({ ...current, name: undefined }));
                 }}
-                maxLength={40}
+                maxLength={60}
                 placeholder="Contoh: Tablet Kasir Depan"
                 className={inputClass(Boolean(errors.name))}
               />
@@ -135,30 +154,26 @@ export default function DeviceFormModal({
 
             <div>
               <label htmlFor="device-user" className={labelClass}>
-                Ditugaskan ke
+                Pengguna aktif
               </label>
               <select
                 id="device-user"
-                value={assignedUserName}
-                onChange={(event) => {
-                  setAssignedUserName(event.target.value);
-                  if (errors.assignedUserName) {
-                    setErrors((current) => ({ ...current, assignedUserName: undefined }));
-                  }
-                }}
-                className={inputClass(Boolean(errors.assignedUserName))}
+                value={userId}
+                onChange={(event) => setUserId(event.target.value)}
+                className={inputClass(false)}
               >
-                <option value="">Pilih pengguna…</option>
+                <option value="">Tidak ditugaskan (lepas pengguna)</option>
                 {assignableUsers.map((user) => (
-                  <option key={user.id} value={user.name}>
+                  <option key={user.id} value={user.id}>
                     {user.name}
                     {user.status === "invited" ? " (diundang)" : ""}
                   </option>
                 ))}
               </select>
-              {fieldError(errors.assignedUserName)}
               <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
-                Perangkat akan memakai sesi pengguna ini saat dipakai di toko.
+                Pengguna yang terakhir masuk dari perangkat ini tampil di sini. Pilih
+                &ldquo;Tidak ditugaskan&rdquo; untuk melepas pengguna tanpa menghapus
+                perangkat.
               </p>
             </div>
           </div>
@@ -174,10 +189,11 @@ export default function DeviceFormModal({
           </button>
           <button
             type="submit"
-            className="inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-4 text-[15px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
+            disabled={saving}
+            className="inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-4 text-[15px] font-semibold text-on-brand transition-colors hover:bg-brand-strong disabled:cursor-wait disabled:opacity-70"
           >
             <Save className="size-4" strokeWidth={2.2} />
-            Simpan Perubahan
+            {saving ? "Menyimpan..." : "Simpan Perubahan"}
           </button>
         </div>
       </form>

@@ -7,6 +7,9 @@ const SAMPLE_STORE_ID = "a0000000-0000-4000-8000-000000000000";
 const GLOBAL_KEYS = new Set([
   "kasirpro:auth:v1",
   "kasirpro:reauth:v1",
+  "kasirpro:device-disabled:v1",
+  "kasirpro:device-id:v1",
+  "kasirpro:devices:v1",
   "kasirpro:theme",
   "kasirpro:active-role:v1",
 ]);

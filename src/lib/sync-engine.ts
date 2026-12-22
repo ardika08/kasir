@@ -37,7 +37,13 @@ import {
   removeSyncItem,
   type SyncQueueItem,
 } from "./sync-queue";
-import { getAuthStoreId, getAuthToken, isReauthRequired, loadAuthSession } from "./auth-session";
+import {
+  getAuthStoreId,
+  getAuthToken,
+  isDeviceDisabled,
+  isReauthRequired,
+  loadAuthSession,
+} from "./auth-session";
 
 const SYNC_INTERVAL_MS = 15_000;
 const INITIAL_BACKOFF_MS = 2_000;
@@ -630,7 +636,7 @@ async function pushQueue(): Promise<boolean> {
 async function runSyncCycle(): Promise<void> {
   if (inFlight) return inFlight;
   if (!isOnline()) return;
-  if (!getAuthToken() || isReauthRequired()) return;
+  if (!getAuthToken() || isReauthRequired() || isDeviceDisabled()) return;
 
   inFlight = (async () => {
     let pullError: unknown = null;
@@ -642,6 +648,10 @@ async function runSyncCycle(): Promise<void> {
         await pullCatalog();
       } catch (error) {
         pullError = error;
+      }
+
+      if (pullError instanceof ApiError && pullError.kind === "device_disabled") {
+        throw pullError;
       }
 
       let pushed = false;
@@ -667,8 +677,10 @@ async function runSyncCycle(): Promise<void> {
     } catch (error) {
       const authStopped =
         error instanceof ApiError &&
-        (error.kind === "unauthorized" || error.kind === "forbidden");
-      if (!authStopped && !isReauthRequired()) {
+        (error.kind === "unauthorized" ||
+          error.kind === "forbidden" ||
+          error.kind === "device_disabled");
+      if (!authStopped && !isReauthRequired() && !isDeviceDisabled()) {
         scheduleRetry();
       }
     } finally {
@@ -677,6 +689,7 @@ async function runSyncCycle(): Promise<void> {
         retryTimer === null &&
         isOnline() &&
         !isReauthRequired() &&
+        !isDeviceDisabled() &&
         hasRetryablePending()
       ) {
         scheduleRetry();
@@ -690,7 +703,7 @@ async function runSyncCycle(): Promise<void> {
 /** Jalankan sinkronisasi segera (mis. setelah transaksi baru masuk antrean). */
 export function triggerSync(): void {
   if (typeof window === "undefined" || !isOnline()) return;
-  if (isReauthRequired()) return;
+  if (isReauthRequired() || isDeviceDisabled()) return;
   clearRetryTimer();
   void runSyncCycle();
 }
@@ -703,7 +716,7 @@ export function resumeSyncAfterLogin(): void {
   if (typeof window === "undefined") return;
   backoffMs = INITIAL_BACKOFF_MS;
   clearRetryTimer();
-  if (isOnline()) {
+  if (isOnline() && !isDeviceDisabled()) {
     void runSyncCycle();
   }
 }

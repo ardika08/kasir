@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CatalogSettingsController;
 use App\Http\Controllers\Api\CheckoutController;
+use App\Http\Controllers\Api\DeviceController;
 use App\Http\Controllers\Api\OpenBillController;
 use App\Http\Controllers\Api\OrderDetailController;
 use App\Http\Controllers\Api\OrderListController;
@@ -36,7 +37,7 @@ Route::post('/auth/login', [AuthController::class, 'login'])
     ->middleware('throttle:login')
     ->name('api.auth.login');
 
-Route::middleware(['auth:sanctum', 'active', 'store.scope'])->group(function () {
+Route::middleware(['auth:sanctum', 'active', 'device', 'store.scope'])->group(function () {
     Route::get('/auth/me', [AuthController::class, 'me'])->name('api.auth.me');
     Route::post('/auth/logout', [AuthController::class, 'logout'])->name('api.auth.logout');
 
@@ -147,5 +148,15 @@ Route::middleware(['auth:sanctum', 'active', 'store.scope'])->group(function () 
             ->name('api.users.activate');
         Route::post('/{user}/reset-password', [UserController::class, 'resetPassword'])
             ->name('api.users.reset-password');
+    });
+
+    Route::middleware('role:owner')->prefix('devices')->group(function () {
+        Route::get('/', [DeviceController::class, 'index'])->name('api.devices.index');
+        Route::patch('/{device}', [DeviceController::class, 'update'])->name('api.devices.update');
+        Route::post('/{device}/deactivate', [DeviceController::class, 'deactivate'])
+            ->name('api.devices.deactivate');
+        Route::post('/{device}/activate', [DeviceController::class, 'activate'])
+            ->name('api.devices.activate');
+        Route::delete('/{device}', [DeviceController::class, 'destroy'])->name('api.devices.destroy');
     });
 });

@@ -2,9 +2,11 @@ import {
   getAuthStoreId,
   getAuthToken,
   markSessionExpired,
+  setDeviceDisabled,
   type AuthStore,
   type AuthUser,
 } from "./auth-session";
+import { getDeviceId, getDeviceIdentity } from "./device-identity";
 
 export const SEED_STORE_ID = "a0000000-0000-4000-8000-000000000000";
 
@@ -34,6 +36,7 @@ export type ApiErrorKind =
   | "client"
   | "unauthorized"
   | "forbidden"
+  | "device_disabled"
   | "rate_limited";
 
 export class ApiError extends Error {
@@ -352,6 +355,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   const useAuth = options.auth !== false;
   const token = useAuth ? getAuthToken() : null;
+  const deviceId = getDeviceId();
 
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
     clearTimeout(timer);
@@ -365,6 +369,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       headers: {
         Accept: "application/json",
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(deviceId ? { "X-Device-Id": deviceId } : {}),
         ...(options.body !== undefined ? { "Content-Type": "application/json" } : {}),
       },
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
@@ -392,6 +397,18 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 
   if (response.ok) {
     return payload as T;
+  }
+
+  const payloadCode =
+    payload && typeof payload === "object" && typeof (payload as { code?: unknown }).code === "string"
+      ? (payload as { code: string }).code
+      : null;
+
+  if (response.status === 423 && payloadCode === "device_disabled") {
+    const message = messageFromPayload(payload, "Perangkat dinonaktifkan, hubungi pemilik.");
+    // Data lokal tidak dihapus; cukup tandai perangkat nonaktif dan hentikan sinkron.
+    if (useAuth) setDeviceDisabled(true);
+    throw new ApiError("device_disabled", message, { status: response.status });
   }
 
   if (response.status === 422) {
@@ -446,11 +463,20 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 export async function loginRequest(
   email: string,
   password: string,
-  deviceName = "KasirPro Web",
+  deviceName?: string,
 ): Promise<LoginResponse> {
+  const identity = getDeviceIdentity();
   return apiRequest<LoginResponse>("/auth/login", {
     method: "POST",
-    body: { email, password, device_name: deviceName },
+    body: {
+      email,
+      password,
+      device_name: deviceName ?? identity.name,
+      device_id: identity.id,
+      device_type: identity.type,
+      device_os: identity.os,
+      device_browser: identity.browser,
+    },
     auth: false,
     timeoutMs: 15_000,
   });

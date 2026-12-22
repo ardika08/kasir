@@ -15,9 +15,7 @@ export default function RoleGuard() {
     return (
       <div className="flex flex-col gap-4">
         <div className="rounded-[8px] border border-line bg-surface px-6 py-12 text-center sm:py-16">
-          <span className="mx-auto grid size-16 place-items-center rounded-[8px] bg-warning-soft text-warning">
-            <LockKeyhole className="size-8" aria-hidden />
-          </span>
+          <LockKeyhole className="mx-auto size-8 text-warning" aria-hidden />
 
           <span className="mt-4 inline-flex rounded-md bg-warning-soft px-2 py-1 text-[12px] font-semibold uppercase tracking-[0.08em] text-warning">
             Akses dibatasi

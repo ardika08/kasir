@@ -1,33 +1,18 @@
-import { mockDevices, type StoreDevice } from "../data/devices";
-import { readStorage, writeStorage } from "./storage";
-
 export const DEVICES_STORAGE_KEY = "kasirpro:devices:v1";
 
-type StoredDevices = {
-  version: 1;
-  devices: StoreDevice[];
-};
+/**
+ * Data contoh perangkat lama hanya tersimpan lokal dan tidak pernah dikirim
+ * ke server. Setelah tersambung, bersihkan agar tidak membingungkan.
+ */
+export function clearLegacyDeviceStorage(storeId?: string | null): void {
+  if (typeof window === "undefined") return;
 
-export function loadDevices(): StoreDevice[] {
-  const stored = readStorage<Partial<StoredDevices> | null>(
-    DEVICES_STORAGE_KEY,
-    null,
-  );
-
-  if (!stored || stored.version !== 1 || !Array.isArray(stored.devices)) {
-    return mockDevices;
+  try {
+    window.localStorage.removeItem(DEVICES_STORAGE_KEY);
+    if (storeId) {
+      window.localStorage.removeItem(`kasirpro:store:${storeId}:${DEVICES_STORAGE_KEY}`);
+    }
+  } catch {
+    // abaikan
   }
-
-  return stored.devices.filter(
-    (device) =>
-      device !== null &&
-      typeof device === "object" &&
-      typeof device.id === "string" &&
-      typeof device.name === "string",
-  );
-}
-
-export function saveDevices(devices: StoreDevice[]): void {
-  const payload: StoredDevices = { version: 1, devices };
-  writeStorage(DEVICES_STORAGE_KEY, payload);
 }

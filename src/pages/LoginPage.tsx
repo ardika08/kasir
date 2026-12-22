@@ -23,6 +23,8 @@ function describeLoginError(error: unknown): string {
         return "Server tidak dapat dijangkau. Periksa koneksi lalu coba lagi.";
       case "unauthorized":
         return "Email atau kata sandi salah.";
+      case "device_disabled":
+        return error.message;
       case "forbidden":
       case "validation":
       case "client":
@@ -36,7 +38,7 @@ function describeLoginError(error: unknown): string {
 }
 
 export default function LoginPage() {
-  const { session, reauthRequired, login } = useCurrentUser();
+  const { session, reauthRequired, deviceDisabled, login } = useCurrentUser();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
@@ -47,7 +49,7 @@ export default function LoginPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  if (session && !reauthRequired) {
+  if (session && !reauthRequired && !deviceDisabled) {
     return <Navigate to={roleLandingPath[session.user.role]} replace />;
   }
 
@@ -154,7 +156,18 @@ export default function LoginPage() {
               aplikasi tetap bisa dipakai saat offline.
             </p>
 
-            {reauthRequired && session && (
+            {deviceDisabled && session && (
+              <div
+                role="alert"
+                className="mt-4 rounded-[6px] border border-danger/45 bg-danger-soft px-3 py-2.5 text-[13px] leading-relaxed text-danger"
+              >
+                <strong>Perangkat dinonaktifkan, hubungi pemilik.</strong> Data transaksi
+                dan antrean di perangkat ini tetap aman. Setelah pemilik mengaktifkan
+                kembali, masuk lagi untuk mengirim antrean.
+              </div>
+            )}
+
+            {reauthRequired && !deviceDisabled && session && (
               <div
                 role="status"
                 className="mt-4 rounded-[6px] border border-warning/55 bg-warning-soft px-3 py-2.5 text-[13px] leading-relaxed text-warning"

@@ -2,6 +2,7 @@ import type { UserRole, UserStatus } from "../data/users";
 
 export const AUTH_SESSION_KEY = "kasirpro:auth:v1";
 const REAUTH_KEY = "kasirpro:reauth:v1";
+const DEVICE_DISABLED_KEY = "kasirpro:device-disabled:v1";
 
 const AUTH_EVENT = "kasirpro:auth-changed";
 
@@ -99,6 +100,7 @@ export function saveAuthSession(session: AuthSession): void {
 export function clearAuthSession(): void {
   cached = null;
   clearReauthFlag(false);
+  clearDeviceDisabledFlag();
   if (typeof window === "undefined") return;
 
   try {
@@ -153,6 +155,45 @@ function clearReauthFlag(emit: boolean): void {
   if (emit) emitAuthChanged();
 }
 
+export function isDeviceDisabled(): boolean {
+  if (typeof window === "undefined") return false;
+
+  try {
+    return window.localStorage.getItem(DEVICE_DISABLED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Perangkat dinonaktifkan pemilik (server membalas 423 device_disabled).
+ * Data lokal, keranjang, open bill, dan antrean tidak dihapus.
+ */
+export function setDeviceDisabled(disabled: boolean): void {
+  if (typeof window === "undefined") return;
+
+  try {
+    if (disabled) {
+      window.localStorage.setItem(DEVICE_DISABLED_KEY, "1");
+    } else {
+      window.localStorage.removeItem(DEVICE_DISABLED_KEY);
+    }
+  } catch {
+    // abaikan
+  }
+  emitAuthChanged();
+}
+
+function clearDeviceDisabledFlag(): void {
+  if (typeof window === "undefined") return;
+
+  try {
+    window.localStorage.removeItem(DEVICE_DISABLED_KEY);
+  } catch {
+    // abaikan
+  }
+}
+
 /**
  * Dipanggil saat API membalas 401 untuk permintaan terautentikasi.
  * Token tidak dihapus agar antrean offline dan data lokal tetap utuh;
@@ -166,7 +207,11 @@ export function subscribeAuth(listener: () => void): () => void {
   if (typeof window === "undefined") return () => undefined;
 
   const handleStorage = (event: StorageEvent) => {
-    if (event.key === AUTH_SESSION_KEY || event.key === REAUTH_KEY) {
+    if (
+      event.key === AUTH_SESSION_KEY ||
+      event.key === REAUTH_KEY ||
+      event.key === DEVICE_DISABLED_KEY
+    ) {
       cached = undefined;
       listener();
     }

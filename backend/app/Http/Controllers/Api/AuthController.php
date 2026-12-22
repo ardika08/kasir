@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\LoginRequest;
 use App\Http\Resources\UserResource;
+use App\Models\Device;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -38,13 +39,69 @@ class AuthController extends Controller
             ], 403);
         }
 
+        $deviceSchemaReady = Device::schemaReady();
+        $clientId = trim((string) ($data['device_id'] ?? ''));
+        $device = null;
+
+        if ($deviceSchemaReady && $clientId !== '') {
+            $device = Device::findByClientId($user->store_id, $clientId);
+
+            if ($device !== null && $device->status === Device::STATUS_INACTIVE) {
+                return response()->json([
+                    'message' => 'Perangkat dinonaktifkan, hubungi pemilik.',
+                    'code' => 'device_disabled',
+                ], 423);
+            }
+        }
+
         $user->forceFill([
             'last_active_at' => now(),
             'status' => User::STATUS_ACTIVE,
         ])->save();
 
-        $deviceName = trim((string) ($data['device_name'] ?? 'web')) ?: 'web';
-        $token = $user->createToken($deviceName)->plainTextToken;
+        $deviceName = trim((string) ($data['device_name'] ?? ''));
+        $deviceType = (string) ($data['device_type'] ?? Device::TYPE_DESKTOP);
+        $deviceOs = isset($data['device_os']) ? trim((string) $data['device_os']) : null;
+        $deviceBrowser = isset($data['device_browser']) ? trim((string) $data['device_browser']) : null;
+
+        if ($deviceSchemaReady && $clientId !== '') {
+            if ($device === null) {
+                $device = new Device([
+                    'store_id' => $user->store_id,
+                    'client_id' => $clientId,
+                    'name' => $deviceName !== '' ? $deviceName : $this->defaultDeviceName($deviceType, $deviceOs, $deviceBrowser),
+                    'type' => in_array($deviceType, Device::TYPES, true) ? $deviceType : Device::TYPE_DESKTOP,
+                    'os' => $deviceOs !== '' ? $deviceOs : null,
+                    'browser' => $deviceBrowser !== '' ? $deviceBrowser : null,
+                    'status' => Device::STATUS_ACTIVE,
+                ]);
+            } else {
+                if (in_array($deviceType, Device::TYPES, true)) {
+                    $device->type = $deviceType;
+                }
+                if ($deviceOs !== null && $deviceOs !== '') {
+                    $device->os = $deviceOs;
+                }
+                if ($deviceBrowser !== null && $deviceBrowser !== '') {
+                    $device->browser = $deviceBrowser;
+                }
+            }
+
+            $device->user_id = $user->id;
+            $device->last_active_at = now();
+            $device->save();
+        }
+
+        $tokenName = $device !== null
+            ? $device->name
+            : ($deviceName !== '' ? $deviceName : 'web');
+        $newToken = $user->createToken($tokenName);
+
+        if ($device !== null) {
+            $newToken->accessToken->forceFill(['device_id' => $device->id])->save();
+        }
+
+        $token = $newToken->plainTextToken;
         $user->load('store');
 
         return response()->json([
@@ -79,6 +136,31 @@ class AuthController extends Controller
         }
 
         return response()->json(['message' => 'Berhasil keluar.']);
+    }
+
+    private function defaultDeviceName(string $type, ?string $os, ?string $browser): string
+    {
+        $typeLabel = match ($type) {
+            Device::TYPE_TABLET => 'Tablet',
+            Device::TYPE_PHONE => 'Ponsel',
+            Device::TYPE_PRINTER => 'Printer',
+            default => 'Komputer',
+        };
+
+        $os = $os !== null ? trim($os) : '';
+        $browser = $browser !== null ? trim($browser) : '';
+
+        if ($browser !== '' && $os !== '') {
+            $name = "{$browser} di {$os}";
+        } elseif ($browser !== '') {
+            $name = "{$browser} ({$typeLabel})";
+        } elseif ($os !== '') {
+            $name = "{$typeLabel} {$os}";
+        } else {
+            $name = "{$typeLabel} Kasir";
+        }
+
+        return mb_substr($name, 0, 100);
     }
 
     /**
