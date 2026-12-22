@@ -246,7 +246,7 @@ Rata. Kedalaman diwujudkan oleh garis rambut dan basuhan warna, bukan bayangan. 
 
 ### Garis Dua (Signature)
 *Penutup kolom buku kas.* Dua garis 1.5px `currentColor` dengan jarak di antaranya (total tinggi 5px), di bawah angka, dengan `padding-bottom: 7px` (`.garis-dua`). Varian `.garis-dua--draw` menggambarnya sekali dari kiri (scaleX 0→1, 520ms, `cubic-bezier(0.16, 1, 0.3, 1)`, jeda 120ms) saat transaksi lunas; tanpa animasi bila `prefers-reduced-motion`.
-- Dipakai **hanya** untuk angka penutup: Total di panel Pesanan, Kembalian (saat diketik dan setelah lunas), Total dibayar non-tunai.
+- Dipakai **hanya** untuk angka penutup: Total di panel Pesanan, Kembalian (saat diketik dan setelah lunas, termasuk kembalian bagian tunai pada pembayaran terbagi), Total dibayar non-tunai atau terbagi tanpa kembalian.
 
 **The Closing Figure Rule.** Garis dua berarti "sudah dijumlah". Subtotal, harga satuan, saran nominal, dan angka lain yang belum final tidak pernah mendapatkannya.
 
@@ -273,6 +273,16 @@ Tetap di atas navigasi HP (atau di dasar layar pada 768–1023px), garis atas 2p
 
 ### Sheet Pembayaran
 Terbuka langsung di langkah **Tunai**, input uang sudah difokus. Dari bawah di HP (sudut atas 10px), dialog tengah 448px sudut 8px di ≥640px. Urutan: Total belanja 2rem → input "Uang diterima" 56px, 24px bold, prefiks Rp → saran Rp50.000/Rp100.000 dan chip `000` 44px → area kembalian (garis dua) atau "Uang kurang" → satu tombol **Bayar uang pas · Rp…** 56px dengan `kbd` Enter → "Bayar non-tunai" membuka metode QRIS, Transfer, Kartu. Enter tanpa angka = uang pas; petunjuk dan `kbd` disembunyikan di bawah `sm`. Esc pertama menghapus uang yang diketik. Setelah lunas: "Transaksi tercatat" hijau, **Uang pas + nominal diterima** atau **Kembalian 3.25rem bergaris dua yang tergambar sekali**, rincian bergaris rambut, Cetak struk / Kirim WA (48px, bergaris), lalu "Transaksi baru" 56px tinta biru dengan fokus otomatis.
+
+#### Bayar Terbagi (split)
+Jalur sekunder: tunai tetap terbuka pertama dan tidak bertambah satu klik pun. Di bawah tombol Bayar, **"Bayar non-tunai"** dan **"Bagi pembayaran"** berdampingan (dua kolom, 44px, bergaris). Tersedia di Kasir dan Open Bill; WA Order tetap satu metode.
+- **Model:** kasir mengisi baris **non-tunai**; sisanya otomatis menjadi **tunai**. Baris pertama QRIS terbuka dan difokus. Tiap baris: ikon + nama metode, input nominal 44px berprefiks Rp (keyboard angka), tombol **Sisa** 44px yang mengisi sisa tagihan (atau selisih dengan tunai yang sudah diketik), dan ikon hapus 44px. Tombol "+ Transfer" / "+ Kartu" hanya untuk metode yang belum dipakai; tiap metode muncul sekali.
+- **Bagian tunai:** label "Tunai diterima" dengan "Sisa tunai Rp…" di kanan, input 56px seperti langkah tunai, lalu **Kembalian bergaris dua**. Kembalian hanya lahir dari tunai; QRIS, Transfer, dan Kartu tidak pernah memberi kembalian.
+- **Validasi per baris**, teks 13px merah di bawah baris: "Maksimal Rp…. QRIS tidak memberi kembalian." dan "Isi nominal …, atau hapus baris ini." Tombol Bayar tetap terlihat dengan `aria-disabled` dan label alasan ("Kurang Rp…", "Non-tunai melebihi total", "Lengkapi nominal"); menekannya memfokuskan isian pertama yang salah.
+- **Pengingat** 13px tinta pudar di atas Bayar: "Pastikan QRIS dan Transfer sudah masuk sebelum menekan Bayar."
+- **Keyboard:** Enter di baris non-tunai pindah ke isian berikutnya lalu ke tunai (tidak menyelesaikan); Enter di tunai = Bayar, tunai kosong = uang pas. Menambah baris memfokuskan isiannya; menghapus baris memindah fokus ke tetangga; menghapus baris non-tunai terakhir kembali ke langkah tunai tanpa membuang uang yang diketik.
+- **Keluar:** tautan "Kembali ke satu metode" di kaki. Bila split sudah berisi, Esc dan X membuka konfirmasi dengan fokus di "Lanjut membagi"; klik scrim tidak menutup.
+- **Setelah lunas:** "Transaksi tercatat · Tunai + QRIS", angka penutup = **Kembalian** bila ada, selain itu **Total dibayar**; rincian bergaris rambut per metode dengan "Uang diterima" tepat di bawah Tunai. Struk dan teks WA memuat semua bagian. Urutan metode selalu Tunai, QRIS, Transfer, Kartu.
 
 ### Navigasi
 - **Sidebar:** lembar folio, garis kanan, logo huruf "K" dalam kotak tinta biru 36px, item 44px sudut 6px; aktif = basuhan biru + tinta biru tebal, ikon stroke 2.3 (diam 1.8).
