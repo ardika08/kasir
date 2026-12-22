@@ -135,7 +135,7 @@ class TransactionListEndpointTest extends TestCase
             ->assertJsonValidationErrors(['page']);
     }
 
-    public function test_it_searches_by_number_customer_or_cashier(): void
+    public function test_it_searches_by_number_or_customer_and_ignores_cashier(): void
     {
         $this->createTransaction('2026-10-17 09:00:00', [
             'transaction_number' => 'TRX-SARI-001',
@@ -163,10 +163,35 @@ class TransactionListEndpointTest extends TestCase
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.transaction_number', 'TRX-BUDI-002');
 
+        // Nama kasir tidak lagi menjadi kata kunci pencarian riwayat.
         $this->getJson($this->url(['q' => 'andi']))
             ->assertOk()
-            ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.cashier_name', 'Andi');
+            ->assertJsonCount(0, 'data');
+    }
+
+    public function test_it_searches_umum_for_transactions_without_customer_name(): void
+    {
+        $this->createTransaction('2026-10-17 09:00:00', [
+            'transaction_number' => 'TRX-NULL-001',
+            'customer_name' => null,
+        ], [1], ['cash']);
+        $this->createTransaction('2026-10-18 09:00:00', [
+            'transaction_number' => 'TRX-EMPTY-002',
+            'customer_name' => '   ',
+        ], [1], ['cash']);
+        $this->createTransaction('2026-10-19 09:00:00', [
+            'transaction_number' => 'TRX-NAMED-003',
+            'customer_name' => 'Bu Sari',
+        ], [1], ['cash']);
+
+        foreach (['umum', 'Umum', 'UMUM'] as $keyword) {
+            $response = $this->getJson($this->url(['q' => $keyword]));
+
+            $response->assertOk()
+                ->assertJsonCount(2, 'data')
+                ->assertJsonPath('data.0.transaction_number', 'TRX-EMPTY-002')
+                ->assertJsonPath('data.1.transaction_number', 'TRX-NULL-001');
+        }
     }
 
     public function test_it_filters_by_inclusive_date_range(): void

@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -30,6 +31,9 @@ class Transaction extends Model
         'paid_total',
         'change_total',
         'status',
+        'voided_at',
+        'voided_by',
+        'void_reason',
         'source',
         'notes',
         'is_sample',
@@ -48,6 +52,7 @@ class Transaction extends Model
             'change_total' => 'decimal:2',
             'is_sample' => 'boolean',
             'occurred_at' => 'datetime',
+            'voided_at' => 'datetime',
         ];
     }
 
@@ -59,6 +64,11 @@ class Transaction extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);
+    }
+
+    public function voidedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'voided_by');
     }
 
     public function scopeReal($query)

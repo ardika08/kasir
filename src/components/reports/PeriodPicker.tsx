@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, TriangleAlert } from "lucide-react";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
 import {
   createRange,
   formatRangeLabel,
@@ -20,10 +21,119 @@ const quickOptions: { id: DateRangePreset; label: string }[] = [
   { id: "month", label: "Bulan ini" },
 ];
 
-export default function PeriodPicker({ value, onChange }: PeriodPickerProps) {
-  const [open, setOpen] = useState(false);
+type CustomRangeDialogProps = {
+  value: DateRange;
+  onApply: (range: DateRange) => void;
+  onClose: () => void;
+};
+
+function CustomRangeDialog({ value, onApply, onClose }: CustomRangeDialogProps) {
   const [draftStart, setDraftStart] = useState(value.start);
   const [draftEnd, setDraftEnd] = useState(value.end);
+  const dialogRef = useFocusTrap<HTMLDivElement>();
+  const startInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    startInputRef.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        onClose();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
+  const draftRange: DateRange = { preset: "custom", start: draftStart, end: draftEnd };
+  const draftValid = isRangeValid(draftRange);
+  const errorId = "period-picker-error";
+
+  return (
+    <div
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="period-picker-title"
+      className="absolute right-0 top-full z-40 mt-2 w-[min(20rem,calc(100vw-2rem))] rounded-[8px] border border-line bg-surface p-4 shadow-[0_12px_32px_-12px_rgb(0_0_0/0.25)]"
+    >
+      <p id="period-picker-title" className="text-[13px] font-semibold text-foreground">
+        {formatRangeLabel(draftRange)}
+      </p>
+
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        <label className="block">
+          <span className="text-[12px] font-semibold text-muted">Dari</span>
+          <input
+            ref={startInputRef}
+            type="date"
+            value={draftStart}
+            max={draftEnd || undefined}
+            onChange={(event) => setDraftStart(event.target.value)}
+            aria-invalid={!draftValid}
+            aria-describedby={!draftValid ? errorId : undefined}
+            className="mt-1 h-11 w-full rounded-[6px] border border-line bg-surface px-2.5 text-[14px] tabular outline-none focus:border-brand aria-[invalid=true]:border-danger"
+          />
+        </label>
+        <label className="block">
+          <span className="text-[12px] font-semibold text-muted">Sampai</span>
+          <input
+            type="date"
+            value={draftEnd}
+            min={draftStart || undefined}
+            onChange={(event) => setDraftEnd(event.target.value)}
+            aria-invalid={!draftValid}
+            aria-describedby={!draftValid ? errorId : undefined}
+            className="mt-1 h-11 w-full rounded-[6px] border border-line bg-surface px-2.5 text-[14px] tabular outline-none focus:border-brand aria-[invalid=true]:border-danger"
+          />
+        </label>
+      </div>
+
+      {!draftValid && (
+        <p
+          id={errorId}
+          role="alert"
+          className="mt-2 flex items-start gap-1.5 text-[13px] font-medium text-danger"
+        >
+          <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          Tanggal akhir tidak boleh lebih awal dari tanggal mulai.
+        </p>
+      )}
+
+      <p className="mt-2 text-[13px] text-muted">
+        {draftValid
+          ? `${rangeDayCount(draftRange)} hari dipilih`
+          : "Perbaiki rentang tanggal untuk melanjutkan."}
+      </p>
+
+      <div className="mt-3 flex items-center justify-end gap-2 border-t border-line pt-3">
+        <button
+          type="button"
+          onClick={onClose}
+          className="h-11 rounded-[6px] border border-line bg-surface px-4 text-[14px] font-medium text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
+        >
+          Batal
+        </button>
+        <button
+          type="button"
+          disabled={!draftValid}
+          onClick={() => onApply({ preset: "custom", start: draftStart, end: draftEnd })}
+          className="inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-4 text-[14px] font-semibold text-on-brand transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <Check className="size-3.5" strokeWidth={2.6} aria-hidden />
+          Terapkan
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export default function PeriodPicker({ value, onChange }: PeriodPickerProps) {
+  const [open, setOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -33,32 +143,15 @@ export default function PeriodPicker({ value, onChange }: PeriodPickerProps) {
       if (!wrapperRef.current?.contains(event.target as Node)) setOpen(false);
     };
 
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-
     document.addEventListener("mousedown", handlePointerDown);
-    window.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      document.removeEventListener("mousedown", handlePointerDown);
-      window.removeEventListener("keydown", handleKeyDown);
-    };
+    return () => document.removeEventListener("mousedown", handlePointerDown);
   }, [open]);
-
-  const openCustom = () => {
-    setDraftStart(value.start);
-    setDraftEnd(value.end);
-    setOpen(true);
-  };
 
   const applyPreset = (preset: DateRangePreset) => {
     onChange(createRange(preset));
     setOpen(false);
   };
 
-  const draftRange: DateRange = { preset: "custom", start: draftStart, end: draftEnd };
-  const draftValid = isRangeValid(draftRange);
   const customActive = value.preset === "custom";
 
   const tabClass = (active: boolean) =>
@@ -88,7 +181,7 @@ export default function PeriodPicker({ value, onChange }: PeriodPickerProps) {
         })}
         <button
           type="button"
-          onClick={openCustom}
+          onClick={() => setOpen(true)}
           aria-pressed={customActive}
           aria-expanded={open}
           aria-haspopup="dialog"
@@ -99,73 +192,14 @@ export default function PeriodPicker({ value, onChange }: PeriodPickerProps) {
       </div>
 
       {open && (
-        <div
-          role="dialog"
-          aria-label="Pilih rentang tanggal"
-          className="absolute right-0 top-full z-40 mt-2 w-[min(20rem,calc(100vw-2rem))] rounded-[8px] border border-line bg-surface p-4 shadow-[0_12px_32px_-12px_rgb(0_0_0/0.25)]"
-        >
-          <p className="text-[13px] font-semibold text-foreground">
-            {formatRangeLabel(draftRange)}
-          </p>
-
-          <div className="mt-3 grid grid-cols-2 gap-3">
-            <label className="block">
-              <span className="text-[12px] font-semibold text-muted">Dari</span>
-              <input
-                type="date"
-                value={draftStart}
-                max={draftEnd || undefined}
-                onChange={(event) => setDraftStart(event.target.value)}
-                className="mt-1 h-11 w-full rounded-[6px] border border-line bg-surface px-2.5 text-[14px] tabular outline-none focus:border-brand"
-              />
-            </label>
-            <label className="block">
-              <span className="text-[12px] font-semibold text-muted">Sampai</span>
-              <input
-                type="date"
-                value={draftEnd}
-                min={draftStart || undefined}
-                onChange={(event) => setDraftEnd(event.target.value)}
-                className="mt-1 h-11 w-full rounded-[6px] border border-line bg-surface px-2.5 text-[14px] tabular outline-none focus:border-brand"
-              />
-            </label>
-          </div>
-
-          {!draftValid && (
-            <p className="mt-2 flex items-start gap-1.5 text-[13px] font-medium text-danger">
-              <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
-              Tanggal akhir tidak boleh lebih awal dari tanggal mulai.
-            </p>
-          )}
-
-          <p className="mt-2 text-[13px] text-muted">
-            {draftValid
-              ? `${rangeDayCount(draftRange)} hari dipilih`
-              : "Perbaiki rentang tanggal untuk melanjutkan."}
-          </p>
-
-          <div className="mt-3 flex items-center justify-end gap-2 border-t border-line pt-3">
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="h-11 rounded-[6px] border border-line bg-surface px-4 text-[14px] font-medium text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
-            >
-              Batal
-            </button>
-            <button
-              type="button"
-              disabled={!draftValid}
-              onClick={() => {
-                onChange({ preset: "custom", start: draftStart, end: draftEnd });
-                setOpen(false);
-              }}
-              className="inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-4 text-[14px] font-semibold text-on-brand transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Check className="size-3.5" strokeWidth={2.6} />
-              Terapkan
-            </button>
-          </div>
-        </div>
+        <CustomRangeDialog
+          value={value}
+          onApply={(range) => {
+            onChange(range);
+            setOpen(false);
+          }}
+          onClose={() => setOpen(false)}
+        />
       )}
     </div>
   );

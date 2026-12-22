@@ -140,7 +140,10 @@ class ReportAggregationService
             ->get();
 
         return $rows
-            ->groupBy(fn (ReportProductSummary $row) => $row->product_id ?? 'name:'.$row->product_name)
+            ->groupBy(
+                fn (ReportProductSummary $row) => ($row->product_id ?? 'name:'.$row->product_name)
+                    .'|'.($row->unit_name ?? ''),
+            )
             ->map(function (Collection $group) {
                 $first = $group->first();
 
@@ -308,6 +311,8 @@ class ReportAggregationService
     ): array {
         $rows = DB::table('transaction_items')
             ->join('transactions', 'transactions.id', '=', 'transaction_items.transaction_id')
+            ->leftJoin('products', 'products.id', '=', 'transaction_items.product_id')
+            ->leftJoin('units', 'units.id', '=', 'products.unit_id')
             ->where('transactions.store_id', $storeId)
             ->whereNull('transactions.deleted_at')
             ->where('transactions.status', 'completed')
@@ -319,6 +324,7 @@ class ReportAggregationService
                 'transaction_items.product_name',
                 'transaction_items.sku',
                 'transaction_items.unit_name',
+                'units.abbreviation as master_unit_name',
                 'transaction_items.qty',
                 'transaction_items.gross_amount',
                 'transaction_items.discount_amount',
@@ -336,7 +342,8 @@ class ReportAggregationService
             }
 
             $productId = $row->product_id !== null ? (string) $row->product_id : null;
-            $key = $date.'|'.($productId ?? 'name:'.$row->product_name);
+            $unitName = $row->master_unit_name ?? $row->unit_name;
+            $key = $date.'|'.($productId ?? 'name:'.$row->product_name).'|'.($unitName ?? '');
 
             if (! isset($grouped[$key])) {
                 $grouped[$key] = [
@@ -344,7 +351,7 @@ class ReportAggregationService
                     'product_id' => $productId,
                     'product_name' => $row->product_name,
                     'sku' => $row->sku,
-                    'unit_name' => $row->unit_name,
+                    'unit_name' => $unitName,
                     'qty_sold' => 0.0,
                     'gross_sales' => 0.0,
                     'discount_total' => 0.0,
@@ -354,8 +361,8 @@ class ReportAggregationService
                 if ($grouped[$key]['sku'] === null && $row->sku !== null) {
                     $grouped[$key]['sku'] = $row->sku;
                 }
-                if ($grouped[$key]['unit_name'] === null && $row->unit_name !== null) {
-                    $grouped[$key]['unit_name'] = $row->unit_name;
+                if ($grouped[$key]['unit_name'] === null && $unitName !== null) {
+                    $grouped[$key]['unit_name'] = $unitName;
                 }
             }
 

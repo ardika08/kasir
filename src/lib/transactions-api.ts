@@ -53,6 +53,7 @@ export type TransactionSummary = {
 
 export type TransactionDetail = TransactionSummary & {
   subtotal: number;
+  itemDiscountTotal: number;
   discountTotal: number;
   orderDiscountType: "nominal" | "percent" | null;
   orderDiscountValue: number | null;
@@ -61,6 +62,9 @@ export type TransactionDetail = TransactionSummary & {
   changeTotal: number;
   items: TransactionLine[];
   payments: TransactionPayment[];
+  voidedAt: string | null;
+  voidedByName: string | null;
+  voidReason: string | null;
 };
 
 export type ReceiptStore = {
@@ -197,6 +201,9 @@ type ApiTransactionDetail = {
   paid_total: number;
   change_total: number;
   status: string;
+  voided_at?: string | null;
+  voided_by_name?: string | null;
+  void_reason?: string | null;
   source?: string | null;
   notes?: string | null;
   is_sample?: boolean;
@@ -222,9 +229,16 @@ type ApiReceipt = {
     transaction_number: string;
     occurred_at: string | null;
     status: string;
+    voided_at?: string | null;
+    voided_by_name?: string | null;
+    void_reason?: string | null;
     customer_name: string | null;
     cashier_name: string | null;
     subtotal: number;
+    item_discount_total?: number;
+    order_discount_amount?: number;
+    order_discount_type?: string | null;
+    order_discount_value?: number | null;
     discount_total: number;
     total: number;
     paid_total: number;
@@ -366,6 +380,7 @@ export function mapTransactionDetail(api: ApiTransactionDetail): TransactionDeta
     syncState: "synced",
     isLocal: false,
     subtotal: finiteNumber(api.subtotal),
+    itemDiscountTotal,
     discountTotal: finiteNumber(api.discount_total),
     orderDiscountType: toDiscountType(api.order_discount_type),
     orderDiscountValue:
@@ -377,6 +392,9 @@ export function mapTransactionDetail(api: ApiTransactionDetail): TransactionDeta
     changeTotal: finiteNumber(api.change_total),
     items,
     payments,
+    voidedAt: nullableString(api.voided_at),
+    voidedByName: nullableString(api.voided_by_name),
+    voidReason: nullableString(api.void_reason),
   };
 }
 
@@ -391,6 +409,14 @@ export function mapReceipt(api: ApiReceipt): ReceiptData {
     }),
   );
   const transaction = api.transaction;
+  const itemDiscountTotal = finiteNumber(
+    transaction.item_discount_total,
+    items.reduce((sum, item) => sum + item.discountAmount, 0),
+  );
+  const orderDiscountAmount = finiteNumber(
+    transaction.order_discount_amount,
+    Math.max(0, finiteNumber(transaction.discount_total) - itemDiscountTotal),
+  );
 
   const detail: TransactionDetail = {
     id: String(transaction.id),
@@ -405,18 +431,21 @@ export function mapReceipt(api: ApiReceipt): ReceiptData {
     syncState: "synced",
     isLocal: false,
     subtotal: finiteNumber(transaction.subtotal),
+    itemDiscountTotal,
     discountTotal: finiteNumber(transaction.discount_total),
-    orderDiscountType: null,
-    orderDiscountValue: null,
-    orderDiscountAmount: Math.max(
-      0,
-      finiteNumber(transaction.discount_total) -
-        items.reduce((sum, item) => sum + item.discountAmount, 0),
-    ),
+    orderDiscountType: toDiscountType(transaction.order_discount_type),
+    orderDiscountValue:
+      transaction.order_discount_value !== null && transaction.order_discount_value !== undefined
+        ? finiteNumber(transaction.order_discount_value)
+        : null,
+    orderDiscountAmount,
     paidTotal: finiteNumber(transaction.paid_total, finiteNumber(transaction.total)),
     changeTotal: finiteNumber(transaction.change_total),
     items,
     payments,
+    voidedAt: nullableString(transaction.voided_at),
+    voidedByName: nullableString(transaction.voided_by_name),
+    voidReason: nullableString(transaction.void_reason),
   };
 
   return {
@@ -555,6 +584,7 @@ export function mapQueuedTransaction(
     syncError: item.lastError ?? null,
     isLocal: true,
     subtotal,
+    itemDiscountTotal,
     discountTotal,
     orderDiscountType: orderDiscount?.type ?? null,
     orderDiscountValue: orderDiscount?.value ?? null,
@@ -563,6 +593,9 @@ export function mapQueuedTransaction(
     changeTotal: isCash ? change : 0,
     items,
     payments,
+    voidedAt: null,
+    voidedByName: null,
+    voidReason: null,
   };
 }
 
@@ -694,6 +727,23 @@ export async function fetchTransactionReceipt(id: string): Promise<ReceiptData> 
   return mapReceipt(response.data);
 }
 
+export async function voidTransaction(
+  id: string,
+  reason: string,
+): Promise<TransactionDetail> {
+  const response = await apiRequest<{ data: ApiTransactionDetail }>(
+    `/transactions/${encodeURIComponent(id)}/void`,
+    {
+      method: "POST",
+      body: {
+        store_id: getStoreId(),
+        reason,
+      },
+    },
+  );
+  return mapTransactionDetail(response.data);
+}
+
 export function describeTransactionError(error: unknown): string {
   if (error instanceof ApiError) {
     switch (error.kind) {
@@ -823,13 +873,27 @@ function saveDetailCache(cache: StoredDetailCache): void {
   } satisfies StoredDetailCache);
 }
 
+function normalizeCachedDetail(detail: TransactionDetail | undefined): TransactionDetail | null {
+  if (!detail) return null;
+  const itemDiscountTotal =
+    detail.itemDiscountTotal ??
+    Math.max(0, (detail.discountTotal ?? 0) - (detail.orderDiscountAmount ?? 0));
+  return {
+    ...detail,
+    itemDiscountTotal,
+    voidedAt: detail.voidedAt ?? null,
+    voidedByName: detail.voidedByName ?? null,
+    voidReason: detail.voidReason ?? null,
+  };
+}
+
 export function loadCachedDetail(id: string): {
   detail: TransactionDetail | null;
   savedAt: string | null;
 } {
   const record = loadDetailCache().records[id];
   return {
-    detail: record?.detail ?? null,
+    detail: normalizeCachedDetail(record?.detail),
     savedAt: record?.savedAt ?? null,
   };
 }
@@ -845,8 +909,10 @@ export function loadCachedReceipt(id: string): {
   savedAt: string | null;
 } {
   const record = loadDetailCache().records[id];
+  const receipt = record?.receipt ?? null;
+  const detail = normalizeCachedDetail(receipt?.transaction);
   return {
-    receipt: record?.receipt ?? null,
+    receipt: receipt && detail ? { ...receipt, transaction: detail } : null,
     savedAt: record?.savedAt ?? null,
   };
 }

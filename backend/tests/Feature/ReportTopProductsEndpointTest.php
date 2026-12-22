@@ -6,6 +6,7 @@ use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Transaction;
 use App\Models\TransactionItem;
+use App\Models\Unit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -110,6 +111,41 @@ class ReportTopProductsEndpointTest extends TestCase
             ->assertJsonCount(0, 'data');
     }
 
+    public function test_it_falls_back_to_the_product_master_unit_when_the_item_unit_is_missing(): void
+    {
+        $unit = Unit::factory()->create([
+            'store_id' => $this->storeId,
+            'name' => 'Kilogram',
+            'abbreviation' => 'kg',
+        ]);
+        $product = Product::factory()->create([
+            'store_id' => $this->storeId,
+            'name' => 'Beras',
+            'price' => 12_000,
+            'unit_id' => $unit->id,
+        ]);
+
+        $this->createTransaction(
+            '2026-10-18 09:00:00',
+            60_000,
+            0,
+            60_000,
+            60_000,
+            ['cash' => 60_000],
+            [[$product, 5, 12_000, 0, 60_000]],
+            'completed',
+            false,
+            null,
+            null,
+        );
+
+        $this->getJson($this->url('2026-10-18', '2026-10-18'))
+            ->assertOk()
+            ->assertJsonPath('data.0.product_id', $product->id)
+            ->assertJsonPath('data.0.unit_name', 'kg')
+            ->assertJsonPath('data.0.qty_sold', 5);
+    }
+
     public function test_it_validates_period_and_limit(): void
     {
         $this->getJson('/api/reports/top-products')
@@ -162,6 +198,7 @@ class ReportTopProductsEndpointTest extends TestCase
         string $status = 'completed',
         bool $isSample = false,
         ?string $storeId = null,
+        ?string $unitName = 'pcs',
     ): Transaction {
         $transaction = Transaction::factory()->create([
             'store_id' => $storeId ?? $this->storeId,
@@ -188,6 +225,7 @@ class ReportTopProductsEndpointTest extends TestCase
                 'product_id' => $product->id,
                 'product_name' => $product->name,
                 'sku' => $product->sku,
+                'unit_name' => $unitName,
                 'qty' => $qty,
                 'unit_price' => $unitPrice,
                 'gross_amount' => $qty * $unitPrice,

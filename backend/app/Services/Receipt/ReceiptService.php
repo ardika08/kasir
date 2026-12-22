@@ -13,7 +13,7 @@ class ReceiptService
      */
     public function build(Transaction $transaction): array
     {
-        $transaction->loadMissing(['items', 'payments']);
+        $transaction->loadMissing(['items', 'payments', 'voidedBy']);
 
         $store = Store::query()->find($transaction->store_id);
 
@@ -72,9 +72,16 @@ class ReceiptService
                 'transaction_number' => $transaction->transaction_number,
                 'occurred_at' => $occurredAt?->toIso8601String(),
                 'status' => $transaction->status,
+                'voided_at' => $transaction->voided_at?->toIso8601String(),
+                'voided_by_name' => $transaction->voidedBy?->name,
+                'void_reason' => $transaction->void_reason,
                 'customer_name' => $transaction->customer_name,
                 'cashier_name' => $transaction->cashier_name,
                 'subtotal' => (float) $transaction->subtotal,
+                'item_discount_total' => (float) $transaction->item_discount_total,
+                'order_discount_amount' => round((float) $transaction->discount_total - (float) $transaction->item_discount_total, 2),
+                'order_discount_type' => $transaction->order_discount_type,
+                'order_discount_value' => $transaction->order_discount_value !== null ? (float) $transaction->order_discount_value : null,
                 'discount_total' => (float) $transaction->discount_total,
                 'total' => (float) $transaction->total,
                 'paid_total' => (float) $transaction->paid_total,
@@ -124,11 +131,39 @@ class ReceiptService
         $lines[] = '';
         $lines[] = 'Subtotal: '.$this->money((float) $transaction->subtotal);
 
-        if ((float) $transaction->discount_total > 0) {
-            $lines[] = 'Diskon: -'.$this->money((float) $transaction->discount_total);
+        if ((float) $transaction->item_discount_total > 0) {
+            $lines[] = 'Diskon item: -'.$this->money((float) $transaction->item_discount_total);
+        }
+
+        $orderDiscountAmount = round(
+            (float) $transaction->discount_total - (float) $transaction->item_discount_total,
+            2,
+        );
+
+        if ($orderDiscountAmount > 0) {
+            $label = 'Diskon pesanan';
+            if ($transaction->order_discount_type === 'percent' && $transaction->order_discount_value !== null) {
+                $label .= ' ('.rtrim(rtrim(number_format((float) $transaction->order_discount_value, 2, ',', '.'), '0'), ',').'%)';
+            }
+            $lines[] = $label.': -'.$this->money($orderDiscountAmount);
         }
 
         $lines[] = 'TOTAL: '.$this->money((float) $transaction->total);
+
+        if ($transaction->status === 'voided') {
+            $lines[] = 'Status: DIBATALKAN';
+            if ($transaction->voidedBy?->name) {
+                $lines[] = 'Dibatalkan oleh: '.$transaction->voidedBy->name;
+            }
+            if ($transaction->voided_at !== null) {
+                $lines[] = 'Waktu pembatalan: '.$transaction->voided_at->copy()->timezone(
+                    $store->timezone ?: config('app.timezone'),
+                )->format('d/m/Y H:i');
+            }
+            if ($transaction->void_reason) {
+                $lines[] = 'Alasan: '.$transaction->void_reason;
+            }
+        }
 
         foreach ($payments as $payment) {
             $lines[] = 'Bayar ('.$payment['label'].'): '.$this->money($payment['amount']);
@@ -142,7 +177,7 @@ class ReceiptService
             }
         }
 
-        if ($payments === []) {
+        if ($payments === [] && $transaction->status !== 'voided') {
             $lines[] = 'Status: BELUM DIBAYAR';
         }
 

@@ -41,10 +41,15 @@ export function buildReportCsv(payload: ReportExportPayload): string {
   const summary = data.summary;
   const products = [...data.topProducts].sort((a, b) => b.qty - a.qty);
 
+  const generatedAt = new Date(payload.generatedAt);
+  const generatedLabel = Number.isNaN(generatedAt.getTime())
+    ? payload.generatedAt
+    : generatedAt.toISOString().replace(/\.\d{3}Z$/, "+00:00");
+
   const lines: string[] = [
     csvRow(["Laporan Penjualan KasirPro"]),
     csvRow(["Periode", `${summary.from} s.d. ${summary.to}`]),
-    csvRow(["Dibuat", payload.generatedAt]),
+    csvRow(["Dibuat", generatedLabel]),
     "",
     csvRow(["Ringkasan"]),
     csvRow(["Metrik", "Nilai"]),
@@ -53,6 +58,10 @@ export function buildReportCsv(payload: ReportExportPayload): string {
     csvRow(["Subtotal", amount(summary.subtotal)]),
     csvRow(["Diskon", amount(summary.discountTotal)]),
     csvRow(["Omzet", amount(summary.total)]),
+    csvRow([
+      "Rata-rata per Transaksi",
+      summary.transactionsCount > 0 ? amount(summary.total / summary.transactionsCount) : "-",
+    ]),
     csvRow(["Uang Masuk", amount(summary.cashIn)]),
     "",
     csvRow(["Pembayaran per Metode"]),
@@ -75,7 +84,13 @@ export function buildReportCsv(payload: ReportExportPayload): string {
       .map((point) => csvRow([point.period, point.transactionsCount, amount(point.total)])),
     "",
     csvRow(["Produk Terlaris"]),
-    csvRow(["Peringkat", "Produk", "Jumlah Terjual", "Satuan", "Omzet"]),
+    csvRow([
+      "Peringkat",
+      "Produk",
+      "Jumlah Terjual",
+      "Satuan",
+      "Nilai Produk Terjual (sebelum diskon pesanan)",
+    ]),
     ...products.map((product, index) =>
       csvRow([
         index + 1,
@@ -94,7 +109,7 @@ export function buildReportCsv(payload: ReportExportPayload): string {
     ]),
   ];
 
-  return lines.join("\r\n");
+  return `${lines.join("\r\n")}\r\n`;
 }
 
 export function createReportFilename(range: DateRange): string {

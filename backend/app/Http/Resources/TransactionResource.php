@@ -32,6 +32,13 @@ class TransactionResource extends JsonResource
             'paid_total' => (float) $this->paid_total,
             'change_total' => (float) $this->change_total,
             'status' => $this->status,
+            'voided_at' => $this->voided_at?->toIso8601String(),
+            'voided_by' => $this->voided_by,
+            'voided_by_name' => $this->whenLoaded(
+                'voidedBy',
+                fn () => $this->voidedBy?->name,
+            ),
+            'void_reason' => $this->void_reason,
             'source' => $this->source,
             'notes' => $this->notes,
             'is_sample' => $this->is_sample,

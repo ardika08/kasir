@@ -1,52 +1,93 @@
-import type { useTodaySummary } from "../../hooks/useTodaySummary";
+import { formatRangeLabel, type DateRange } from "../../lib/date-range";
 import { formatDateTime, formatNumber, formatRupiah } from "../../lib/format";
-
-type TodaySummaryData = ReturnType<typeof useTodaySummary>;
+import type { ReportSummaryData } from "../../lib/reports-api";
 
 type TodaySummaryProps = {
-  summary: TodaySummaryData;
+  range: DateRange;
+  summary: ReportSummaryData | null;
+  loading: boolean;
+  hasError?: boolean;
+  source?: "server" | "cache" | null;
+  savedAt?: string | null;
 };
 
-export default function TodaySummary({ summary }: TodaySummaryProps) {
-  const loading = summary.loading && !summary.hasData;
+function summaryTitle(range: DateRange): string {
+  if (range.preset === "today") return "Ringkasan Hari Ini";
+  if (range.preset === "7d") return "Ringkasan 7 Hari Terakhir";
+  if (range.preset === "month") return "Ringkasan Bulan Ini";
+  return "Ringkasan Periode";
+}
+
+export default function TodaySummary({
+  range,
+  summary,
+  loading,
+  hasError = false,
+  source = null,
+  savedAt = null,
+}: TodaySummaryProps) {
+  const initialLoading = loading && !summary;
+  const hasTransactions = (summary?.transactionsCount ?? 0) > 0;
+  const average = hasTransactions && summary ? summary.total / summary.transactionsCount : null;
+  const unavailable = !summary && !loading;
 
   const cards = [
     {
       key: "transactions",
       label: "Transaksi",
-      value: loading ? "…" : formatNumber(summary.transactions),
-      helper: "transaksi hari ini",
+      value: initialLoading
+        ? "…"
+        : unavailable
+          ? "—"
+          : formatNumber(summary?.transactionsCount ?? 0),
+      helper: initialLoading
+        ? "memuat data…"
+        : hasError
+          ? "laporan gagal dimuat"
+          : "transaksi selesai",
       figure: false,
     },
     {
       key: "revenue",
       label: "Omzet",
-      value: loading ? "…" : formatRupiah(summary.hasData ? summary.revenue : 0),
-      helper: "total penjualan",
+      value: initialLoading
+        ? "…"
+        : unavailable
+          ? "—"
+          : formatRupiah(summary?.total ?? 0),
+      helper: initialLoading
+        ? "memuat data…"
+        : hasError
+          ? "laporan gagal dimuat"
+          : "total setelah diskon",
       figure: true,
     },
     {
-      key: "cashIn",
-      label: "Uang Masuk",
-      value: loading ? "…" : formatRupiah(summary.hasData ? summary.cashIn : 0),
-      helper: "pembayaran diterima",
+      key: "average",
+      label: "Rata-rata per transaksi",
+      value: initialLoading ? "…" : unavailable || average === null ? "—" : formatRupiah(average),
+      helper: initialLoading
+        ? "memuat data…"
+        : hasError
+          ? "laporan gagal dimuat"
+          : average === null
+            ? "belum ada transaksi"
+            : "omzet ÷ transaksi selesai",
       figure: false,
     },
   ];
 
   return (
-    <section aria-label="Ringkasan hari ini" className="border-y border-line">
+    <section aria-label={summaryTitle(range)} className="border-y border-line">
       <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 pt-3">
-        <h2 className="text-[13px] font-semibold text-muted">Ringkasan Hari Ini</h2>
+        <div className="min-w-0">
+          <h2 className="text-[13px] font-semibold text-muted">{summaryTitle(range)}</h2>
+          <p className="text-[12px] text-muted">{formatRangeLabel(range)}</p>
+        </div>
         <div className="flex flex-wrap items-center gap-2">
-          {summary.source === "cache" && summary.savedAt && (
+          {source === "cache" && savedAt && (
             <span className="text-[12px] text-muted">
-              Tersimpan {formatDateTime(summary.savedAt)}
-            </span>
-          )}
-          {summary.localCount > 0 && (
-            <span className="text-[12px] font-semibold text-warning">
-              +{formatNumber(summary.localCount)} transaksi belum terkirim
+              Tersimpan {formatDateTime(savedAt)}
             </span>
           )}
         </div>
@@ -62,7 +103,7 @@ export default function TodaySummary({ summary }: TodaySummaryProps) {
                 "relative min-w-0 px-3 pb-3 pt-0.5",
                 rowBreak && "col-span-2 xl:col-span-1",
                 card.key === "transactions" && "border-t border-line xl:border-t-0",
-                card.key === "cashIn" && "border-l border-t border-line xl:border-t-0",
+                card.key === "average" && "border-t border-line xl:border-t-0 xl:border-l",
                 card.figure && "border-t border-line xl:border-t-0",
               ]
                 .filter(Boolean)
@@ -81,7 +122,7 @@ export default function TodaySummary({ summary }: TodaySummaryProps) {
               </p>
 
               <p className="mt-1 truncate text-[12px] text-muted">
-                {loading ? "memuat data…" : card.helper}
+                {card.helper}
               </p>
             </div>
           );

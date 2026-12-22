@@ -17,7 +17,7 @@ class TransactionDetailController extends Controller
             abort(404, 'Transaksi tidak ditemukan.');
         }
 
-        $transaction->load(['items', 'payments']);
+        $transaction->load(['items', 'payments', 'voidedBy']);
 
         return new TransactionResource($transaction);
     }

@@ -1,4 +1,6 @@
 import { ApiError, API_BASE_URL, apiRequest, getStoreId } from "./api";
+import { getAuthToken, markSessionExpired, setDeviceDisabled } from "./auth-session";
+import { getDeviceId } from "./device-identity";
 import {
   parseISODate,
   rangeDayCount,
@@ -237,73 +239,36 @@ async function fetchReportTopProducts(range: DateRange): Promise<ReportTopProduc
   return mapTopProducts(response.data);
 }
 
-function shiftMonthISO(isoDate: string, months: number): string {
-  const source = parseISODate(isoDate);
-  const year = source.getFullYear();
-  const month = source.getMonth();
-  const day = source.getDate();
-  const target = new Date(year, month + months, 1);
-  const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
-  target.setDate(Math.min(day, lastDay));
-  return toISODate(target);
-}
-
-export function previousPeriodRange(range: DateRange, mode: "daily" | "monthly"): DateRange {
-  if (mode === "daily") {
-    const days = Math.max(1, rangeDayCount(range));
-    return {
-      preset: "custom",
-      start: shiftISODate(range.start, -days),
-      end: shiftISODate(range.start, -1),
-    };
-  }
-
-  const start = parseISODate(range.start);
-  const end = parseISODate(range.end);
-  const monthSpan =
-    (end.getFullYear() - start.getFullYear()) * 12 + (end.getMonth() - start.getMonth()) + 1;
-  const months = Math.max(1, monthSpan);
-
+/**
+ * Satu definisi "periode lalu" untuk semua mode grafik: rentang dengan panjang
+ * hari yang sama, tepat sebelum tanggal mulai periode ini.
+ */
+export function previousPeriodRange(range: DateRange): DateRange {
+  const days = Math.max(1, rangeDayCount(range));
   return {
     preset: "custom",
-    start: shiftMonthISO(range.start, -months),
-    end: shiftMonthISO(range.end, -months),
+    start: shiftISODate(range.start, -days),
+    end: shiftISODate(range.start, -1),
   };
 }
 
 export async function loadServerReport(range: DateRange): Promise<ServerReportData> {
-  const dailyPrevRange = previousPeriodRange(range, "daily");
-  const monthlyPrevRange = previousPeriodRange(range, "monthly");
+  const prevRange = previousPeriodRange(range);
 
   const [current, products] = await Promise.all([
     fetchReportSummaryBundle(range),
     fetchReportTopProducts(range),
   ]);
 
-  let previousDailyTrend: ReportDailyPoint[] = [];
-  let previousMonthlyTrend: ReportMonthlyPoint[] = [];
-
-  const previousSummary = fetchReportSummaryBundle(dailyPrevRange).catch(() => null);
-  const previousMonthlySummary =
-    dailyPrevRange.start === monthlyPrevRange.start && dailyPrevRange.end === monthlyPrevRange.end
-      ? previousSummary
-      : fetchReportSummaryBundle(monthlyPrevRange).catch(() => null);
-
-  const [dailyPrevious, monthlyPrevious] = await Promise.all([
-    previousSummary,
-    previousMonthlySummary,
-  ]);
-
-  if (dailyPrevious) previousDailyTrend = dailyPrevious.dailyTrend;
-  if (monthlyPrevious) previousMonthlyTrend = monthlyPrevious.monthlyTrend;
+  const previous = await fetchReportSummaryBundle(prevRange).catch(() => null);
 
   return {
     summary: current.summary,
     dailyTrend: current.dailyTrend,
     monthlyTrend: current.monthlyTrend,
     topProducts: products,
-    previousDailyTrend,
-    previousMonthlyTrend,
+    previousDailyTrend: previous?.dailyTrend ?? [],
+    previousMonthlyTrend: previous?.monthlyTrend ?? [],
   };
 }
 
@@ -315,13 +280,32 @@ const weekdayFullFormatter = new Intl.DateTimeFormat("id-ID", {
   day: "numeric",
   month: "short",
 });
+const dayMonthFormatter = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short" });
+const dayMonthYearFormatter = new Intl.DateTimeFormat("id-ID", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
 const monthShortFormatter = new Intl.DateTimeFormat("id-ID", { month: "short" });
 const monthLongFormatter = new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric" });
+
+export const DAILY_WEEKLY_BUCKET_THRESHOLD_DAYS = 31;
 
 function dailyPoint(date: Date, value: number): ReportTrendPoint {
   return {
     label: weekdayShortFormatter.format(date),
     fullLabel: weekdayFullFormatter.format(date),
+    value,
+  };
+}
+
+function weeklyPoint(start: Date, end: Date, value: number): ReportTrendPoint {
+  const sameDay = start.getTime() === end.getTime();
+  return {
+    label: dayMonthFormatter.format(start),
+    fullLabel: sameDay
+      ? dayMonthYearFormatter.format(start)
+      : `${dayMonthFormatter.format(start)} – ${dayMonthYearFormatter.format(end)}`,
     value,
   };
 }
@@ -342,7 +326,9 @@ export function buildDailySeries(range: DateRange, rows: ReportDailyPoint[]): Re
   const byDate = new Map(rows.map((row) => [row.date, row.total]));
   const days = rangeDayCount(range);
 
-  if (days > 0 && days <= 31) {
+  if (days <= 0) return [];
+
+  if (days <= DAILY_WEEKLY_BUCKET_THRESHOLD_DAYS) {
     const series: ReportTrendPoint[] = [];
     for (let index = 0; index < days; index += 1) {
       const iso = shiftISODate(range.start, index);
@@ -351,9 +337,20 @@ export function buildDailySeries(range: DateRange, rows: ReportDailyPoint[]): Re
     return series;
   }
 
-  return [...rows]
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .map((row) => dailyPoint(parseISODate(row.date), row.total));
+  // Rentang panjang: setiap hari tetap dihitung, dikelompokkan per minggu (7 hari).
+  const series: ReportTrendPoint[] = [];
+  for (let offset = 0; offset < days; offset += 7) {
+    const span = Math.min(7, days - offset);
+    let value = 0;
+    for (let day = 0; day < span; day += 1) {
+      value += byDate.get(shiftISODate(range.start, offset + day)) ?? 0;
+    }
+    const bucketStart = shiftISODate(range.start, offset);
+    const bucketEnd = shiftISODate(range.start, offset + span - 1);
+    series.push(weeklyPoint(parseISODate(bucketStart), parseISODate(bucketEnd), value));
+  }
+
+  return series;
 }
 
 export function buildMonthlySeries(
@@ -496,14 +493,9 @@ export function applyLocalQueue(
 
   const dailyTrend = [...dailyRows.values()].sort((a, b) => a.date.localeCompare(b.date));
   const monthlyTrend = [...monthlyRows.values()].sort((a, b) => a.period.localeCompare(b.period));
-  const previousDailySeries = buildDailySeries(
-    previousPeriodRange(range, "daily"),
-    serverData.previousDailyTrend,
-  );
-  const previousMonthlySeries = buildMonthlySeries(
-    previousPeriodRange(range, "monthly"),
-    serverData.previousMonthlyTrend,
-  );
+  const prevRange = previousPeriodRange(range);
+  const previousDailySeries = buildDailySeries(prevRange, serverData.previousDailyTrend);
+  const previousMonthlySeries = buildMonthlySeries(prevRange, serverData.previousMonthlyTrend);
 
   return {
     summary,
@@ -626,6 +618,30 @@ export function describeReportError(error: unknown): ReportErrorInfo {
       };
     }
 
+    if (error.kind === "unauthorized") {
+      return {
+        kind: "unknown",
+        title: "Sesi berakhir",
+        message: "Silakan masuk lagi untuk membuka laporan dan mengekspornya.",
+      };
+    }
+
+    if (error.kind === "device_disabled") {
+      return {
+        kind: "unknown",
+        title: "Perangkat dinonaktifkan",
+        message: "Perangkat ini dinonaktifkan pemilik. Hubungi pemilik untuk mengaktifkannya kembali.",
+      };
+    }
+
+    if (error.kind === "forbidden") {
+      return {
+        kind: "unknown",
+        title: "Akses ditolak",
+        message: "Akun ini tidak memiliki izin untuk mengakses laporan.",
+      };
+    }
+
     return {
       kind: "unknown",
       title: "Laporan gagal dimuat",
@@ -660,11 +676,17 @@ export async function fetchReportCsv(range: DateRange): Promise<ReportCsvDownloa
   const url = `${API_BASE_URL}/reports/export?${reportQuery(range)}`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15_000);
+  const token = getAuthToken();
+  const deviceId = getDeviceId();
 
   let response: Response;
   try {
     response = await fetch(url, {
-      headers: { Accept: "text/csv" },
+      headers: {
+        Accept: "text/csv",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(deviceId ? { "X-Device-Id": deviceId } : {}),
+      },
       signal: controller.signal,
     });
   } catch (error) {
@@ -683,6 +705,31 @@ export async function fetchReportCsv(range: DateRange): Promise<ReportCsvDownloa
       payload = text !== "" ? JSON.parse(text) : null;
     } catch {
       payload = null;
+    }
+
+    const payloadCode =
+      payload && typeof payload === "object" && typeof (payload as { code?: unknown }).code === "string"
+        ? (payload as { code: string }).code
+        : null;
+
+    if (response.status === 423 && payloadCode === "device_disabled") {
+      setDeviceDisabled(true);
+      throw new ApiError("device_disabled", "Perangkat dinonaktifkan, hubungi pemilik.", {
+        status: response.status,
+      });
+    }
+
+    if (response.status === 401) {
+      if (token === getAuthToken()) markSessionExpired();
+      throw new ApiError("unauthorized", "Sesi berakhir. Silakan masuk lagi.", {
+        status: response.status,
+      });
+    }
+
+    if (response.status === 403) {
+      throw new ApiError("forbidden", "Anda tidak memiliki izin untuk mengunduh laporan.", {
+        status: response.status,
+      });
     }
 
     if (response.status >= 500 && payload === null) {

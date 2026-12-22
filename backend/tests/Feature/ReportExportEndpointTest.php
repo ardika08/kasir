@@ -6,6 +6,7 @@ use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Transaction;
 use App\Models\TransactionItem;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -17,12 +18,14 @@ class ReportExportEndpointTest extends TestCase
 
     private string $storeId;
 
+    private User $user;
+
     protected function setUp(): void
     {
         parent::setUp();
 
         $this->storeId = (string) Str::uuid();
-        $this->authenticate($this->storeId);
+        $this->user = $this->authenticate($this->storeId);
     }
 
     public function test_it_exports_a_csv_for_the_selected_period(): void
@@ -92,6 +95,73 @@ class ReportExportEndpointTest extends TestCase
             ->assertHeader('content-disposition', 'attachment; filename="kasirpro-laporan-2026-10-18.csv"');
     }
 
+    public function test_it_exports_with_a_bearer_token_and_matches_the_report_endpoints(): void
+    {
+        $coffee = $this->createProduct('Kopi Susu', 18_000);
+        $rice = $this->createProduct('Nasi Goreng', 25_000);
+
+        $this->createTransaction('2026-10-17 09:00:00', 100_000, 0, 100_000, 100_000, ['cash' => 100_000], [
+            [$coffee, 2, 50_000, 0, 100_000],
+        ]);
+        $this->createTransaction('2026-10-17 15:00:00', 50_000, 5_000, 45_000, 45_000, ['qris' => 45_000], [
+            [$rice, 1, 50_000, 5_000, 45_000],
+        ]);
+        $this->createTransaction('2026-10-18 11:00:00', 50_000, 0, 50_000, 50_000, ['cash' => 30_000, 'transfer' => 20_000], [
+            [$coffee, 1, 50_000, 0, 50_000],
+        ]);
+
+        $from = '2026-10-17';
+        $to = '2026-10-18';
+        $query = http_build_query([
+            'store_id' => $this->storeId,
+            'from' => $from,
+            'to' => $to,
+        ]);
+
+        // Pakai token Bearer sungguhan seperti klien web (bukan actingAs).
+        $this->app['auth']->forgetGuards();
+        $token = $this->user->createToken('export-test')->plainTextToken;
+
+        $summaryResponse = $this->withToken($token)
+            ->getJson('/api/reports/summary?'.$query)
+            ->assertOk();
+        $topResponse = $this->withToken($token)
+            ->getJson('/api/reports/top-products?'.$query)
+            ->assertOk();
+
+        $exportResponse = $this->withToken($token)
+            ->withHeader('X-Device-Id', 'test-device-export')
+            ->get($this->url($from, $to));
+
+        $exportResponse->assertOk();
+        $content = $exportResponse->getContent();
+
+        $summary = $summaryResponse->json('data.summary');
+        $this->assertStringContainsString('Transaksi,'.$summary['transactions_count'], $content);
+        $this->assertStringContainsString('Omzet,'.$this->amount((float) $summary['total']), $content);
+        $this->assertStringContainsString('Uang Masuk,'.$this->amount((float) $summary['cash_in']), $content);
+
+        $this->assertStringContainsString(
+            'Rata-rata per Transaksi,'.$this->amount((float) $summary['total'] / $summary['transactions_count']),
+            $content,
+        );
+
+        foreach ($topResponse->json('data') as $index => $product) {
+            $row = ($index + 1).','.$this->csvCell($product['product_name']).','
+                .$product['qty_sold'].','.($product['unit_name'] ?? '').','
+                .$this->amount((float) $product['net_sales']);
+            $this->assertStringContainsString($row, $content);
+        }
+    }
+
+    public function test_it_rejects_export_without_a_token(): void
+    {
+        $this->app['auth']->forgetGuards();
+
+        $this->getJson($this->url('2026-10-17', '2026-10-18'))
+            ->assertUnauthorized();
+    }
+
     public function test_it_validates_export_parameters(): void
     {
         $this->getJson('/api/reports/export')
@@ -101,6 +171,22 @@ class ReportExportEndpointTest extends TestCase
         $this->getJson($this->url('2026-10-18', '2026-10-17'))
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['to']);
+    }
+
+    private function amount(float $value): string
+    {
+        return fmod($value, 1.0) === 0.0
+            ? (string) (int) $value
+            : number_format($value, 2, '.', '');
+    }
+
+    private function csvCell(string $value): string
+    {
+        if (preg_match('/[",\r\n;]/', $value) === 1) {
+            return '"'.str_replace('"', '""', $value).'"';
+        }
+
+        return $value;
     }
 
     private function url(string $from, string $to): string

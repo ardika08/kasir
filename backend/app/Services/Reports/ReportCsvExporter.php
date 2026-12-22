@@ -31,6 +31,12 @@ class ReportCsvExporter
             $this->row(['Subtotal', $this->amount($summary['subtotal'])]),
             $this->row(['Diskon', $this->amount($summary['discount_total'])]),
             $this->row(['Omzet', $this->amount($summary['total'])]),
+            $this->row([
+                'Rata-rata per Transaksi',
+                $summary['transactions_count'] > 0
+                    ? $this->amount($summary['total'] / $summary['transactions_count'])
+                    : '-',
+            ]),
             $this->row(['Uang Masuk', $this->amount($summary['cash_in'])]),
             '',
             $this->row(['Pembayaran per Metode']),
@@ -66,7 +72,13 @@ class ReportCsvExporter
 
         $lines[] = '';
         $lines[] = $this->row(['Produk Terlaris']);
-        $lines[] = $this->row(['Peringkat', 'Produk', 'Jumlah Terjual', 'Satuan', 'Omzet']);
+        $lines[] = $this->row([
+            'Peringkat',
+            'Produk',
+            'Jumlah Terjual',
+            'Satuan',
+            'Nilai Produk Terjual (sebelum diskon pesanan)',
+        ]);
 
         foreach ($topProducts->values() as $index => $product) {
             $lines[] = $this->row([

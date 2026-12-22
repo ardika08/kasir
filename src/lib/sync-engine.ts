@@ -522,6 +522,7 @@ async function pullCatalog(): Promise<void> {
   const suppliers = new Map<string, ApiSupplier>();
   const products = new Map<string, ApiProduct>();
   const openBills = new Map<string, ApiOpenBill>();
+  const pulledTransactions: Array<Record<string, unknown>> = [];
   let since: string | undefined;
   let pages = 0;
   let exhausted = false;
@@ -533,6 +534,12 @@ async function pullCatalog(): Promise<void> {
       limit: 200,
     });
     assertSameStore(sessionStoreId);
+
+    for (const transaction of response.data.transactions ?? []) {
+      if (transaction && typeof transaction === "object") {
+        pulledTransactions.push(transaction as Record<string, unknown>);
+      }
+    }
 
     for (const unit of response.data.units ?? []) {
       if (unit?.id && !units.has(unit.id)) {
@@ -578,6 +585,78 @@ async function pullCatalog(): Promise<void> {
   });
   applyPulledCatalog([...products.values()], state, { fullSnapshot: exhausted });
   applyPulledOpenBills([...openBills.values()]);
+
+  if (pulledTransactions.length > 0) {
+    // Status transaksi (mis. dibatalkan di perangkat lain) ikut memperbarui cache riwayat.
+    const { loadCachedDetail, mergeTransactionsCache, saveCachedDetail } = await import(
+      "./transactions-api"
+    );
+    const summaries: Parameters<typeof mergeTransactionsCache>[0] = [];
+
+    for (const raw of pulledTransactions) {
+      if (raw.deleted_at || raw.is_sample === true) continue;
+      const id = typeof raw.id === "string" ? raw.id : "";
+      if (!id) continue;
+
+      const rawStatus = raw.status;
+      const status: "completed" | "open" | "voided" =
+        rawStatus === "voided" || rawStatus === "open" ? rawStatus : "completed";
+      const items = Array.isArray(raw.items)
+        ? (raw.items as Array<{ qty?: unknown }>)
+        : [];
+      const payments = Array.isArray(raw.payments)
+        ? (raw.payments as Array<{ method?: unknown }>)
+        : [];
+      const paymentMethods: Array<"cash" | "qris" | "transfer" | "card"> = [];
+      for (const payment of payments) {
+        const method = payment.method;
+        if (
+          (method === "cash" ||
+            method === "qris" ||
+            method === "transfer" ||
+            method === "card") &&
+          !paymentMethods.includes(method)
+        ) {
+          paymentMethods.push(method);
+        }
+      }
+      const total = Number(raw.total);
+      const customerName =
+        typeof raw.customer_name === "string" && raw.customer_name.trim() !== ""
+          ? raw.customer_name
+          : null;
+
+      summaries.push({
+        id,
+        number: typeof raw.transaction_number === "string" ? raw.transaction_number : "",
+        occurredAt: typeof raw.occurred_at === "string" ? raw.occurred_at : "",
+        customerName,
+        cashierName:
+          typeof raw.cashier_name === "string" && raw.cashier_name.trim() !== ""
+            ? raw.cashier_name
+            : null,
+        status,
+        total: Number.isFinite(total) ? total : 0,
+        itemCount: items.reduce((sum, item) => sum + Number(item.qty ?? 0), 0),
+        paymentMethods,
+        syncState: "synced",
+        isLocal: false,
+      });
+
+      const cached = loadCachedDetail(id);
+      if (cached.detail) {
+        saveCachedDetail(id, {
+          ...cached.detail,
+          status,
+          total: Number.isFinite(total) ? total : cached.detail.total,
+          voidedAt: typeof raw.voided_at === "string" ? raw.voided_at : null,
+          voidReason: typeof raw.void_reason === "string" ? raw.void_reason : null,
+        });
+      }
+    }
+
+    mergeTransactionsCache(summaries);
+  }
 }
 
 function validationMessage(error: ApiError): string {

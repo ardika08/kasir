@@ -10,12 +10,14 @@ export function useSyncQueue() {
 
   const pendingItems = items.filter((item) => item.status !== "failed");
   const failedItems = items.filter((item) => item.status === "failed");
+  const pendingTransactionCount = pendingItems.filter((item) => item.type === "transaction").length;
 
   return {
     items,
     pendingItems,
     failedItems,
     pendingCount: pendingItems.length,
+    pendingTransactionCount,
     failedCount: failedItems.length,
   };
 }

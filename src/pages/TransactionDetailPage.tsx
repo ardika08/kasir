@@ -1,14 +1,18 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ArrowLeft, ReceiptText } from "lucide-react";
+import { ArrowLeft, Ban, ReceiptText } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import PaymentMethodLabel, {
   paymentMethodOptions,
 } from "../components/transactions/PaymentMethodLabel";
 import StatusBadge from "../components/transactions/StatusBadge";
 import SyncStatusBadge from "../components/transactions/SyncStatusBadge";
+import VoidTransactionDialog from "../components/transactions/VoidTransactionDialog";
+import Toast from "../components/ui/Toast";
+import { useCurrentUser } from "../context/CurrentUserContext";
 import { useSyncQueue } from "../hooks/useSyncQueue";
 import { ApiError } from "../lib/api";
 import { formatDateTime, formatNumber, formatQty, formatRupiah } from "../lib/format";
+import { useOnlineStatus } from "../lib/hooks";
 import { translateSyncError } from "../lib/sync-errors";
 import {
   describeTransactionError,
@@ -16,6 +20,7 @@ import {
   findLocalQueuedDetail,
   loadCachedDetail,
   saveCachedDetail,
+  voidTransaction,
   type TransactionDetail,
 } from "../lib/transactions-api";
 
@@ -43,19 +48,48 @@ function BackLink() {
   return (
     <Link
       to="/riwayat"
-      className="inline-flex w-fit items-center gap-1.5 text-[14px] font-medium text-muted transition-colors hover:text-brand"
+      className="inline-flex h-11 w-fit items-center gap-1.5 text-[14px] font-medium text-muted transition-colors hover:text-brand"
     >
-      <ArrowLeft className="size-4" />
+      <ArrowLeft className="size-4" aria-hidden />
       Riwayat Transaksi
     </Link>
   );
 }
 
+function describeVoidError(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.kind === "offline") {
+      return "Pembatalan membutuhkan koneksi ke server. Sambungkan perangkat lalu coba lagi.";
+    }
+    if (error.kind === "timeout" || error.kind === "network") {
+      return "Tidak dapat terhubung ke server. Pembatalan belum tersimpan.";
+    }
+    return error.message;
+  }
+
+  return "Transaksi gagal dibatalkan.";
+}
+
 export default function TransactionDetailPage() {
   const { transactionId } = useParams();
+  const { role } = useCurrentUser();
+  const online = useOnlineStatus();
   const { items: queueItems } = useSyncQueue();
   const [retryTick, setRetryTick] = useState(0);
   const [state, setState] = useState<DetailState>({ kind: "loading" });
+  const [voidOpen, setVoidOpen] = useState(false);
+  const [voiding, setVoiding] = useState(false);
+  const [voidError, setVoidError] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ tone: "success" | "error"; message: string } | null>(
+    null,
+  );
+  const canVoid = role === "owner" || role === "admin";
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 3800);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
   const localDetail = useMemo(
     () => (transactionId ? findLocalQueuedDetail(transactionId, queueItems) : null),
@@ -178,8 +212,42 @@ export default function TransactionDetailPage() {
   }
 
   const { detail: transaction, source, message } = state;
-  const paymentMethod = transaction.paymentMethods[0] ?? null;
   const isFailedSync = transaction.syncState === "failed";
+  const itemDiscountTotal = Math.max(
+    0,
+    transaction.itemDiscountTotal ??
+      transaction.discountTotal - transaction.orderDiscountAmount,
+  );
+  const orderDiscountAmount = Math.max(0, transaction.orderDiscountAmount);
+  const voidDisabledReason =
+    transaction.status === "open"
+      ? "Open Bill belum dibayar dan tidak dapat dibatalkan."
+      : transaction.isLocal
+        ? "Transaksi yang belum tersinkron ke server tidak dapat dibatalkan."
+        : !online
+          ? "Pembatalan membutuhkan koneksi ke server. Sambungkan perangkat lalu coba lagi."
+          : null;
+
+  const handleVoid = async (reason: string) => {
+    if (!transactionId || voiding) return;
+
+    setVoiding(true);
+    setVoidError(null);
+    try {
+      const updated = await voidTransaction(transactionId, reason);
+      saveCachedDetail(transactionId, updated);
+      setState({ kind: "ready", detail: updated, source: "server" });
+      setVoidOpen(false);
+      setToast({
+        tone: "success",
+        message: "Transaksi dibatalkan. Stok produk sudah dikembalikan.",
+      });
+    } catch (error) {
+      setVoidError(describeVoidError(error));
+    } finally {
+      setVoiding(false);
+    }
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -212,15 +280,58 @@ export default function TransactionDetailPage() {
               Struk Digital
             </Link>
           )}
-          <Link
-            to="/riwayat"
-            className="inline-flex h-11 items-center gap-1.5 rounded-[6px] border border-line px-4 text-[14px] font-semibold text-foreground transition-colors hover:bg-surface-muted"
-          >
-            <ArrowLeft className="size-4" aria-hidden />
-            Kembali
-          </Link>
+          {canVoid && transaction.status !== "voided" && (
+            <button
+              type="button"
+              disabled={voidDisabledReason !== null}
+              title={voidDisabledReason ?? undefined}
+              onClick={() => {
+                setVoidError(null);
+                setVoidOpen(true);
+              }}
+              className="inline-flex h-11 items-center gap-1.5 rounded-[6px] border border-danger/40 px-4 text-[14px] font-semibold text-danger transition-colors hover:bg-danger-soft disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Ban className="size-4" aria-hidden />
+              Batalkan Transaksi
+            </button>
+          )}
         </div>
       </div>
+
+      {canVoid && transaction.status !== "voided" && voidDisabledReason && (
+        <p
+          role="status"
+          className="rounded-[6px] border border-warning/30 bg-warning-soft px-3 py-2.5 text-[13px] leading-relaxed text-muted"
+        >
+          {voidDisabledReason}
+        </p>
+      )}
+
+      {transaction.status === "voided" && (
+        <section
+          aria-label="Pembatalan transaksi"
+          className="rounded-[6px] border border-danger/30 bg-danger-soft px-4 py-3"
+        >
+          <p className="text-[14px] font-bold text-danger">Transaksi Dibatalkan</p>
+          <dl className="mt-2 grid gap-x-4 gap-y-1.5 text-[13px] sm:grid-cols-[9.5rem_minmax(0,1fr)]">
+            <dt className="text-muted">Dibatalkan oleh</dt>
+            <dd className="font-semibold text-foreground">
+              {transaction.voidedByName ?? "—"}
+            </dd>
+            <dt className="text-muted">Waktu pembatalan</dt>
+            <dd className="font-semibold text-foreground">
+              {transaction.voidedAt ? formatDateTime(transaction.voidedAt) : "—"}
+            </dd>
+            <dt className="text-muted">Alasan</dt>
+            <dd className="font-semibold text-foreground">
+              {transaction.voidReason ?? "—"}
+            </dd>
+          </dl>
+          <p className="mt-2 text-[13px] leading-relaxed text-muted">
+            Transaksi ini tidak dihitung dalam omzet. Stok produk sudah dikembalikan.
+          </p>
+        </section>
+      )}
 
       {source === "cache" && (
         <div
@@ -280,7 +391,7 @@ export default function TransactionDetailPage() {
               />
               <InfoRow
                 label="Metode Bayar"
-                value={<PaymentMethodLabel method={paymentMethod} />}
+                value={<PaymentMethodLabel methods={transaction.paymentMethods} />}
               />
             </dl>
           </section>
@@ -294,7 +405,7 @@ export default function TransactionDetailPage() {
                   {transaction.items.length} produk
                 </p>
               </div>
-              <ReceiptText className="size-5 text-brand" aria-hidden />
+              <ReceiptText className="size-5 text-muted" aria-hidden />
             </div>
 
             <ul className="divide-y divide-line">
@@ -334,13 +445,6 @@ export default function TransactionDetailPage() {
                 );
               })}
             </ul>
-
-            <div className="flex items-center justify-between border-t border-line px-4 py-2.5">
-              <span className="text-[13px] text-muted">Subtotal item</span>
-              <span className="text-[14px] font-bold tabular">
-                {formatRupiah(transaction.subtotal)}
-              </span>
-            </div>
           </section>
         </div>
 
@@ -359,11 +463,28 @@ export default function TransactionDetailPage() {
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-3 py-2.5">
-                <dt className="text-[13px] text-muted">Diskon</dt>
+                <dt className="text-[13px] text-muted">Diskon item</dt>
                 <dd className="text-[14px] font-semibold tabular">
-                  {transaction.discountTotal > 0 ? (
+                  {itemDiscountTotal > 0 ? (
                     <span className="text-success">
-                      −{formatRupiah(transaction.discountTotal)}
+                      −{formatRupiah(itemDiscountTotal)}
+                    </span>
+                  ) : (
+                    "—"
+                  )}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3 py-2.5">
+                <dt className="text-[13px] text-muted">
+                  Diskon pesanan
+                  {transaction.orderDiscountType === "percent" &&
+                    transaction.orderDiscountValue !== null &&
+                    ` (${formatNumber(transaction.orderDiscountValue, 2)}%)`}
+                </dt>
+                <dd className="text-[14px] font-semibold tabular">
+                  {orderDiscountAmount > 0 ? (
+                    <span className="text-success">
+                      −{formatRupiah(orderDiscountAmount)}
                     </span>
                   ) : (
                     "—"
@@ -386,11 +507,17 @@ export default function TransactionDetailPage() {
                 <div className="mt-2 rounded-[6px] border border-warning/30 bg-warning-soft px-3 py-2.5">
                   <p className="text-[13px] font-semibold text-warning">Belum dibayar</p>
                   <p className="mt-0.5 text-[13px] leading-relaxed text-muted">
-                    Tagihan ini masih tersimpan sebagai Open Bill.
+                    Tagihan ini masih tersimpan sebagai Open Bill dan belum dapat
+                    dibatalkan.
                   </p>
                 </div>
               ) : (
-                <div className="mt-2 divide-y divide-line">
+                <div
+                  className={[
+                    "mt-2 divide-y divide-line",
+                    transaction.status === "voided" ? "opacity-60" : "",
+                  ].join(" ")}
+                >
                   {transaction.payments.map((payment, index) => {
                     const option = paymentMethodOptions[payment.method];
                     const Icon = option.icon;
@@ -441,9 +568,9 @@ export default function TransactionDetailPage() {
               )}
             </div>
 
-            {transaction.status === "voided" && (
-              <p className="mt-3 rounded-[6px] border border-danger/30 bg-danger-soft px-3 py-2 text-[13px] leading-relaxed text-danger">
-                Transaksi ini dibatalkan dan tidak dihitung dalam omzet.
+            {transaction.status === "voided" && transaction.payments.length > 0 && (
+              <p className="mt-2 text-[13px] leading-relaxed text-muted">
+                Pembayaran di atas tidak berlaku karena transaksi dibatalkan.
               </p>
             )}
 
@@ -470,6 +597,22 @@ export default function TransactionDetailPage() {
           </section>
         </aside>
       </div>
+
+      {voidOpen && (
+        <VoidTransactionDialog
+          transactionNumber={transaction.number}
+          submitting={voiding}
+          error={voidError}
+          onClose={() => {
+            if (voiding) return;
+            setVoidOpen(false);
+            setVoidError(null);
+          }}
+          onConfirm={handleVoid}
+        />
+      )}
+
+      {toast && <Toast tone={toast.tone} message={toast.message} />}
     </div>
   );
 }

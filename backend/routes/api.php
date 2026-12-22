@@ -23,6 +23,7 @@ use App\Http\Controllers\Api\TransactionReceiptController;
 use App\Http\Controllers\Api\UnitController;
 use App\Http\Controllers\Api\UpdateOrderStatusController;
 use App\Http\Controllers\Api\UserController;
+use App\Http\Controllers\Api\VoidTransactionController;
 use Illuminate\Support\Facades\Route;
 
 // Publik: katalog pelanggan dan pemesanan. Tidak ada endpoint staf yang publik.
@@ -126,6 +127,9 @@ Route::middleware(['auth:sanctum', 'active', 'device', 'store.scope'])->group(fu
     });
 
     Route::middleware('role:'.implode(',', ['owner', 'admin']))->group(function () {
+        Route::post('/transactions/{transaction}/void', VoidTransactionController::class)
+            ->name('api.transactions.void');
+
         Route::get('/reports/summary', ReportSummaryController::class)
             ->name('api.reports.summary');
         Route::get('/reports/top-products', ReportTopProductsController::class)

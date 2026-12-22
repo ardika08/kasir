@@ -35,10 +35,18 @@ class TransactionListController extends Controller
         }
 
         if ($keyword !== '') {
-            $base->where(function ($query) use ($keyword) {
+            $isUmum = mb_strtolower($keyword) === 'umum';
+
+            $base->where(function ($query) use ($keyword, $isUmum) {
                 $query->whereLike('transaction_number', "%{$keyword}%")
-                    ->orWhereLike('customer_name', "%{$keyword}%")
-                    ->orWhereLike('cashier_name', "%{$keyword}%");
+                    ->orWhereLike('customer_name', "%{$keyword}%");
+
+                if ($isUmum) {
+                    $query->orWhere(function ($inner) {
+                        $inner->whereNull('customer_name')
+                            ->orWhereRaw("TRIM(COALESCE(customer_name, '')) = ''");
+                    });
+                }
             });
         }
 

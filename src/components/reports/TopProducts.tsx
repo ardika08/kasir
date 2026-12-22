@@ -7,18 +7,27 @@ type TopProductsProps = {
   range: DateRange;
   products: ReportTopProduct[];
   loading?: boolean;
-  localCount?: number;
 };
+
+function unitLabel(product: ReportTopProduct): string {
+  return product.unit?.trim() || "tanpa satuan";
+}
 
 export default function TopProducts({
   range,
   products,
   loading = false,
-  localCount = 0,
 }: TopProductsProps) {
   const sorted = [...products].sort((a, b) => b.qty - a.qty);
   const totalRevenue = sorted.reduce((total, product) => total + product.netSales, 0);
-  const totalQty = sorted.reduce((total, product) => total + product.qty, 0);
+  const qtyByUnit = new Map<string, number>();
+  for (const product of sorted) {
+    const unit = unitLabel(product);
+    qtyByUnit.set(unit, (qtyByUnit.get(unit) ?? 0) + product.qty);
+  }
+  const qtySummary = [...qtyByUnit.entries()]
+    .map(([unit, qty]) => `${formatNumber(qty, 3)} ${unit}`)
+    .join(" · ");
 
   return (
     <section
@@ -29,18 +38,18 @@ export default function TopProducts({
         <div className="min-w-0">
           <h2 className="text-[16px] font-bold leading-tight">Produk Terlaris</h2>
           <p className="mt-0.5 text-[13px] text-muted">
-            {formatNumber(totalQty, 3)} terjual ·{" "}
+            {sorted.length > 0 ? `${sorted.length} produk · ${qtySummary} · ` : ""}
             {range.start === range.end ? "hari ini" : "periode ini"}
           </p>
-          {localCount > 0 && (
-            <p className="mt-0.5 text-[12px] font-medium text-warning">
-              Termasuk {formatNumber(localCount)} transaksi belum terkirim
-            </p>
-          )}
         </div>
-        <p className="shrink-0 text-[13px] font-semibold text-muted tabular">
-          {formatRupiah(totalRevenue)}
-        </p>
+        {sorted.length > 0 && (
+          <div className="shrink-0 text-right">
+            <p className="text-[12px] text-muted">Nilai produk terjual</p>
+            <p className="text-[13px] font-semibold text-muted tabular">
+              {formatRupiah(totalRevenue)}
+            </p>
+          </div>
+        )}
       </div>
 
       {loading && sorted.length === 0 ? (
@@ -68,7 +77,7 @@ export default function TopProducts({
                   </span>
                   <p className="min-w-0 truncate text-[15px] font-medium">{product.name}</p>
                   <p className="shrink-0 text-[13px] text-muted tabular">
-                    {formatNumber(product.qty, 3)} {product.unit ?? ""}
+                    {formatNumber(product.qty, 3)} {unitLabel(product)}
                   </p>
                   <p className="shrink-0 text-right text-[15px] font-bold tabular text-brand">
                     {formatRupiah(product.netSales)}
@@ -79,10 +88,7 @@ export default function TopProducts({
           </ul>
 
           <p className="border-t border-line py-2.5 text-[13px] text-muted">
-            Omzet dari {sorted.length} produk terlaris:{" "}
-            <span className="font-semibold text-foreground tabular">
-              {formatRupiah(totalRevenue)}
-            </span>
+            Nilai produk terjual dihitung setelah diskon item dan sebelum diskon pesanan.
           </p>
         </>
       )}

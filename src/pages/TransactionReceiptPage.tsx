@@ -9,7 +9,7 @@ import Toast from "../components/ui/Toast";
 import { useSyncQueue } from "../hooks/useSyncQueue";
 import { ApiError } from "../lib/api";
 import { copyToClipboard } from "../lib/clipboard";
-import { formatDateTime, formatQty, formatRupiah } from "../lib/format";
+import { formatDateTime, formatNumber, formatQty, formatRupiah } from "../lib/format";
 import { translateSyncError } from "../lib/sync-errors";
 import {
   describeTransactionError,
@@ -50,26 +50,51 @@ function buildReceiptText(receipt: ReceiptData): string {
   lines.push(`Pelanggan: ${transaction.customerName ?? "Umum"}`);
   lines.push("");
 
+  const itemDiscountTotal = Math.max(
+    0,
+    transaction.itemDiscountTotal ??
+      transaction.discountTotal - transaction.orderDiscountAmount,
+  );
+  const orderDiscountAmount = Math.max(0, transaction.orderDiscountAmount);
+
   transaction.items.forEach((item) => {
     lines.push(item.name);
     lines.push(
       `  ${formatQty(item.qty, item.unit)} × ${formatRupiah(item.unitPrice)} = ${formatRupiah(item.grossAmount)}`,
     );
     if (item.discountAmount > 0) {
-      lines.push(`  Potongan −${formatRupiah(item.discountAmount)}`);
+      const percent =
+        item.discountType === "percent" && item.discountValue !== null
+          ? ` ${formatNumber(item.discountValue, 2)}%`
+          : "";
+      lines.push(`  Potongan${percent} −${formatRupiah(item.discountAmount)}`);
     }
   });
 
   lines.push("");
-  if (transaction.orderDiscountAmount > 0) {
-    lines.push(`Diskon pesanan: −${formatRupiah(transaction.orderDiscountAmount)}`);
+  lines.push(`Subtotal: ${formatRupiah(transaction.subtotal)}`);
+  if (itemDiscountTotal > 0) {
+    lines.push(`Diskon item: −${formatRupiah(itemDiscountTotal)}`);
+  }
+  if (orderDiscountAmount > 0) {
+    const percent =
+      transaction.orderDiscountType === "percent" &&
+      transaction.orderDiscountValue !== null
+        ? ` (${formatNumber(transaction.orderDiscountValue, 2)}%)`
+        : "";
+    lines.push(`Diskon pesanan${percent}: −${formatRupiah(orderDiscountAmount)}`);
   }
   lines.push(`Total: ${formatRupiah(transaction.total)}`);
 
+  if (transaction.status === "voided") {
+    lines.push("Status: DIBATALKAN");
+    if (transaction.voidedByName) lines.push(`Dibatalkan oleh: ${transaction.voidedByName}`);
+    if (transaction.voidedAt) lines.push(`Waktu pembatalan: ${formatDateTime(transaction.voidedAt)}`);
+    if (transaction.voidReason) lines.push(`Alasan: ${transaction.voidReason}`);
+  }
+
   if (transaction.payments.length === 0) {
-    lines.push(
-      transaction.status === "voided" ? "Status: DIBATALKAN" : "Status: BELUM DIBAYAR",
-    );
+    if (transaction.status !== "voided") lines.push("Status: BELUM DIBAYAR");
   } else {
     transaction.payments.forEach((payment) => {
       const label = paymentMethodOptions[payment.method].label;
@@ -94,7 +119,6 @@ function buildReceiptText(receipt: ReceiptData): string {
   if (watermark) {
     lines.push(`${watermark.brand} — ${watermark.tagline}`);
   }
-  lines.push("— via KasirPro");
 
   return lines.join("\n");
 }
@@ -193,7 +217,7 @@ export default function TransactionReceiptPage() {
       <div className="flex flex-col gap-4">
         <Link
           to="/riwayat"
-          className="inline-flex w-fit items-center gap-1.5 text-[14px] font-medium text-muted transition-colors hover:text-brand"
+          className="inline-flex h-11 w-fit items-center gap-1.5 text-[14px] font-medium text-muted transition-colors hover:text-brand"
         >
           <ArrowLeft className="size-4" />
           Riwayat Transaksi
@@ -213,7 +237,7 @@ export default function TransactionReceiptPage() {
       <div className="flex flex-col gap-4">
         <Link
           to="/riwayat"
-          className="inline-flex w-fit items-center gap-1.5 text-[14px] font-medium text-muted transition-colors hover:text-brand"
+          className="inline-flex h-11 w-fit items-center gap-1.5 text-[14px] font-medium text-muted transition-colors hover:text-brand"
         >
           <ArrowLeft className="size-4" />
           Riwayat Transaksi
@@ -241,7 +265,7 @@ export default function TransactionReceiptPage() {
       <div className="flex flex-col gap-4">
         <Link
           to="/riwayat"
-          className="inline-flex w-fit items-center gap-1.5 text-[14px] font-medium text-muted transition-colors hover:text-brand"
+          className="inline-flex h-11 w-fit items-center gap-1.5 text-[14px] font-medium text-muted transition-colors hover:text-brand"
         >
           <ArrowLeft className="size-4" />
           Riwayat Transaksi
@@ -320,7 +344,7 @@ export default function TransactionReceiptPage() {
         <div>
           <Link
             to={`/riwayat/${transaction.id}`}
-            className="inline-flex w-fit items-center gap-1.5 text-[14px] font-medium text-muted transition-colors hover:text-brand"
+            className="inline-flex h-11 w-fit items-center gap-1.5 text-[14px] font-medium text-muted transition-colors hover:text-brand"
           >
             <ArrowLeft className="size-4" />
             Detail Transaksi
@@ -341,13 +365,6 @@ export default function TransactionReceiptPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Link
-            to={`/riwayat/${transaction.id}`}
-            className="inline-flex h-11 items-center gap-1.5 rounded-[6px] border border-line px-4 text-[14px] font-semibold text-foreground transition-colors hover:bg-surface-muted"
-          >
-            <ArrowLeft className="size-4" aria-hidden />
-            Kembali
-          </Link>
           <button
             type="button"
             onClick={handlePrint}
@@ -435,6 +452,18 @@ export default function TransactionReceiptPage() {
           </p>
         )}
 
+        {transaction.status === "voided" && (
+          <div className="mt-2 space-y-0.5 rounded-[4px] border border-black/25 px-2 py-1.5 text-[12px] text-black/75">
+            {transaction.voidedByName && (
+              <p>Dibatalkan oleh: {transaction.voidedByName}</p>
+            )}
+            {transaction.voidedAt && (
+              <p>Waktu: {formatDateTime(transaction.voidedAt)}</p>
+            )}
+            {transaction.voidReason && <p>Alasan: {transaction.voidReason}</p>}
+          </div>
+        )}
+
         <div className="mt-2.5 space-y-1 text-[13px]">
           <MetaRow label="No" value={transaction.number} />
           <MetaRow label="Tanggal" value={formatDateTime(transaction.occurredAt)} />
@@ -452,7 +481,11 @@ export default function TransactionReceiptPage() {
                 <span className="tabular">
                   {formatQty(item.qty, item.unit)} × {formatRupiah(item.unitPrice)}
                   {item.discountAmount > 0 &&
-                    ` · diskon −${formatRupiah(item.discountAmount)}`}
+                    ` · diskon${
+                      item.discountType === "percent" && item.discountValue !== null
+                        ? ` ${formatNumber(item.discountValue, 2)}%`
+                        : ""
+                    } −${formatRupiah(item.discountAmount)}`}
                 </span>
                 <span className="shrink-0 font-semibold text-black tabular">
                   {formatRupiah(item.subtotal)}
@@ -472,10 +505,33 @@ export default function TransactionReceiptPage() {
             </dd>
           </div>
           <div className="flex items-center justify-between text-black/70">
-            <dt>Diskon</dt>
+            <dt>Diskon item</dt>
             <dd className="font-semibold tabular">
-              {transaction.discountTotal > 0
-                ? `−${formatRupiah(transaction.discountTotal)}`
+              {Math.max(
+                0,
+                transaction.itemDiscountTotal ??
+                  transaction.discountTotal - transaction.orderDiscountAmount,
+              ) > 0
+                ? `−${formatRupiah(
+                    Math.max(
+                      0,
+                      transaction.itemDiscountTotal ??
+                        transaction.discountTotal - transaction.orderDiscountAmount,
+                    ),
+                  )}`
+                : "—"}
+            </dd>
+          </div>
+          <div className="flex items-center justify-between text-black/70">
+            <dt>
+              Diskon pesanan
+              {transaction.orderDiscountType === "percent" &&
+                transaction.orderDiscountValue !== null &&
+                ` (${formatNumber(transaction.orderDiscountValue, 2)}%)`}
+            </dt>
+            <dd className="font-semibold tabular">
+              {transaction.orderDiscountAmount > 0
+                ? `−${formatRupiah(transaction.orderDiscountAmount)}`
                 : "—"}
             </dd>
           </div>
@@ -489,29 +545,36 @@ export default function TransactionReceiptPage() {
 
         <div className="my-2.5 border-t border-dashed border-black/40" />
 
-        <dl className="space-y-1 text-[13px]">
+        <dl
+          className={[
+            "space-y-1 text-[13px]",
+            transaction.status === "voided" ? "opacity-60" : "",
+          ].join(" ")}
+        >
           {transaction.payments.length === 0
             ? receiptRow(
                 "unpaid",
                 "Status",
-                <span className="text-black">Belum dibayar</span>,
+                <span className="text-black">
+                  {transaction.status === "voided" ? "Dibatalkan" : "Belum dibayar"}
+                </span>,
               )
             : transaction.payments.map((payment, index) => (
                 <div key={`${payment.method}-${index}`} className="space-y-1">
                   {receiptRow(
-                    "method",
+                    `${payment.method}-${index}-method`,
                     paymentMethodOptions[payment.method].label,
                     formatRupiah(payment.amount),
                   )}
                   {payment.method === "cash" && payment.tenderedAmount !== null &&
                     receiptRow(
-                      "tendered",
+                      `${payment.method}-${index}-tendered`,
                       "Uang diterima",
                       formatRupiah(payment.tenderedAmount),
                     )}
                   {payment.method === "cash" &&
                     receiptRow(
-                      "change",
+                      `${payment.method}-${index}-change`,
                       payment.changeAmount > 0 ? "Kembalian" : "Uang pas",
                       payment.changeAmount > 0
                         ? formatRupiah(payment.changeAmount)
@@ -520,6 +583,12 @@ export default function TransactionReceiptPage() {
                 </div>
               ))}
         </dl>
+
+        {transaction.status === "voided" && transaction.payments.length > 0 && (
+          <p className="mt-1.5 text-[12px] text-black/70">
+            Pembayaran tidak berlaku karena transaksi dibatalkan.
+          </p>
+        )}
 
         <div className="my-2.5 border-t border-dashed border-black/40" />
 

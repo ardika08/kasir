@@ -7,7 +7,6 @@ import TrendChart from "../components/reports/TrendChart";
 import Toast from "../components/ui/Toast";
 import { useSyncQueue } from "../hooks/useSyncQueue";
 import { useReportPeriod } from "../hooks/useReportPeriod";
-import { useTodaySummary } from "../hooks/useTodaySummary";
 import { useOnlineStatus } from "../lib/hooks";
 import { createRange, type DateRange } from "../lib/date-range";
 import {
@@ -28,9 +27,8 @@ type ExportToast = {
 };
 
 export default function LaporanPage() {
-  const summary = useTodaySummary();
   const online = useOnlineStatus();
-  const { pendingCount } = useSyncQueue();
+  const { pendingTransactionCount } = useSyncQueue();
   const [range, setRange] = useState<DateRange>(() => createRange("today"));
   const report = useReportPeriod(range);
   const [exporting, setExporting] = useState(false);
@@ -82,12 +80,17 @@ export default function LaporanPage() {
         const { filename, blob } = await fetchReportCsv(range);
         downloadBlobFile(filename, blob);
         setToast({ tone: "success", message: `Laporan diunduh: ${filename}` });
-      } catch {
-        const filename = exportLocalCsv();
-        setToast({
-          tone: "warning",
-          message: `Server belum bisa diekspor; laporan diunduh dari data di layar: ${filename}`,
-        });
+      } catch (error) {
+        const info = describeReportError(error);
+        if (info.kind === "offline" || info.kind === "unreachable") {
+          const filename = exportLocalCsv();
+          setToast({
+            tone: "warning",
+            message: `Server belum bisa dihubungi; laporan diunduh dari data di layar: ${filename}`,
+          });
+        } else {
+          setToast({ tone: "error", message: `Ekspor gagal: ${info.message}` });
+        }
       }
     } catch (error) {
       const info = describeReportError(error);
@@ -118,12 +121,14 @@ export default function LaporanPage() {
           type="button"
           onClick={handleExport}
           disabled={exporting || !hasReportData}
+          aria-label={exporting ? "Menyiapkan laporan…" : "Ekspor laporan"}
+          aria-busy={exporting}
           className="inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-4 text-[15px] font-semibold text-on-brand transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-45"
         >
           {exporting ? (
-            <Loader2 className="size-4 animate-spin" />
+            <Loader2 className="size-4 animate-spin" aria-hidden />
           ) : (
-            <Download className="size-4" strokeWidth={2.2} />
+            <Download className="size-4" strokeWidth={2.2} aria-hidden />
           )}
           <span className="hidden sm:inline">{exporting ? "Menyiapkan…" : "Ekspor"}</span>
         </button>
@@ -143,11 +148,11 @@ export default function LaporanPage() {
             <p className="text-[14px] font-semibold text-warning">
               {error.kind === "offline" ? "Mode offline" : error.title}
             </p>
-            <p className="mt-0.5 text-[13px] leading-relaxed text-warning/90">
+            <p className="mt-0.5 text-[13px] leading-relaxed text-warning">
               {error.message} Menampilkan laporan tersimpan
               {report.savedAt ? ` (${formatDateTime(report.savedAt)})` : ""}.
-              {pendingCount > 0
-                ? ` ${pendingCount} transaksi belum terkirim dan sudah dihitung di angka laporan.`
+              {pendingTransactionCount > 0
+                ? ` ${pendingTransactionCount} transaksi belum terkirim dan sudah dihitung di angka laporan.`
                 : ""}
             </p>
             <button
@@ -162,15 +167,15 @@ export default function LaporanPage() {
         </div>
       )}
 
-      {!error && pendingCount > 0 && (
+      {!error && pendingTransactionCount > 0 && (
         <div
           role="status"
           className="flex items-start gap-2.5 rounded-[6px] border border-warning/40 bg-warning-soft px-3.5 py-3 text-warning"
         >
           <RefreshCw className="mt-0.5 size-4 shrink-0" aria-hidden />
           <p className="text-[13px] leading-relaxed">
-            {pendingCount} transaksi belum terkirim ke server. Angka laporan sudah termasuk
-            transaksi tersebut dan akan menyatu otomatis setelah sinkronisasi.
+            {pendingTransactionCount} transaksi belum terkirim ke server. Transaksi yang masuk
+            periode ini sudah dihitung dan akan menyatu otomatis setelah sinkronisasi.
           </p>
         </div>
       )}
@@ -178,7 +183,14 @@ export default function LaporanPage() {
       <div className="flex flex-col gap-5">
         <PeriodPicker value={range} onChange={setRange} />
 
-        <TodaySummary summary={summary} />
+        <TodaySummary
+          range={range}
+          summary={data?.summary ?? null}
+          loading={report.loading}
+          hasError={error !== null && !data}
+          source={report.source}
+          savedAt={report.savedAt}
+        />
 
         {showLoadingPanel ? (
           <div
@@ -212,20 +224,19 @@ export default function LaporanPage() {
               previousDailySeries={data.previousDailySeries}
               previousMonthlySeries={data.previousMonthlySeries}
               loading={report.loading}
-              localCount={data.localCount}
             />
             <TopProducts
               range={range}
               products={data.topProducts}
               loading={report.loading}
-              localCount={data.localCount}
             />
           </div>
         ) : null}
       </div>
 
       <p className="text-center text-[12px] text-muted">
-        Laporan hanya menghitung transaksi berstatus selesai. Data contoh tidak dihitung.
+        Omzet = total belanja setelah diskon. Rata-rata per transaksi = omzet ÷ jumlah transaksi
+        selesai. Laporan hanya menghitung transaksi berstatus selesai; data contoh tidak dihitung.
       </p>
 
       {toast && <Toast tone={toast.tone} message={toast.message} />}

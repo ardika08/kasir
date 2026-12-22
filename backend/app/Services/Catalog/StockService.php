@@ -18,6 +18,8 @@ class StockService
 
     public const TYPE_INITIAL = 'initial';
 
+    public const TYPE_VOID = 'void';
+
     public function applyMovement(
         string $storeId,
         string $productId,

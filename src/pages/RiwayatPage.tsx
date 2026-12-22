@@ -44,11 +44,11 @@ type RemoteList = {
 function matchesKeyword(transaction: TransactionSummary, keyword: string): boolean {
   if (keyword === "") return true;
 
-  return (
-    transaction.number.toLowerCase().includes(keyword) ||
-    (transaction.customerName ?? "").toLowerCase().includes(keyword) ||
-    (transaction.cashierName ?? "").toLowerCase().includes(keyword)
-  );
+  const customer = (transaction.customerName ?? "").trim().toLowerCase();
+  if (transaction.number.toLowerCase().includes(keyword)) return true;
+  if (customer.includes(keyword)) return true;
+
+  return keyword === "umum" && customer === "";
 }
 
 function sortNewest(items: TransactionSummary[]): TransactionSummary[] {
@@ -369,8 +369,8 @@ export default function RiwayatPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[22px] font-bold tracking-tight">Riwayat Transaksi</h1>
-          <p className="mt-1 max-w-md text-[13px] leading-relaxed text-muted">
-            Semua penjualan tersimpan rapi dan bisa ditelusuri kapan saja.
+          <p className="mt-1 max-w-md text-pretty text-[13px] leading-relaxed text-muted">
+            Semua penjualan tersimpan rapi dan bisa ditelusuri.
           </p>
         </div>
 
@@ -426,20 +426,11 @@ export default function RiwayatPage() {
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
           <div>
             <h2 className="text-[16px] font-bold leading-tight">Daftar Transaksi</h2>
-            <p className="mt-0.5 text-[13px] text-muted">
+            <p className="mt-0.5 text-[13px] text-muted" aria-live="polite">
               {formatNumber(visibleItems.length)} dari {formatNumber(totalCount)}{" "}
               transaksi
             </p>
           </div>
-          <span className="text-[13px] font-medium text-muted" aria-live="polite">
-            {loading
-              ? "Memuat…"
-              : fetchError
-                ? "Data tersimpan"
-                : serverAligned
-                  ? "Terbaru"
-                  : "Memuat…"}
-          </span>
         </div>
 
         {showOfflineBanner && (
@@ -507,7 +498,7 @@ export default function RiwayatPage() {
           </div>
         ) : (
           <>
-            <ul className="hidden divide-y divide-line md:block">
+            <ul className="hidden divide-y divide-line xl:block">
               {visibleItems.map((transaction) => (
                 <li key={transaction.id}>
                   <Link
@@ -531,13 +522,11 @@ export default function RiwayatPage() {
                     </span>
 
                     <span className="text-[13px] text-muted tabular">
-                      {formatNumber(Math.ceil(transaction.itemCount))} barang
+                      {formatNumber(transaction.itemCount, 3)} item
                     </span>
 
-                    <span className="text-[13px] text-muted">
-                      <PaymentMethodLabel
-                        method={transaction.paymentMethods[0] ?? null}
-                      />
+                    <span className="min-w-0 text-[13px] text-muted">
+                      <PaymentMethodLabel methods={transaction.paymentMethods} />
                     </span>
 
                     <span>
@@ -564,50 +553,46 @@ export default function RiwayatPage() {
               ))}
             </ul>
 
-            <ul className="divide-y divide-line md:hidden">
+            <ul className="divide-y divide-line xl:hidden">
               {visibleItems.map((transaction) => (
                 <li key={transaction.id}>
                   <Link
                     to={`/riwayat/${transaction.id}`}
                     className="block min-h-[44px] px-4 py-3 text-left transition-colors active:bg-surface-muted focus-visible:outline-2 focus-visible:outline-brand"
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="truncate text-[15px] font-semibold tabular text-brand">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="flex min-w-0 items-baseline gap-1.5 text-[13px] text-muted">
+                        <span className="truncate text-[15px] font-semibold tabular text-brand">
                           {transaction.number}
-                        </p>
-                        <p className="mt-0.5 text-[13px] text-muted">
+                        </span>
+                        <span aria-hidden>·</span>
+                        <span className="truncate">
                           {formatDateTime(transaction.occurredAt)}
-                        </p>
-                      </div>
-                      <TransactionBadge transaction={transaction} />
+                        </span>
+                      </p>
+                      <span className="shrink-0">
+                        <TransactionBadge transaction={transaction} />
+                      </span>
                     </div>
 
-                    <div className="mt-2.5 flex items-center justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <EntryAvatar name={transaction.customerName} />
-                        <div className="min-w-0">
-                          <p className="truncate text-[15px] font-medium">
-                            {transaction.customerName ?? "Umum"}
-                          </p>
-                          <p className="mt-0.5 flex items-center gap-2 text-[13px] text-muted">
-                            <span className="tabular">
-                              {formatNumber(Math.ceil(transaction.itemCount))} barang
-                            </span>
-                            <span
-                              className="size-1.5 rounded-full bg-line"
-                              aria-hidden
-                            />
-                            <PaymentMethodLabel
-                              method={transaction.paymentMethods[0] ?? null}
-                            />
-                          </p>
-                        </div>
+                    <div className="mt-1 flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted">
+                        <span className="truncate text-[14px] font-medium text-foreground">
+                          {transaction.customerName ?? "Umum"}
+                        </span>
+                        <span aria-hidden>·</span>
+                        <span className="shrink-0 tabular">
+                          {formatNumber(transaction.itemCount, 3)} item
+                        </span>
+                        <span aria-hidden>·</span>
+                        <span className="min-w-0">
+                          <PaymentMethodLabel methods={transaction.paymentMethods} />
+                        </span>
                       </div>
 
                       <span
                         className={[
-                          "shrink-0 text-[16px] font-bold tabular",
+                          "shrink-0 text-[15px] font-bold tabular",
                           transaction.status === "voided"
                             ? "text-muted line-through"
                             : "text-foreground",
@@ -636,18 +621,12 @@ export default function RiwayatPage() {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-2.5 text-[13px] text-muted">
-          <span>
-            Menampilkan {formatNumber(visibleItems.length)} dari{" "}
-            {formatNumber(totalCount)} transaksi
-          </span>
-          <span>
-            {fetchError
-              ? "Data tersimpan di perangkat"
-              : serverAligned
-                ? "Tersimpan di server"
-                : "Memuat data terbaru…"}
-          </span>
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-4 py-2.5 text-[13px] text-muted">
+          {!fetchError && (
+            <span>
+              {serverAligned ? "Tersimpan di server" : "Memuat data terbaru…"}
+            </span>
+          )}
         </div>
       </section>
     </div>
