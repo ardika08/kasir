@@ -4,6 +4,7 @@ import { Check, Eye, EyeOff, UserPlus, X } from "lucide-react";
 import type { UserRole } from "../../data/users";
 import { roleOptions } from "../../data/users";
 import { describeUserError } from "../../lib/users-api";
+import { lockBodyScroll } from "../../lib/scroll-lock";
 
 export type NewUserValues = {
   name: string;
@@ -38,8 +39,7 @@ export default function UserFormModal({
   const nameRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const releaseScrollLock = lockBodyScroll();
     nameRef.current?.focus();
 
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -49,7 +49,7 @@ export default function UserFormModal({
     window.addEventListener("keydown", handleKeyDown);
 
     return () => {
-      document.body.style.overflow = previousOverflow;
+      releaseScrollLock();
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, [onClose]);

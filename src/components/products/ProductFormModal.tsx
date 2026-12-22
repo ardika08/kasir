@@ -1,3 +1,4 @@
+import { lockBodyScroll } from "../../lib/scroll-lock";
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { Check, ImagePlus, Loader2, Trash2, X } from "lucide-react";
@@ -113,8 +114,7 @@ export default function ProductFormModal({
       : [...categories, { id: categoryId, name: LEGACY_CATEGORY_NAMES[categoryId] ?? categoryId, sortOrder: 0 }];
 
   useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const releaseScrollLock = lockBodyScroll();
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -123,7 +123,7 @@ export default function ProductFormModal({
     window.addEventListener("keydown", handleKeyDown);
 
     return () => {
-      document.body.style.overflow = previousOverflow;
+      releaseScrollLock();
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, [onClose]);

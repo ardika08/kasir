@@ -5,6 +5,7 @@ import { roleLabels } from "../../data/users";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { ApiError, changePasswordRequest } from "../../lib/api";
 import { useOnlineStatus } from "../../lib/hooks";
+import { lockBodyScroll } from "../../lib/scroll-lock";
 
 type FieldName = "current" | "password" | "confirmation";
 type FieldErrors = Partial<Record<FieldName, string>>;
@@ -162,8 +163,7 @@ export default function AccountDialog({ onClose }: AccountDialogProps) {
   }, []);
 
   useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const releaseScrollLock = lockBodyScroll();
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -171,7 +171,7 @@ export default function AccountDialog({ onClose }: AccountDialogProps) {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => {
-      document.body.style.overflow = previousOverflow;
+      releaseScrollLock();
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, [onClose]);

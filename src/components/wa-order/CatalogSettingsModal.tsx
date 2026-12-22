@@ -9,6 +9,7 @@ import {
   updateCatalogSettings,
 } from "../../lib/public-catalog-api";
 import Switch from "../ui/Switch";
+import { lockBodyScroll } from "../../lib/scroll-lock";
 
 type CatalogSettingsModalProps = {
   store: AuthStore;
@@ -39,8 +40,7 @@ export default function CatalogSettingsModal({
       : "";
 
   useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const releaseScrollLock = lockBodyScroll();
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -49,7 +49,7 @@ export default function CatalogSettingsModal({
     window.addEventListener("keydown", handleKeyDown);
 
     return () => {
-      document.body.style.overflow = previousOverflow;
+      releaseScrollLock();
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, [onClose]);

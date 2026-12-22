@@ -169,7 +169,8 @@ export default function ProductGrid({
                   ].join(" ")}
                 >
                   {category.name}
-                  <span className="text-[13px] font-medium text-muted tabular lg:hidden xl:inline">{count}</span>
+                  {/* F22: jumlah per kategori disembunyikan di ponsel (<640px) dan tablet landscape (lg–xl) agar tab muat. */}
+                  <span className="hidden text-[13px] font-medium text-muted tabular sm:inline lg:hidden xl:inline">{count}</span>
                 </button>
               );
             })}

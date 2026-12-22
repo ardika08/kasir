@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
+import { lockBodyScroll } from "../../lib/scroll-lock";
 
 type ShortcutItem = {
   shortcut: string;
@@ -30,8 +31,7 @@ export default function ShortcutHelpDialog({ onClose }: { onClose: () => void })
   }, []);
 
   useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const releaseScrollLock = lockBodyScroll();
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -40,7 +40,7 @@ export default function ShortcutHelpDialog({ onClose }: { onClose: () => void })
     window.addEventListener("keydown", handleKeyDown);
 
     return () => {
-      document.body.style.overflow = previousOverflow;
+      releaseScrollLock();
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, [onClose]);

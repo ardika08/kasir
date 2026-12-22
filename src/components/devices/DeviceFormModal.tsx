@@ -4,6 +4,7 @@ import { Save, X } from "lucide-react";
 import { deviceTypeLabels, type StoreDevice } from "../../data/devices";
 import type { StoreUser } from "../../data/users";
 import { describeDeviceError } from "../../lib/devices-api";
+import { lockBodyScroll } from "../../lib/scroll-lock";
 
 type DeviceFormModalProps = {
   device: StoreDevice;
@@ -28,8 +29,7 @@ export default function DeviceFormModal({
   const nameRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const releaseScrollLock = lockBodyScroll();
     nameRef.current?.focus();
     nameRef.current?.select();
 
@@ -40,7 +40,7 @@ export default function DeviceFormModal({
     window.addEventListener("keydown", handleKeyDown);
 
     return () => {
-      document.body.style.overflow = previousOverflow;
+      releaseScrollLock();
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, [onClose]);

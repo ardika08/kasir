@@ -180,6 +180,26 @@
     }
   }
 
+  /*
+   * Sisa waktu toast Urungkan: garis tipis yang memendek. Berhenti saat toast
+   * disorot/difokus (animation-play-state). Reduced motion: lompat per detik,
+   * bukan gerak halus.
+   */
+  .toast-countdown {
+    transform-origin: left center;
+    animation: toast-countdown var(--toast-duration, 8000ms) linear both;
+  }
+
+  .toast-countdown[data-paused="true"] {
+    animation-play-state: paused;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .toast-countdown {
+      animation-timing-function: steps(8, end);
+    }
+  }
+
   /* Buku kas tidak memakai bayangan dekoratif: batas cukup garis rambut. */
   .card-shadow {
     box-shadow: none;
@@ -191,6 +211,15 @@
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--muted);
+  }
+}
+
+@keyframes toast-countdown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
   }
 }
 

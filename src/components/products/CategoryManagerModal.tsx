@@ -7,6 +7,7 @@ import { isCategoryServerReady } from "../../lib/category-storage";
 import { formatNumber } from "../../lib/format";
 import { useOnlineStatus } from "../../lib/hooks";
 import ConfirmDialog from "../ui/ConfirmDialog";
+import { lockBodyScroll } from "../../lib/scroll-lock";
 
 type CategoryManagerModalProps = {
   categories: CategoryOption[];
@@ -66,8 +67,7 @@ export default function CategoryManagerModal({
   }, []);
 
   useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const releaseScrollLock = lockBodyScroll();
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
@@ -82,7 +82,7 @@ export default function CategoryManagerModal({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => {
-      document.body.style.overflow = previousOverflow;
+      releaseScrollLock();
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, [onClose]);

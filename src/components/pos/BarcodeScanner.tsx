@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import type { Product } from "../../data/mock";
 import { formatNumber, formatRupiah } from "../../lib/format";
+import { lockBodyScroll } from "../../lib/scroll-lock";
 
 type ScanFeedback =
   | { kind: "success"; product: Product }
@@ -99,8 +100,7 @@ export default function BarcodeScanner({
   scanRef.current = scan;
 
   useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const releaseScrollLock = lockBodyScroll();
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -110,7 +110,7 @@ export default function BarcodeScanner({
     inputRef.current?.focus();
 
     return () => {
-      document.body.style.overflow = previousOverflow;
+      releaseScrollLock();
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, [onClose]);
@@ -189,6 +189,13 @@ export default function BarcodeScanner({
     };
   }, [mode, cameraOn]);
 
+  const switchToManual = () => {
+    setMode("manual");
+    setCameraOn(false);
+    setCameraStatus("idle");
+    window.setTimeout(() => inputRef.current?.focus(), 0);
+  };
+
   const sampleProducts = products.filter((product) => product.stock > 0).slice(0, 3);
 
   return (
@@ -233,12 +240,7 @@ export default function BarcodeScanner({
               type="button"
               role="radio"
               aria-checked={mode === "manual"}
-              onClick={() => {
-                setMode("manual");
-                setCameraOn(false);
-                setCameraStatus("idle");
-                window.setTimeout(() => inputRef.current?.focus(), 0);
-              }}
+              onClick={switchToManual}
               className={[
                 "inline-flex h-11 items-center justify-center gap-1.5 rounded-[4px] text-[14px] font-semibold transition-colors",
                 mode === "manual"
@@ -371,19 +373,31 @@ export default function BarcodeScanner({
               </div>
 
               <div className="mt-2.5 flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setCameraOn((current) => !current)}
-                  className={[
-                    "inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[6px] text-[14px] font-semibold transition-colors",
-                    cameraOn
-                      ? "border border-line bg-surface text-muted hover:text-foreground"
-                      : "bg-brand text-on-brand hover:bg-brand-strong",
-                  ].join(" ")}
-                >
-                  {cameraOn ? <CameraOff className="size-4" /> : <Camera className="size-4" />}
-                  {cameraOn ? "Matikan kamera" : "Aktifkan kamera"}
-                </button>
+                {/* F16: kamera gagal/tidak didukung — "Matikan kamera" tidak ada artinya; tawarkan jalan keluar. */}
+                {cameraStatus === "unsupported" || cameraStatus === "error" ? (
+                  <button
+                    type="button"
+                    onClick={switchToManual}
+                    className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[6px] bg-brand text-[14px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
+                  >
+                    <Keyboard className="size-4" />
+                    Pakai Input scanner
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setCameraOn((current) => !current)}
+                    className={[
+                      "inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[6px] text-[14px] font-semibold transition-colors",
+                      cameraOn
+                        ? "border border-line bg-surface text-muted hover:text-foreground"
+                        : "bg-brand text-on-brand hover:bg-brand-strong",
+                    ].join(" ")}
+                  >
+                    {cameraOn ? <CameraOff className="size-4" /> : <Camera className="size-4" />}
+                    {cameraOn ? "Matikan kamera" : "Aktifkan kamera"}
+                  </button>
+                )}
               </div>
 
               <p className="mt-2 text-center text-[13px] leading-relaxed text-muted">
@@ -410,11 +424,11 @@ export default function BarcodeScanner({
             )}
 
             {feedback?.kind === "soldout" && (
-              <div className="flex items-start gap-2 border-t border-line py-2 text-warning">
-                <TriangleAlert className="mt-0.5 size-5 shrink-0 text-warning" />
+              <div className="flex items-start gap-2 border-t border-line py-2 text-danger">
+                <TriangleAlert className="mt-0.5 size-5 shrink-0 text-danger" />
                 <div>
-                  <p className="text-[14px] font-semibold text-warning">Stok habis</p>
-                  <p className="mt-0.5 text-[13px] leading-relaxed text-warning">
+                  <p className="text-[14px] font-semibold text-danger">Stok habis</p>
+                  <p className="mt-0.5 text-[13px] leading-relaxed text-danger">
                     {feedback.product.name} tidak bisa ditambahkan. Perbarui stok lewat menu
                     Produk.
                   </p>

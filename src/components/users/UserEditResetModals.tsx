@@ -4,6 +4,7 @@ import { useFocusTrap } from "../../hooks/useFocusTrap";
 import type { StoreUser, UserRole } from "../../data/users";
 import { roleOptions } from "../../data/users";
 import { describeUserError } from "../../lib/users-api";
+import { lockBodyScroll } from "../../lib/scroll-lock";
 
 const inputClass = (hasError: boolean) =>
   [
@@ -13,8 +14,7 @@ const inputClass = (hasError: boolean) =>
 
 function useModalLifecycle(onClose: () => void) {
   useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const releaseScrollLock = lockBodyScroll();
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -22,7 +22,7 @@ function useModalLifecycle(onClose: () => void) {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => {
-      document.body.style.overflow = previousOverflow;
+      releaseScrollLock();
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, [onClose]);

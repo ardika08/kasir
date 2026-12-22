@@ -38,6 +38,10 @@ import { compareProductsByName, matchesKeyword, normalizeKeyword } from "../lib/
 import { allowsDecimalQty, isMinQty, normalizeQty, type CartLine, type LineDiscount } from "../lib/cart";
 import { RESUME_NOTICE_KEY } from "./OpenBillPage";
 import { useCurrentUser } from "../context/CurrentUserContext";
+import { lockBodyScroll } from "../lib/scroll-lock";
+
+/** Jendela Urungkan (dijeda selama toast disorot/difokus/ditekan). */
+const UNDO_TOAST_MS = 8000;
 
 type UndoSnapshot = {
   lines: CartLine[];
@@ -270,7 +274,13 @@ export default function KasirPage() {
         onClick: () => {
           const snap = undoSnapshotRef.current;
           // F1: aksi Urungkan tidak boleh terjadi selama dialog modal terbuka.
-          if (!snap || isDialogOpen()) return;
+          // F20: snapshot sudah habis → tombolnya ikut hilang, bukan klik mati.
+          if (!snap) {
+            setToast(null);
+            setToastAction(null);
+            return;
+          }
+          if (isDialogOpen()) return;
           // F2: sekali Urungkan, snapshot dibuang supaya tidak bisa dipakai dua kali.
           undoSnapshotRef.current = null;
           // F24: kembalikan bill yang dihapus ke daftar Open Bill.
@@ -348,15 +358,19 @@ export default function KasirPage() {
     decreaseQuantity(productId);
   };
 
-  useEffect(() => {
-    if (!toast) return;
+  const dismissToast = useCallback(() => {
+    setToast(null);
+    setToastAction(null);
+  }, []);
 
-    const timer = window.setTimeout(() => {
-      setToast(null);
-      setToastAction(null);
-    }, toastAction ? 8000 : 3200);
+  // Toast biasa hilang sendiri. F20: toast ber-Urungkan dihitung mundur oleh
+  // <Toast> (duration/onExpire) supaya bisa dijeda saat disorot/difokus/ditekan.
+  useEffect(() => {
+    if (!toast || toastAction) return;
+
+    const timer = window.setTimeout(dismissToast, 3200);
     return () => window.clearTimeout(timer);
-  }, [toast, toastAction]);
+  }, [toast, toastAction, dismissToast]);
 
   // F3: Urungkan hanya sah selama isi pesanan (baris/diskon pesanan/bill aktif)
   // belum berubah sejak snapshot diambil untuk aksi tanpa penggabungan (hapus baris).
@@ -860,6 +874,8 @@ export default function KasirPage() {
           shortcutHelpOpen
         }
         position="column"
+        duration={UNDO_TOAST_MS}
+        onExpire={dismissToast}
       />
     </div>
   );
@@ -876,8 +892,7 @@ function CartSheet({ children, onClose }: { children: ReactNode; onClose: () => 
   }, [sheetRef]);
 
   useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const releaseScrollLock = lockBodyScroll();
     const handleKeyDown = (event: KeyboardEvent) => {
       // Ada dialog lain di atas lembar ini (mis. Diskon): biarkan Esc menutup itu saja.
       if (event.key === "Escape" && document.querySelectorAll('[aria-modal="true"]').length <= 1) {
@@ -886,7 +901,7 @@ function CartSheet({ children, onClose }: { children: ReactNode; onClose: () => 
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => {
-      document.body.style.overflow = previousOverflow;
+      releaseScrollLock();
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, [onClose]);

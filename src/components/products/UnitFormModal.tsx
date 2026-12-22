@@ -3,6 +3,7 @@ import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { Check, X } from "lucide-react";
 import type { UnitOption } from "../../data/units";
 import type { UnitFormValues } from "../../hooks/useUnits";
+import { lockBodyScroll } from "../../lib/scroll-lock";
 
 type UnitFormModalProps = {
   unit: UnitOption | null;
@@ -28,8 +29,7 @@ export default function UnitFormModal({
   const abbreviationLocked = Boolean(unit && usageCount > 0);
 
   useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const releaseScrollLock = lockBodyScroll();
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -38,7 +38,7 @@ export default function UnitFormModal({
     window.addEventListener("keydown", handleKeyDown);
 
     return () => {
-      document.body.style.overflow = previousOverflow;
+      releaseScrollLock();
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, [onClose]);

@@ -1,5 +1,10 @@
 import { ApiError, API_BASE_URL, apiRequest } from "./api";
-import { getAuthToken, markSessionExpired, setDeviceDisabled } from "./auth-session";
+import {
+  confirmSessionValid,
+  getAuthToken,
+  markSessionExpired,
+  setDeviceDisabled,
+} from "./auth-session";
 import { getDeviceId } from "./device-identity";
 import {
   parseISODate,
@@ -808,6 +813,7 @@ export async function fetchReportCsv(range: DateRange): Promise<ReportCsvDownloa
     throw new ApiError("client", "Ekspor laporan ditolak server.", { status: response.status });
   }
 
+  confirmSessionValid(token);
   const disposition = response.headers.get("Content-Disposition") ?? "";
   const match = /filename="?([^";\r\n]+)"?/i.exec(disposition);
   const filename = match?.[1]?.trim() || defaultReportFilename(range);

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { Check, Copy, X } from "lucide-react";
 import { copyToClipboard } from "../../lib/clipboard";
+import { lockBodyScroll } from "../../lib/scroll-lock";
 
 type LoginGuideModalProps = {
   onClose: () => void;
@@ -45,8 +46,7 @@ export default function LoginGuideModal({ onClose }: LoginGuideModalProps) {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const releaseScrollLock = lockBodyScroll();
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -55,7 +55,7 @@ export default function LoginGuideModal({ onClose }: LoginGuideModalProps) {
     window.addEventListener("keydown", handleKeyDown);
 
     return () => {
-      document.body.style.overflow = previousOverflow;
+      releaseScrollLock();
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, [onClose]);

@@ -3,6 +3,7 @@ import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { Check, Phone, X } from "lucide-react";
 import type { Supplier } from "../../data/suppliers";
 import type { SupplierFormValues } from "../../hooks/useSuppliers";
+import { lockBodyScroll } from "../../lib/scroll-lock";
 
 type SupplierFormModalProps = {
   supplier: Supplier | null;
@@ -25,8 +26,7 @@ export default function SupplierFormModal({
   const [errors, setErrors] = useState<FormErrors>({});
 
   useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const releaseScrollLock = lockBodyScroll();
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -35,7 +35,7 @@ export default function SupplierFormModal({
     window.addEventListener("keydown", handleKeyDown);
 
     return () => {
-      document.body.style.overflow = previousOverflow;
+      releaseScrollLock();
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, [onClose]);

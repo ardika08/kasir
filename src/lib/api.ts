@@ -1,4 +1,5 @@
 import {
+  confirmSessionValid,
   getAuthToken,
   markSessionExpired,
   setDeviceDisabled,
@@ -447,6 +448,9 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 
   if (response.ok) {
+    // Semua rute terautentikasi berada di balik auth:sanctum + device: balasan 2xx
+    // untuk token sesi aktif membuktikan token masih berlaku.
+    if (useAuth) confirmSessionValid(token);
     return payload as T;
   }
 

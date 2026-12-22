@@ -19,6 +19,7 @@ import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { lineDiscountAmount, lineNet, type CartLine } from "../../lib/cart";
 import { formatDateTime, formatNumber, formatRupiah } from "../../lib/format";
 import { createTransactionNumber } from "../../lib/transaction-utils";
+import { lockBodyScroll } from "../../lib/scroll-lock";
 
 export type PaymentMethod = "cash" | "qris" | "transfer" | "card";
 
@@ -141,7 +142,19 @@ type PaymentModalProps = {
   onNextSale?: (firstChar: string) => void;
   /** Tampilkan "Bagi pembayaran" (default true). Pesanan WA hanya satu metode. */
   allowSplit?: boolean;
+  /** Nomor WA pembeli yang sudah diketahui (mis. Pesanan WA) untuk mengisi "Kirim WA". */
+  customerPhone?: string | null;
 };
+
+/** 08xx / 8xx / +62 / 62 → 628xx; spasi, strip, titik, dan + dibuang. */
+function normalizeWhatsAppPhone(value: string): string {
+  let digits = value.replace(/\D/g, "");
+  if (digits.startsWith("0")) digits = `62${digits.slice(1)}`;
+  else if (digits.startsWith("8")) digits = `62${digits}`;
+  return digits;
+}
+
+const WHATSAPP_ID_PATTERN = /^628[1-9]\d{6,11}$/;
 
 /** Enter "nyasar" (sisa scanner, ketuk ganda) yang datang secepat ini setelah modal terbuka diabaikan. */
 const STRAY_ENTER_MS = 400;
@@ -245,6 +258,7 @@ export default function PaymentModal({
   onClose,
   onNextSale,
   allowSplit = true,
+  customerPhone,
 }: PaymentModalProps) {
   const { store } = useCurrentUser();
   const storeName = store?.name || storeProfile.name;
@@ -274,6 +288,14 @@ export default function PaymentModal({
   const cashRef = useRef<HTMLInputElement>(null);
   const doneRef = useRef<HTMLButtonElement>(null);
   const methodRefs = useRef<Partial<Record<PaymentMethod, HTMLButtonElement | null>>>({});
+
+  // Kirim WA: nomor pembeli opsional, diisi dari data pesanan bila ada.
+  const [waPanelOpen, setWaPanelOpen] = useState(false);
+  const [waPhone, setWaPhone] = useState(() => customerPhone?.trim() ?? "");
+  const waPhoneRef = useRef<HTMLInputElement>(null);
+  const waLinkRef = useRef<HTMLAnchorElement>(null);
+  const waDigits = normalizeWhatsAppPhone(waPhone);
+  const waPhoneInvalid = waDigits !== "" && !WHATSAPP_ID_PATTERN.test(waDigits);
 
   // Bagi pembayaran: baris non-tunai dengan nominal sendiri, sisanya otomatis tunai.
   const [splitOpen, setSplitOpen] = useState(false);
@@ -443,6 +465,14 @@ export default function PaymentModal({
     cashInput.length < 5 &&
     cashWithZeros.length <= MAX_CASH_DIGITS &&
     !(Number(cashWithZeros) > total * 10 && Number(cashWithZeros) > 1_000_000);
+  // Split: aturan yang sama, tapi patokannya sisa tunai, bukan total belanja.
+  const splitCashSuggestions = buildCashSuggestions(Math.max(0, cashDue));
+  const splitCanAppendZeros =
+    cashDue > 0 &&
+    cashInput !== "" &&
+    cashInput.length < 5 &&
+    cashWithZeros.length <= MAX_CASH_DIGITS &&
+    !(Number(cashWithZeros) > cashDue * 10 && Number(cashWithZeros) > 1_000_000);
 
   const clearCashInput = () => {
     setCashInput("");
@@ -455,8 +485,7 @@ export default function PaymentModal({
   }, [result]);
 
   useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const releaseScrollLock = lockBodyScroll();
 
     const handleKeyDown = (event: KeyboardEvent) => {
       // Layar lunas: huruf/angka pertama milik pembeli berikutnya (biasanya
@@ -464,6 +493,8 @@ export default function PaymentModal({
       if (
         result &&
         onNextSale &&
+        // Ketikan di isian nomor WA milik nomor itu, bukan pembeli berikutnya.
+        !(event.target instanceof HTMLInputElement) &&
         event.key.length === 1 &&
         event.key !== " " &&
         !event.ctrlKey &&
@@ -520,7 +551,7 @@ export default function PaymentModal({
     window.addEventListener("keydown", handleKeyDown);
 
     return () => {
-      document.body.style.overflow = previousOverflow;
+      releaseScrollLock();
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, [onClose, dirty, result, onNextSale, method, nonCashOpen, splitOpen, splitConfirm, splitDirty, splitRows]);
@@ -604,6 +635,14 @@ export default function PaymentModal({
       ? "receipt-58mm"
       : "receipt-80mm";
   const watermarkHidden = (store?.plan ?? storeProfile.plan) === "premium";
+  const waHref = result
+    ? `https://wa.me/${waPhoneInvalid ? "" : waDigits}?text=${encodeURIComponent(
+        buildWhatsAppText(snapshot.lines, result, snapshot.orderDiscountAmount, {
+          name: storeName,
+          address: storeAddress,
+        }),
+      )}`
+    : undefined;
 
   return (
     <div
@@ -700,7 +739,8 @@ export default function PaymentModal({
                         ]
                       : []),
                   ])}
-                {result.method === "cash" && result.payments.length === 1 && (
+                {/* F18: uang pas sudah tampil sebagai angka penutup; baris "Uang diterima" hanya mengulang. */}
+                {result.method === "cash" && result.payments.length === 1 && result.change > 0 && (
                   <div className="flex justify-between gap-3 py-2">
                     <dt className="text-muted">Uang diterima</dt>
                     <dd className="font-semibold tabular">{formatRupiah(result.cashReceived)}</dd>
@@ -721,21 +761,81 @@ export default function PaymentModal({
                   <Printer className="size-[18px]" aria-hidden />
                   Cetak struk
                 </button>
-                <a
-                  href={`https://wa.me/?text=${encodeURIComponent(
-                    buildWhatsAppText(snapshot.lines, result, snapshot.orderDiscountAmount, {
-                      name: storeName,
-                      address: storeAddress,
-                    }),
-                  )}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex h-12 items-center justify-center gap-2 rounded-[6px] border border-line text-[15px] font-semibold transition-colors hover:bg-surface-muted"
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWaPanelOpen((open) => !open);
+                    if (!waPanelOpen) window.setTimeout(() => waPhoneRef.current?.focus(), 0);
+                  }}
+                  aria-expanded={waPanelOpen}
+                  aria-controls="wa-send-panel"
+                  className={[
+                    "inline-flex h-12 items-center justify-center gap-2 rounded-[6px] border text-[15px] font-semibold transition-colors",
+                    waPanelOpen ? "border-brand bg-brand-soft text-brand" : "border-line hover:bg-surface-muted",
+                  ].join(" ")}
                 >
                   <MessageCircle className="size-[18px]" aria-hidden />
                   Kirim WA
-                </a>
+                </button>
               </div>
+
+              {/* F19: nomor pembeli opsional. Kosong = buka WhatsApp tanpa nomor (pilih kontak di sana). */}
+              {waPanelOpen && (
+                <div id="wa-send-panel" className="mt-2 rounded-[6px] border border-line p-3">
+                  <label htmlFor="wa-buyer-phone" className="block text-[13px] font-semibold">
+                    Nomor WA pembeli <span className="font-normal text-muted">(opsional)</span>
+                  </label>
+                  <div className="mt-1.5 flex gap-2">
+                    <input
+                      ref={waPhoneRef}
+                      id="wa-buyer-phone"
+                      type="tel"
+                      inputMode="tel"
+                      autoComplete="off"
+                      value={waPhone}
+                      onChange={(event) => setWaPhone(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                          event.preventDefault();
+                          waLinkRef.current?.click();
+                        }
+                      }}
+                      placeholder="contoh 0812 3456 7890"
+                      aria-invalid={waPhoneInvalid ? true : undefined}
+                      aria-describedby={waPhoneInvalid ? "wa-buyer-phone-error" : "wa-buyer-phone-hint"}
+                      className={[
+                        "h-11 min-w-0 flex-1 rounded-[6px] border-[1.5px] bg-surface px-3 text-[16px] tabular outline-none placeholder:text-muted/70 focus:border-brand",
+                        waPhoneInvalid ? "border-danger" : "border-line",
+                      ].join(" ")}
+                    />
+                    <a
+                      ref={waLinkRef}
+                      href={waHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-disabled={waPhoneInvalid ? true : undefined}
+                      onClick={(event) => {
+                        if (waPhoneInvalid) {
+                          event.preventDefault();
+                          waPhoneRef.current?.focus();
+                        }
+                      }}
+                      className="inline-flex h-11 shrink-0 items-center justify-center rounded-[6px] bg-brand px-4 text-[15px] font-semibold text-on-brand transition-colors hover:bg-brand-strong aria-disabled:opacity-45"
+                    >
+                      Kirim
+                    </a>
+                  </div>
+                  {waPhoneInvalid ? (
+                    <p id="wa-buyer-phone-error" className="mt-1 text-[13px] font-semibold text-danger">
+                      Nomor WA tidak valid. Kosongkan untuk memilih kontak di WhatsApp.
+                    </p>
+                  ) : (
+                    <p id="wa-buyer-phone-hint" className="mt-1 text-[13px] text-muted">
+                      Kosongkan untuk memilih kontak di WhatsApp.
+                    </p>
+                  )}
+                </div>
+              )}
 
               <button
                 ref={doneRef}
@@ -897,6 +997,46 @@ export default function PaymentModal({
                       className="h-14 w-full rounded-[6px] border-[1.5px] border-foreground/80 bg-surface pl-12 pr-3 text-[24px] font-bold tabular outline-none placeholder:text-[16px] placeholder:font-normal placeholder:text-muted focus:border-brand focus-visible:outline-none disabled:cursor-not-allowed disabled:border-line disabled:bg-surface-muted"
                     />
                   </div>
+
+                  {/* F14: saran uang & chip "000" yang sama dengan langkah Tunai, dihitung dari sisa tunai. */}
+                  {cashDue > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {splitCashSuggestions.map((amount) => (
+                        <button
+                          key={amount}
+                          type="button"
+                          onClick={() => {
+                            setShortageWarning(false);
+                            setCashInput(String(amount));
+                            cashRef.current?.focus();
+                          }}
+                          className={[
+                            "h-11 rounded-[6px] border px-3 text-[15px] font-semibold tabular transition-colors",
+                            cashInput !== "" && Number(cashInput) === amount
+                              ? "border-brand bg-brand-soft text-brand"
+                              : "border-line hover:bg-surface-muted",
+                          ].join(" ")}
+                        >
+                          {formatRupiah(amount)}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (splitCanAppendZeros) {
+                            setShortageWarning(false);
+                            setCashInput(cashWithZeros.slice(0, MAX_CASH_DIGITS));
+                          }
+                          cashRef.current?.focus();
+                        }}
+                        disabled={!splitCanAppendZeros}
+                        aria-label="Tambah tiga nol"
+                        className="h-11 rounded-[6px] border border-line px-3 text-[15px] font-semibold tabular transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent"
+                      >
+                        000
+                      </button>
+                    </div>
+                  )}
 
                   <p className="sr-only" aria-live="polite">
                     {splitAnnouncement}

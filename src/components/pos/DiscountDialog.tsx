@@ -5,8 +5,9 @@ import {
   type DiscountType,
   type LineDiscount,
 } from "../../lib/cart";
-import { formatRupiah } from "../../lib/format";
+import { formatNumber, formatRupiah } from "../../lib/format";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
+import { lockBodyScroll } from "../../lib/scroll-lock";
 
 type DiscountDialogProps = {
   context: "item" | "order";
@@ -70,15 +71,13 @@ export default function DiscountDialog({
   const [nominalConfirmationValue, setNominalConfirmationValue] = useState<string | null>(null);
 
   useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
+    const releaseScrollLock = lockBodyScroll();
 
     inputRef.current?.focus();
     inputRef.current?.select();
 
     return () => {
-      document.body.style.overflow = previousOverflow;
+      releaseScrollLock();
     };
   }, []);
 
@@ -140,6 +139,12 @@ export default function DiscountDialog({
 
   const net = base - previewAmount;
   const hasExisting = Boolean(initialDiscount);
+  // F21: nilai yang sudah diubah tidak boleh hilang karena klik scrim (sama dengan Pembayaran).
+  const changed =
+    value !== (initialDiscount ? String(initialDiscount.value) : "") ||
+    (initialDiscount != null && type !== initialDiscount.type);
+  // F17: Rupiah tampil dengan titik ribuan; state tetap digit saja.
+  const displayValue = type === "nominal" && /^\d+$/.test(value) ? formatNumber(Number(value)) : value;
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -175,7 +180,7 @@ export default function DiscountDialog({
       className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-4"
       role="presentation"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget && !changed) onClose();
       }}
     >
       <form
@@ -276,14 +281,18 @@ export default function DiscountDialog({
               min={0}
               max={type === "percent" ? 100 : base}
               step={type === "percent" ? 0.5 : 500}
-              value={value}
+              value={displayValue}
               onChange={(event) => {
                 setNominalConfirmationValue(null);
-                setValue(event.target.value.replace(type === "percent" ? /[^\d.,]/g : /\D/g, ""));
+                setValue(
+                  type === "percent"
+                    ? event.target.value.replace(/[^\d.,]/g, "")
+                    : event.target.value.replace(/\D/g, "").slice(0, 12).replace(/^0+(?=\d)/, ""),
+                );
               }}
-              placeholder={type === "percent" ? "10" : "5000"}
+              placeholder={type === "percent" ? "contoh 10" : "contoh 5.000"}
               className={[
-                "h-11 w-full rounded-[6px] border bg-surface-muted text-[16px] font-semibold tabular outline-none transition-colors placeholder:text-muted focus:bg-surface focus-visible:outline-none",
+                "h-11 w-full rounded-[6px] border bg-surface-muted text-[16px] font-semibold tabular outline-none transition-colors placeholder:font-normal placeholder:text-muted/70 focus:bg-surface focus-visible:outline-none",
                 type === "nominal" ? "pl-9 pr-3" : "pl-3 pr-8",
                 error
                   ? "border-danger focus:border-danger"

@@ -582,6 +582,7 @@ export default function WaOrderDetailPage() {
           onClose={() => setPaymentOpen(false)}
           // Konversi pesanan WA di server mencatat satu metode saja.
           allowSplit={false}
+          customerPhone={detail.buyer_phone}
         />
       )}
 

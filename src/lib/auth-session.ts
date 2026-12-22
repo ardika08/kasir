@@ -5,6 +5,7 @@ const REAUTH_KEY = "kasirpro:reauth:v1";
 const DEVICE_DISABLED_KEY = "kasirpro:device-disabled:v1";
 
 const AUTH_EVENT = "kasirpro:auth-changed";
+const REVALIDATED_EVENT = "kasirpro:session-revalidated";
 
 export type AuthUser = {
   id: number;
@@ -68,6 +69,18 @@ function isSessionLike(value: unknown): value is AuthSession {
   );
 }
 
+/** savedAt hanya metadata; jangan biarkan format lama/asing (angka, kosong) merusak sesi. */
+function normalizeSavedAt(session: AuthSession): AuthSession {
+  const raw: unknown = session.savedAt;
+  if (typeof raw === "string" && raw !== "" && !Number.isNaN(Date.parse(raw))) return session;
+  const fromNumber = typeof raw === "number" && Number.isFinite(raw) ? new Date(raw) : null;
+  const savedAt =
+    fromNumber && !Number.isNaN(fromNumber.getTime())
+      ? fromNumber.toISOString()
+      : new Date().toISOString();
+  return { ...session, savedAt };
+}
+
 export function loadAuthSession(): AuthSession | null {
   if (typeof window === "undefined") return null;
   if (cached !== undefined) return cached;
@@ -79,7 +92,7 @@ export function loadAuthSession(): AuthSession | null {
       return cached;
     }
     const parsed: unknown = JSON.parse(raw);
-    cached = isSessionLike(parsed) ? parsed : null;
+    cached = isSessionLike(parsed) ? normalizeSavedAt(parsed) : null;
   } catch {
     cached = null;
   }
@@ -205,11 +218,33 @@ export function markSessionExpired(): void {
   setReauthRequired(true);
 }
 
+/**
+ * Dipanggil saat server membalas sukses (2xx) untuk permintaan terautentikasi.
+ * Bila token yang dipakai masih token sesi aktif, berarti sesi terbukti valid:
+ * hapus tanda "Perlu masuk lagi" yang basi (mis. dari 401 sementara).
+ * Token dibandingkan persis agar balasan untuk token/akun lain tidak ikut
+ * menghapus tanda milik sesi saat ini.
+ */
+export function confirmSessionValid(token: string | null): void {
+  if (!token || token !== getAuthToken()) return;
+  if (!isReauthRequired()) return;
+  setReauthRequired(false);
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(REVALIDATED_EVENT));
+}
+
+/** Didengar untuk melanjutkan sinkron saat sesi lama terbukti valid lagi (bukan login baru). */
+export function subscribeSessionRevalidated(listener: () => void): () => void {
+  if (typeof window === "undefined") return () => undefined;
+  window.addEventListener(REVALIDATED_EVENT, listener);
+  return () => window.removeEventListener(REVALIDATED_EVENT, listener);
+}
+
 export function subscribeAuth(listener: () => void): () => void {
   if (typeof window === "undefined") return () => undefined;
 
   const handleStorage = (event: StorageEvent) => {
     if (
+      event.key === null ||
       event.key === AUTH_SESSION_KEY ||
       event.key === REAUTH_KEY ||
       event.key === DEVICE_DISABLED_KEY

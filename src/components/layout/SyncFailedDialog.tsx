@@ -13,6 +13,7 @@ import {
 import { removeSyncItem, updateSyncItem, type SyncQueueItem } from "../../lib/sync-queue";
 import { triggerSync } from "../../lib/sync-engine";
 import ConfirmDialog from "../ui/ConfirmDialog";
+import { lockBodyScroll } from "../../lib/scroll-lock";
 
 type SyncFailedDialogProps = {
   onClose: () => void;
@@ -141,8 +142,7 @@ export default function SyncFailedDialog({ onClose }: SyncFailedDialogProps) {
   }, []);
 
   useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const releaseScrollLock = lockBodyScroll();
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -151,7 +151,7 @@ export default function SyncFailedDialog({ onClose }: SyncFailedDialogProps) {
     window.addEventListener("keydown", handleKeyDown);
 
     return () => {
-      document.body.style.overflow = previousOverflow;
+      releaseScrollLock();
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, [onClose]);

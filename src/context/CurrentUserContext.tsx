@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -17,6 +18,7 @@ import {
   setDeviceDisabled,
   setReauthRequired,
   subscribeAuth,
+  subscribeSessionRevalidated,
   type AuthSession,
   type AuthStore,
   type AuthUser,
@@ -50,6 +52,9 @@ type CurrentUserContextValue = {
   /** Perbarui data toko di sesi (mis. setelah pengaturan katalog disimpan). */
   updateStore: (patch: Partial<AuthStore>) => void;
 };
+
+/** Jeda minimum cek ulang tanda "Perlu masuk lagi" saat jendela difokuskan. */
+const REAUTH_RECHECK_MIN_INTERVAL_MS = 15_000;
 
 const CurrentUserContext = createContext<CurrentUserContextValue | null>(null);
 
@@ -101,9 +106,76 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // Tanda "Perlu masuk lagi" bisa basi (401 sementara, token sudah valid lagi).
+  // Cek sekali ke /auth/me saat aplikasi dibuka/fokus/online: 2xx menghapus tanda
+  // (lewat confirmSessionValid di apiRequest), 401 mempertahankannya, galat jaringan
+  // tidak mengubah apa pun. Tanpa polling: hanya dipicu event, satu permintaan sekaligus.
+  const revalidatingRef = useRef(false);
+  const startupCheckDoneRef = useRef(false);
+  const lastRevalidateAtRef = useRef(0);
+  const revalidateReauth = useCallback(async (force: boolean) => {
+    const current = loadAuthSession();
+    if (!current || !isReauthRequired() || isDeviceDisabled()) return;
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+    if (revalidatingRef.current) return;
+    const now = Date.now();
+    if (!force && now - lastRevalidateAtRef.current < REAUTH_RECHECK_MIN_INTERVAL_MS) return;
+
+    revalidatingRef.current = true;
+    lastRevalidateAtRef.current = now;
+    try {
+      const response = await fetchMe();
+      const latest = loadAuthSession();
+      if (!latest || latest.token !== current.token) return;
+      saveAuthSession({
+        ...latest,
+        user: response.data.user,
+        store: response.data.store ?? latest.store,
+        savedAt: new Date().toISOString(),
+      });
+    } catch {
+      // 401: apiRequest sudah menandai perlu masuk lagi. Offline/jaringan: biarkan.
+    } finally {
+      revalidatingRef.current = false;
+    }
+  }, []);
+
+  useEffect(() => {
+    // Sesi terbukti valid lagi tanpa login ulang: lanjutkan sinkron antrean.
+    // (Login ulang sudah memanggil resumeSyncAfterLogin sendiri.)
+    return subscribeSessionRevalidated(() => resumeSyncAfterLogin());
+  }, []);
+
   useEffect(() => {
     if (!session) return;
-    if (!reauthRequired && !deviceDisabled) void refreshSession();
+    if (deviceDisabled) return;
+
+    if (reauthRequired) {
+      // Cek otomatis hanya sekali saat aplikasi dibuka. Bila tanda baru muncul di
+      // tengah sesi (401), jangan langsung cek ulang agar tidak terjadi siklus
+      // 401 → /auth/me → sinkron → 401; tunggu fokus/online berikutnya.
+      if (!startupCheckDoneRef.current) {
+        startupCheckDoneRef.current = true;
+        void revalidateReauth(true);
+      }
+      const handleOnline = () => void revalidateReauth(true);
+      const handleFocus = () => void revalidateReauth(false);
+      const handleVisibility = () => {
+        if (document.visibilityState === "visible") void revalidateReauth(false);
+      };
+      window.addEventListener("online", handleOnline);
+      window.addEventListener("focus", handleFocus);
+      document.addEventListener("visibilitychange", handleVisibility);
+      return () => {
+        window.removeEventListener("online", handleOnline);
+        window.removeEventListener("focus", handleFocus);
+        document.removeEventListener("visibilitychange", handleVisibility);
+      };
+    }
+
+    startupCheckDoneRef.current = true;
+    // Baru saja tervalidasi lewat /auth/me: jangan ulangi permintaan yang sama.
+    if (Date.now() - lastRevalidateAtRef.current > 5_000) void refreshSession();
 
     const handleOnline = () => {
       if (!isReauthRequired() && !isDeviceDisabled()) void refreshSession();
@@ -124,7 +196,7 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("focus", handleFocus);
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [session?.token, reauthRequired, deviceDisabled, refreshSession]);
+  }, [session?.token, reauthRequired, deviceDisabled, refreshSession, revalidateReauth]);
 
   const establishSession = useCallback((response: LoginResponse, migrateLegacy: boolean) => {
     const { token, user, store } = response.data;

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { TriangleAlert, X } from "lucide-react";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
+import { lockBodyScroll } from "../../lib/scroll-lock";
 
 type VoidTransactionDialogProps = {
   transactionNumber: string;
@@ -23,11 +24,10 @@ export default function VoidTransactionDialog({
   const trimmedReason = reason.trim();
 
   useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const releaseScrollLock = lockBodyScroll();
     textareaRef.current?.focus();
     return () => {
-      document.body.style.overflow = previousOverflow;
+      releaseScrollLock();
     };
   }, []);
 
