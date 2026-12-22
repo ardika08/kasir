@@ -1,18 +1,21 @@
 import { Minus, Plus } from "lucide-react";
-import { getCategoryName, type InventoryProduct } from "../../data/inventory";
 import { formatNumber, formatRupiah } from "../../lib/format";
+import {
+  catalogProductUnit,
+  type PublicCatalogProduct,
+} from "../../lib/public-catalog-api";
 
 type CatalogProductCardProps = {
-  product: InventoryProduct;
+  product: PublicCatalogProduct;
   quantity: number;
-  onAdd: (product: InventoryProduct) => void;
+  onAdd: (product: PublicCatalogProduct) => void;
   onIncrease: (productId: string) => void;
   onDecrease: (productId: string) => void;
 };
 
 /**
  * Satu sel produk di katalog buku kas: foto ringkas hanya bila tersedia,
- * lalu kategori, nama, status stok, dan harga bertinta biru. Sel dibatasi garis
+ * lalu nama, status ketersediaan, dan harga bertinta biru. Sel dibatasi garis
  * rambut oleh grid induknya, tanpa kartu, bayangan, atau gradien.
  */
 export default function CatalogProductCard({
@@ -22,39 +25,42 @@ export default function CatalogProductCard({
   onIncrease,
   onDecrease,
 }: CatalogProductCardProps) {
-  const soldOut = product.stock <= 0;
-  const lowStock = !soldOut && product.stock <= product.minStock;
-  const atLimit = !soldOut && quantity >= product.stock;
+  const unit = catalogProductUnit(product);
+  const soldOut = !product.available;
   const inOrder = quantity > 0;
-
-  const stockLabel = soldOut
-    ? "stok habis"
-    : lowStock
-      ? `sisa ${formatNumber(product.stock)} ${product.unit}`
-      : `stok ${formatNumber(product.stock)}`;
 
   return (
     <article className="flex flex-col bg-surface text-left transition-colors focus-within:outline-2 focus-within:outline-brand">
-      {product.imageUrl && (
+      {product.image_url && (
         <div className="aspect-[4/3] shrink-0 overflow-hidden bg-surface-muted">
-          <img src={product.imageUrl} alt={product.name} className="size-full object-cover" />
+          <img
+            src={product.image_url}
+            alt={product.name}
+            className="size-full object-cover"
+            loading="lazy"
+          />
         </div>
       )}
 
       <div className="flex min-h-0 flex-1 flex-col gap-1 px-3 py-2.5">
-        <p className="text-[12px] text-muted">{getCategoryName(product.categoryId)}</p>
+        {product.is_featured && (
+          <p className="text-[12px] font-semibold text-brand">Pilihan toko</p>
+        )}
         <h3 className="line-clamp-2 text-[15px] font-semibold leading-snug">{product.name}</h3>
-
-        {(soldOut || lowStock || atLimit) && (
-          <p
-            className={[
-              "text-[13px] font-semibold",
-              soldOut ? "text-danger" : "text-warning",
-            ].join(" ")}
-          >
-            {soldOut ? "Stok habis" : atLimit ? "Maks. stok" : stockLabel}
+        {product.description && (
+          <p className="line-clamp-2 text-[12px] leading-snug text-muted">
+            {product.description}
           </p>
         )}
+
+        <p
+          className={[
+            "text-[13px] font-semibold",
+            soldOut ? "text-danger" : "text-success",
+          ].join(" ")}
+        >
+          {soldOut ? "Habis" : "Tersedia"}
+        </p>
 
         <div className="mt-auto flex items-end justify-between gap-2 pt-1">
           <p
@@ -65,7 +71,7 @@ export default function CatalogProductCard({
           >
             {formatRupiah(product.price)}
           </p>
-          <span className="text-[12px] text-muted">/ {product.unit}</span>
+          <span className="text-[12px] text-muted">/ {unit}</span>
         </div>
 
         <div className="pt-1.5">
@@ -80,15 +86,15 @@ export default function CatalogProductCard({
                 <Minus className="size-[18px]" strokeWidth={2.4} />
               </button>
               <span className="min-w-10 flex-1 text-center text-[15px] font-bold tabular">
-                {formatNumber(quantity)}
+                {formatNumber(quantity, 2)}
               </span>
               <button
                 type="button"
                 onClick={() => onIncrease(product.id)}
-                disabled={soldOut || atLimit}
+                disabled={soldOut}
                 className="grid size-11 shrink-0 place-items-center rounded-[6px] text-brand transition-colors hover:bg-brand-soft disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
                 aria-label={`Tambah jumlah ${product.name}`}
-                title={atLimit ? "Stok tidak mencukupi" : "Tambah"}
+                title={soldOut ? "Habis" : "Tambah"}
               >
                 <Plus className="size-[18px]" strokeWidth={2.4} />
               </button>
@@ -97,7 +103,7 @@ export default function CatalogProductCard({
             <button
               type="button"
               onClick={() => onAdd(product)}
-              disabled={soldOut || atLimit}
+              disabled={soldOut}
               className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-[6px] border border-line text-[14px] font-semibold text-brand transition-colors hover:bg-brand-soft disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-brand"
             >
               <Plus className="size-4" strokeWidth={2.5} />

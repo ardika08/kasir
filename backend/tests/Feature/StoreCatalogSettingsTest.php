@@ -54,8 +54,10 @@ class StoreCatalogSettingsTest extends TestCase
 
     public function test_multiple_stores_may_leave_catalog_slug_empty(): void
     {
-        $first = Store::factory()->create(['catalog_slug' => null]);
-        $second = Store::factory()->create(['catalog_slug' => null]);
+        // Model kini selalu membuat slug; yang diuji di sini skemanya (unik tapi boleh kosong).
+        $first = Store::factory()->create();
+        $second = Store::factory()->create();
+        Store::query()->whereKey([$first->id, $second->id])->update(['catalog_slug' => null]);
 
         $this->assertNull($first->fresh()->catalog_slug);
         $this->assertNull($second->fresh()->catalog_slug);

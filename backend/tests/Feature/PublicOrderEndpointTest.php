@@ -74,6 +74,9 @@ class PublicOrderEndpointTest extends TestCase
         $this->assertSame('pcs', $items[$coffee->id]['unit']);
         $this->assertSame(15_000, $items[$bread->id]['subtotal']);
 
+        $this->assertArrayNotHasKey('stock', $response->json('data'));
+        $this->assertArrayNotHasKey('stock', $response->json('data.items.0'));
+
         $order = Order::query()->firstOrFail();
 
         $this->assertMatchesRegularExpression(
@@ -124,12 +127,19 @@ class PublicOrderEndpointTest extends TestCase
     {
         $product = $this->product(['stock' => 2]);
 
-        $this->postJson($this->url(), $this->payload([
+        $response = $this->postJson($this->url(), $this->payload([
             'items' => [['product_id' => $product->id, 'qty' => 3]],
-        ]))
-            ->assertStatus(422)
-            ->assertJsonPath('errors.items.0', 'Stok Kopi Susu Gula Aren tidak mencukupi.');
+        ]));
 
+        $response->assertStatus(422)
+            ->assertJsonValidationErrors([
+                'items.0.qty' => 'Stok Kopi Susu Gula Aren tidak mencukupi untuk jumlah ini. Kurangi jumlahnya atau hubungi toko.',
+            ]);
+
+        $this->assertStringNotContainsString(
+            '2',
+            $response->json('errors')['items.0.qty'][0],
+        );
         $this->assertDatabaseCount('orders', 0);
     }
 
@@ -211,6 +221,128 @@ class PublicOrderEndpointTest extends TestCase
         ]))
             ->assertNotFound()
             ->assertJsonPath('message', 'Katalog tidak ditemukan.');
+    }
+
+    public function test_it_ignores_client_prices_and_uses_server_prices(): void
+    {
+        $product = $this->product(['price' => 18_000, 'stock' => 10]);
+
+        $this->postJson($this->url(), $this->payload([
+            'subtotal' => 1,
+            'total' => 1,
+            'items' => [[
+                'product_id' => $product->id,
+                'qty' => 2,
+                'price' => 1,
+                'unit_price' => 1,
+                'subtotal' => 1,
+            ]],
+        ]))
+            ->assertCreated()
+            ->assertJsonPath('data.subtotal', 36_000)
+            ->assertJsonPath('data.total', 36_000)
+            ->assertJsonPath('data.items.0.price', 18_000)
+            ->assertJsonPath('data.items.0.subtotal', 36_000);
+
+        $order = Order::query()->firstOrFail();
+
+        $this->assertSame('36000.00', $order->total);
+    }
+
+    public function test_it_validates_indonesian_whatsapp_numbers(): void
+    {
+        $product = $this->product();
+
+        foreach (['12345', '0812', 'abc', '0812-3456-7890123456789'] as $invalid) {
+            $this->postJson($this->url(), $this->payload([
+                'buyer_phone' => $invalid,
+                'items' => [['product_id' => $product->id, 'qty' => 1]],
+            ]))
+                ->assertStatus(422)
+                ->assertJsonPath(
+                    'errors.buyer_phone.0',
+                    'Nomor WhatsApp tidak valid. Gunakan format 08xxxxxxxxxx.',
+                );
+        }
+
+        $this->assertDatabaseCount('orders', 0);
+    }
+
+    public function test_it_accepts_whatsapp_number_variants(): void
+    {
+        $product = $this->product();
+
+        foreach (['081234567890', '+62 812-3456-7890', '6281234567890'] as $phone) {
+            $this->postJson($this->url(), $this->payload([
+                'buyer_phone' => $phone,
+                'items' => [['product_id' => $product->id, 'qty' => 1]],
+            ]))->assertCreated();
+        }
+
+        $this->assertDatabaseCount('orders', 3);
+    }
+
+    public function test_it_rejects_a_product_from_another_store(): void
+    {
+        $otherStore = Store::factory()->create(['catalog_slug' => 'toko-lain']);
+        $otherProduct = Product::factory()->create([
+            'store_id' => $otherStore->id,
+            'name' => 'Produk Toko Lain',
+            'stock' => 10,
+            'is_active' => true,
+        ]);
+
+        $this->postJson($this->url(), $this->payload([
+            'items' => [['product_id' => $otherProduct->id, 'qty' => 1]],
+        ]))
+            ->assertStatus(422)
+            ->assertJsonPath('errors.items.0', 'Beberapa produk tidak tersedia di katalog.');
+
+        $this->assertDatabaseCount('orders', 0);
+    }
+
+    public function test_retry_returns_existing_order_even_when_stock_is_gone(): void
+    {
+        $product = $this->product(['stock' => 1]);
+        $id = (string) Str::uuid();
+        $payload = $this->payload([
+            'id' => $id,
+            'items' => [['product_id' => $product->id, 'qty' => 1]],
+        ]);
+
+        $first = $this->postJson($this->url(), $payload)->assertCreated();
+        $product->forceFill(['stock' => 0])->save();
+
+        $this->postJson($this->url(), $payload)
+            ->assertOk()
+            ->assertJsonPath('data.id', $id)
+            ->assertJsonPath('data.order_number', $first->json('data.order_number'));
+
+        $this->assertDatabaseCount('orders', 1);
+    }
+
+    public function test_it_rate_limits_public_order_submissions(): void
+    {
+        $product = $this->product();
+
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->postJson($this->url(), $this->payload([
+                'id' => (string) Str::uuid(),
+                'items' => [['product_id' => $product->id, 'qty' => 1]],
+            ]))->assertCreated();
+        }
+
+        $this->postJson($this->url(), $this->payload([
+            'id' => (string) Str::uuid(),
+            'items' => [['product_id' => $product->id, 'qty' => 1]],
+        ]))
+            ->assertStatus(429)
+            ->assertJsonPath(
+                'message',
+                'Terlalu banyak pesanan dikirim. Coba lagi beberapa saat lagi.',
+            );
+
+        $this->assertDatabaseCount('orders', 5);
     }
 
     private function product(array $overrides = []): Product

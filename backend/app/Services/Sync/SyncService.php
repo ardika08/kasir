@@ -3,12 +3,14 @@
 namespace App\Services\Sync;
 
 use App\Models\OpenBill;
+use App\Models\Order;
 use App\Models\Product;
 use App\Models\StockMovement;
 use App\Models\Supplier;
 use App\Models\Transaction;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\Catalog\OrderConversionService;
 use App\Services\Catalog\StockService;
 use App\Services\Checkout\CheckoutService;
 use App\Services\OpenBill\OpenBillService;
@@ -41,6 +43,7 @@ class SyncService
         private readonly CheckoutService $checkout,
         private readonly OpenBillService $openBills,
         private readonly StockService $stock,
+        private readonly OrderConversionService $orderConversion,
     ) {
     }
 
@@ -206,6 +209,17 @@ class SyncService
             }
 
             foreach ($transactionPayloads as $index => $payload) {
+                if (! empty($payload['order_id'])) {
+                    $results['transactions'][] = $this->convertOrderTransaction(
+                        $storeId,
+                        $user,
+                        $payload,
+                        "transactions.{$index}",
+                    );
+
+                    continue;
+                }
+
                 $existingByNumber = null;
                 $requestedNumber = trim((string) ($payload['transaction_number'] ?? ''));
                 if ($requestedNumber !== '') {
@@ -399,6 +413,64 @@ class SyncService
                     'transactions' => $selectedTransactions->count(),
                 ],
             ],
+        ];
+    }
+
+    /**
+     * Ubah pesanan WA Order menjadi transaksi lewat antrean sinkron kasir.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array{id: string, transaction_number: string, status: string}
+     */
+    private function convertOrderTransaction(
+        string $storeId,
+        User $user,
+        array $payload,
+        string $prefix,
+    ): array {
+        $order = Order::query()
+            ->where('store_id', $storeId)
+            ->whereKey($payload['order_id'])
+            ->first();
+
+        if ($order === null) {
+            throw ValidationException::withMessages([
+                "{$prefix}.order_id" => 'Pesanan tidak ditemukan pada toko ini.',
+            ]);
+        }
+
+        if ($order->transaction_id !== null) {
+            $existing = Transaction::withTrashed()->find($order->transaction_id);
+
+            if ($existing !== null) {
+                return [
+                    'id' => $existing->id,
+                    'transaction_number' => $existing->transaction_number,
+                    'status' => 'existing',
+                ];
+            }
+        }
+
+        $payment = is_array($payload['payments'][0] ?? null) ? $payload['payments'][0] : [];
+        $cashierName = $this->resolveCashierName($storeId, $user, $payload);
+
+        try {
+            $transaction = $this->orderConversion->convert($order, [
+                'payment_method' => $payment['method'] ?? 'cash',
+                'tendered_amount' => $payment['tendered_amount'] ?? null,
+                'reference_number' => $payment['reference_number'] ?? null,
+                'cashier_name' => $cashierName,
+                'user_id' => $user->id,
+                'transaction_number' => $payload['transaction_number'] ?? null,
+            ]);
+        } catch (ValidationException $exception) {
+            throw $this->prefixErrors($exception, $prefix);
+        }
+
+        return [
+            'id' => $transaction->id,
+            'transaction_number' => $transaction->transaction_number,
+            'status' => $transaction->wasRecentlyCreated ? 'created' : 'existing',
         ];
     }
 

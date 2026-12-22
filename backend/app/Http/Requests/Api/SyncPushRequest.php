@@ -148,6 +148,7 @@ class SyncPushRequest extends FormRequest
             'transactions' => ['nullable', 'array', 'max:100'],
             'transactions.*.id' => ['required', 'uuid'],
             'transactions.*.open_bill_id' => ['nullable', 'uuid'],
+            'transactions.*.order_id' => ['nullable', 'uuid'],
             'transactions.*.user_id' => ['nullable', 'integer', 'min:1'],
             'transactions.*.customer_name' => ['nullable', 'string', 'max:120'],
             'transactions.*.cashier_name' => ['nullable', 'string', 'max:120'],

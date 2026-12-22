@@ -115,6 +115,7 @@ type QueuedPayload = {
   createdAt?: unknown;
   updatedAt?: unknown;
   openBillId?: unknown;
+  orderId?: unknown;
   cashierName?: unknown;
 };
 
@@ -168,6 +169,10 @@ function toBackendTransaction(item: SyncQueueItem): SyncPushTransaction {
     typeof payload.openBillId === "string" && isUuid(payload.openBillId)
       ? payload.openBillId
       : undefined;
+  const orderId =
+    typeof payload.orderId === "string" && isUuid(payload.orderId)
+      ? payload.orderId
+      : undefined;
   const customerName =
     typeof payload.customerName === "string" && payload.customerName.trim() !== ""
       ? payload.customerName.trim().slice(0, 120)
@@ -182,6 +187,7 @@ function toBackendTransaction(item: SyncQueueItem): SyncPushTransaction {
     id: transactionId,
     ...(cashierName ? { cashier_name: cashierName } : {}),
     ...(openBillId ? { open_bill_id: openBillId } : {}),
+    ...(orderId ? { order_id: orderId } : {}),
     ...(typeof payload.number === "string" && payload.number.trim() !== ""
       ? { transaction_number: payload.number.trim() }
       : {}),
@@ -189,7 +195,7 @@ function toBackendTransaction(item: SyncQueueItem): SyncPushTransaction {
       ? { occurred_at: payload.paidAt }
       : {}),
     ...(customerName ? { customer_name: customerName } : {}),
-    source: openBillId ? "open_bill" : "pos",
+    source: orderId ? "wa_order" : openBillId ? "open_bill" : "pos",
     items,
     payments: [
       {

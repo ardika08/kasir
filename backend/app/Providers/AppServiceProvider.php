@@ -35,5 +35,30 @@ class AppServiceProvider extends ServiceProvider
                 Limit::perMinute(30)->by('ip|'.$request->ip())->response($tooMany),
             ];
         });
+
+        $tooManyCatalog = fn (Request $request, array $headers) => response()->json([
+            'message' => 'Terlalu banyak permintaan katalog. Coba lagi beberapa saat lagi.',
+        ], 429, $headers);
+
+        RateLimiter::for('public-catalog', function (Request $request) use ($tooManyCatalog) {
+            $slug = strtolower(trim((string) $request->route('slug')));
+
+            return Limit::perMinute(60)
+                ->by('catalog|'.$slug.'|'.$request->ip())
+                ->response($tooManyCatalog);
+        });
+
+        $tooManyOrders = fn (Request $request, array $headers) => response()->json([
+            'message' => 'Terlalu banyak pesanan dikirim. Coba lagi beberapa saat lagi.',
+        ], 429, $headers);
+
+        RateLimiter::for('public-orders', function (Request $request) use ($tooManyOrders) {
+            $slug = strtolower(trim((string) $request->route('slug')));
+
+            // Batas per IP + toko: satu pembeli tidak membanjiri toko, toko lain tetap lega.
+            return Limit::perMinute(5)
+                ->by('orders|'.$slug.'|'.$request->ip())
+                ->response($tooManyOrders);
+        });
     }
 }

@@ -20,7 +20,7 @@ class CatalogProductResource extends JsonResource
             'name' => $this->name,
             'sku' => $this->sku,
             'price' => (float) $this->price,
-            'stock' => (float) $this->stock,
+            'available' => (float) $this->stock > 0,
             'unit_name' => $this->whenLoaded('unit', fn () => $this->unit?->name),
             'unit_abbreviation' => $this->whenLoaded('unit', fn () => $this->unit?->abbreviation),
             'image_url' => $this->image_url,

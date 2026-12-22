@@ -26,7 +26,8 @@ class OrderConversionService
      *     tendered_amount?: float|int|null,
      *     reference_number?: string|null,
      *     cashier_name?: string|null,
-     *     user_id?: string|null
+     *     user_id?: string|null,
+     *     transaction_number?: string|null
      * }  $options
      */
     public function convert(Order $order, array $options = []): Transaction
@@ -123,7 +124,7 @@ class OrderConversionService
                 'cashier_name' => $options['cashier_name'] ?? null,
                 'transaction_number' => $this->numbers->generate(
                     $locked->store_id,
-                    null,
+                    $options['transaction_number'] ?? null,
                     $occurredAt,
                 ),
                 'subtotal' => $total,

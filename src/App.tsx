@@ -2,6 +2,7 @@ import { Navigate, Outlet, Route, Routes } from "react-router-dom";
 import AppShell from "./components/layout/AppShell";
 import RoleGuard from "./components/layout/RoleGuard";
 import { CurrentUserProvider, useCurrentUser } from "./context/CurrentUserContext";
+import CatalogUnavailable from "./components/catalog/CatalogUnavailable";
 import CatalogPage from "./pages/CatalogPage";
 import CatalogCartPage from "./pages/CatalogCartPage";
 import CatalogCheckoutPage from "./pages/CatalogCheckoutPage";
@@ -34,9 +35,10 @@ export default function App() {
     <CurrentUserProvider>
       <Routes>
         <Route path="masuk" element={<LoginPage />} />
-        <Route path="katalog" element={<CatalogPage />} />
-        <Route path="katalog/keranjang" element={<CatalogCartPage />} />
-        <Route path="katalog/checkout" element={<CatalogCheckoutPage />} />
+        <Route path="katalog" element={<CatalogUnavailable kind="not_found" />} />
+        <Route path="katalog/:slug" element={<CatalogPage />} />
+        <Route path="katalog/:slug/keranjang" element={<CatalogCartPage />} />
+        <Route path="katalog/:slug/checkout" element={<CatalogCheckoutPage />} />
         <Route element={<RequireSession />}>
           <Route element={<AppShell />}>
             <Route element={<RoleGuard />}>

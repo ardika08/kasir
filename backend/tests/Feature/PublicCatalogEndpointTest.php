@@ -61,9 +61,10 @@ class PublicCatalogEndpointTest extends TestCase
             ->assertJsonPath('data.products.0.id', $product->id)
             ->assertJsonPath('data.products.0.name', 'Kopi Susu Gula Aren')
             ->assertJsonPath('data.products.0.price', 18000)
-            ->assertJsonPath('data.products.0.stock', 12)
+            ->assertJsonPath('data.products.0.available', true)
             ->assertJsonPath('meta.count', 1);
 
+        $this->assertArrayNotHasKey('stock', $response->json('data.products.0'));
         $this->assertArrayNotHasKey('cost_price', $response->json('data.products.0'));
         $this->assertArrayNotHasKey('supplier_id', $response->json('data.products.0'));
     }
@@ -207,5 +208,101 @@ class PublicCatalogEndpointTest extends TestCase
         $this->getJson('/api/catalog/toko-tidak-ada')
             ->assertNotFound()
             ->assertJsonPath('message', 'Katalog tidak ditemukan.');
+    }
+
+    public function test_public_catalog_does_not_leak_internal_fields(): void
+    {
+        $store = Store::factory()->create([
+            'catalog_slug' => 'toko-aman',
+            'catalog_active' => true,
+            'plan' => 'premium',
+            'receipt_width' => '58mm',
+            'timezone' => 'Asia/Jakarta',
+        ]);
+
+        Product::factory()->create([
+            'store_id' => $store->id,
+            'name' => 'Kopi Susu',
+            'price' => 18_000,
+            'cost_price' => 11_000,
+            'stock' => 12,
+            'min_stock' => 3,
+            'barcode' => '8991234567890',
+            'is_sample' => true,
+            'is_active' => true,
+        ]);
+
+        $response = $this->getJson('/api/catalog/toko-aman')->assertOk();
+
+        $storeKeys = collect($response->json('data.store'))->keys()->sort()->values()->all();
+        $productKeys = collect($response->json('data.products.0'))->keys()->sort()->values()->all();
+
+        $this->assertSame([
+            'address',
+            'catalog_slug',
+            'id',
+            'logo_url',
+            'name',
+            'phone',
+            'whatsapp_number',
+        ], $storeKeys);
+
+        $this->assertSame([
+            'available',
+            'description',
+            'id',
+            'image_url',
+            'is_featured',
+            'name',
+            'price',
+            'sku',
+            'sort_order',
+            'unit_abbreviation',
+            'unit_name',
+        ], $productKeys);
+
+        foreach ([
+            'stock',
+            'cost_price',
+            'supplier_id',
+            'min_stock',
+            'barcode',
+            'category_id',
+            'is_sample',
+            'store_id',
+            'is_active',
+        ] as $internal) {
+            $this->assertArrayNotHasKey($internal, $response->json('data.products.0'));
+        }
+    }
+
+    public function test_disabled_catalog_is_not_publicly_readable(): void
+    {
+        $store = Store::factory()->create([
+            'catalog_slug' => 'toko-tutup',
+            'catalog_active' => false,
+        ]);
+        Product::factory()->create([
+            'store_id' => $store->id,
+            'stock' => 10,
+            'is_active' => true,
+        ]);
+
+        $this->getJson('/api/catalog/toko-tutup')
+            ->assertNotFound()
+            ->assertJsonPath('message', 'Katalog sedang tidak aktif.');
+    }
+
+    public function test_new_store_gets_a_unique_catalog_slug_that_opens_its_catalog(): void
+    {
+        $first = \App\Models\Store::create(['name' => 'Toko Maju Jaya']);
+        $second = \App\Models\Store::create(['name' => 'Toko Maju Jaya']);
+        $first->update(['catalog_active' => true]);
+
+        $this->assertSame('toko-maju-jaya', $first->catalog_slug);
+        $this->assertSame('toko-maju-jaya-2', $second->catalog_slug);
+        $this->getJson('/api/catalog/toko-maju-jaya')
+            ->assertOk()
+            ->assertJsonPath('data.store.name', 'Toko Maju Jaya');
     }
 }

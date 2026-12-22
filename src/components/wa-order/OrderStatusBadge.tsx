@@ -1,14 +1,19 @@
-import { CheckCircle2, XCircle } from "lucide-react";
-import type { CatalogOrderStatus } from "../../data/catalog-orders";
+import { CheckCircle2, Clock3, XCircle } from "lucide-react";
+import type { OrderStatus } from "../../lib/public-catalog-api";
 
 const statusStyles: Record<
-  CatalogOrderStatus,
+  OrderStatus,
   { label: string; className: string; icon: typeof CheckCircle2 | null }
 > = {
   new: {
     label: "Baru",
     className: "text-warning",
     icon: null,
+  },
+  processing: {
+    label: "Diproses",
+    className: "text-brand",
+    icon: Clock3,
   },
   completed: {
     label: "Selesai",
@@ -22,8 +27,8 @@ const statusStyles: Record<
   },
 };
 
-export default function OrderStatusBadge({ status }: { status: CatalogOrderStatus }) {
-  const badge = statusStyles[status];
+export default function OrderStatusBadge({ status }: { status: OrderStatus }) {
+  const badge = statusStyles[status] ?? statusStyles.new;
   const Icon = badge.icon;
 
   return (

@@ -1,28 +1,42 @@
 import { useEffect, useState } from "react";
+import { Check, Copy, Link2, MessageCircle, Store, X } from "lucide-react";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
-import { Check, MessageCircle, Store, X } from "lucide-react";
+import { ApiError } from "../../lib/api";
+import type { AuthStore } from "../../lib/auth-session";
+import { copyToClipboard } from "../../lib/clipboard";
+import {
+  isValidIndonesianPhone,
+  updateCatalogSettings,
+} from "../../lib/public-catalog-api";
 import Switch from "../ui/Switch";
-import type {
-  CatalogSettings,
-  CatalogWhatsAppMode,
-} from "../../data/catalog-settings";
-import { storeProfile } from "../../data/mock";
 
 type CatalogSettingsModalProps = {
-  settings: CatalogSettings;
-  onSave: (settings: CatalogSettings) => void;
+  store: AuthStore;
+  onSaved: (patch: Partial<AuthStore>) => void;
   onClose: () => void;
 };
 
+type WhatsAppMode = "store" | "custom";
+
 export default function CatalogSettingsModal({
-  settings,
-  onSave,
+  store,
+  onSaved,
   onClose,
 }: CatalogSettingsModalProps) {
-  const [isActive, setIsActive] = useState(settings.isActive);
-  const [mode, setMode] = useState<CatalogWhatsAppMode>(settings.whatsappMode);
-  const [customNumber, setCustomNumber] = useState(settings.customNumber);
+  const storePhone = store.phone ?? "";
+  const initialCustom = (store.catalog_whatsapp_number ?? "").trim();
+  const [isActive, setIsActive] = useState(Boolean(store.catalog_active));
+  const [mode, setMode] = useState<WhatsAppMode>(initialCustom !== "" ? "custom" : "store");
+  const [customNumber, setCustomNumber] = useState(initialCustom);
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const slug = store.catalog_slug ?? "";
+  const catalogUrl =
+    slug !== "" && typeof window !== "undefined"
+      ? `${window.location.origin}/katalog/${encodeURIComponent(slug)}`
+      : "";
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -40,21 +54,52 @@ export default function CatalogSettingsModal({
     };
   }, [onClose]);
 
-  const handleSave = () => {
-    if (mode === "custom") {
-      const digits = customNumber.replace(/\D/g, "");
+  const handleSave = async () => {
+    if (saving) return;
 
-      if (digits.length < 9 || digits.length > 15) {
-        setError("Nomor WhatsApp tujuan harus 9–15 digit.");
-        return;
-      }
+    if (mode === "custom" && !isValidIndonesianPhone(customNumber)) {
+      setError("Nomor WhatsApp tidak valid. Gunakan format 08xxxxxxxxxx.");
+      return;
     }
 
-    onSave({
-      isActive,
-      whatsappMode: mode,
-      customNumber: mode === "custom" ? customNumber.trim() : settings.customNumber,
-    });
+    setSaving(true);
+    setError(null);
+
+    try {
+      const response = await updateCatalogSettings({
+        is_active: isActive,
+        whatsapp_number: mode === "custom" ? customNumber.trim() : null,
+      });
+
+      onSaved({
+        catalog_active: response.data.is_active,
+        catalog_slug: response.data.catalog_slug ?? store.catalog_slug ?? null,
+        catalog_whatsapp_number:
+          mode === "custom" ? response.data.whatsapp_number : null,
+      });
+    } catch (caught) {
+      if (caught instanceof ApiError) {
+        const fieldError =
+          caught.errors.whatsapp_number?.[0] ?? caught.errors.is_active?.[0] ?? caught.message;
+        setError(fieldError);
+      } else {
+        setError("Pengaturan gagal disimpan. Coba lagi.");
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCopyLink = async () => {
+    if (!catalogUrl) return;
+
+    try {
+      await copyToClipboard(catalogUrl);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setError("Tautan gagal disalin. Coba lagi.");
+    }
   };
 
   const dialogRef = useFocusTrap<HTMLDivElement>();
@@ -94,15 +139,15 @@ export default function CatalogSettingsModal({
         </div>
 
         <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-5 py-4">
-          <div
-            className="flex items-center gap-3 rounded-[6px] border border-line bg-surface-muted/60 px-3 py-3"
-            onClick={() => setIsActive((current) => !current)}
-          >
+          <div className="flex items-center gap-3 rounded-[6px] border border-line bg-surface-muted/60 px-3 py-3">
             <div className="min-w-0">
               <p id="catalog-active-label" className="text-[15px] font-semibold">
                 Katalog Online
               </p>
-              <p id="catalog-active-helper" className="mt-0.5 text-[13px] leading-relaxed text-muted">
+              <p
+                id="catalog-active-helper"
+                className="mt-0.5 text-[13px] leading-relaxed text-muted"
+              >
                 Saat aktif, pembeli bisa melihat produk dan mengirim pesanan lewat link katalog.
               </p>
             </div>
@@ -127,6 +172,34 @@ export default function CatalogSettingsModal({
               </span>
             )}
           </p>
+
+          <div className="mt-4">
+            <p className="text-[13px] font-semibold">Tautan Katalog</p>
+            <div className="mt-1.5 flex items-stretch gap-2">
+              <p className="flex min-w-0 flex-1 items-center rounded-[6px] border border-line bg-surface-muted/60 px-3 text-[13px] text-muted">
+                <Link2 className="mr-2 size-4 shrink-0" aria-hidden />
+                <span className="truncate">{catalogUrl || "Slug katalog belum tersedia."}</span>
+              </p>
+              <button
+                type="button"
+                onClick={handleCopyLink}
+                disabled={!catalogUrl}
+                className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-[6px] border border-line bg-surface px-3 text-[14px] font-semibold text-foreground transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {copied ? (
+                  <>
+                    <Check className="size-4" aria-hidden />
+                    Disalin
+                  </>
+                ) : (
+                  <>
+                    <Copy className="size-4" aria-hidden />
+                    Salin tautan
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
 
           <div className="mt-4">
             <p className="text-[13px] font-semibold">Nomor WhatsApp Tujuan</p>
@@ -163,18 +236,25 @@ export default function CatalogSettingsModal({
                     Nomor toko
                   </span>
                   <span className="block text-[13px] tabular text-muted">
-                    {storeProfile.phone}
+                    {storePhone || "Nomor toko belum diatur"}
                   </span>
                 </span>
                 {mode === "store" && (
-                  <Check className="ml-auto size-4 shrink-0 text-brand" strokeWidth={2.5} aria-hidden />
+                  <Check
+                    className="ml-auto size-4 shrink-0 text-brand"
+                    strokeWidth={2.5}
+                    aria-hidden
+                  />
                 )}
               </button>
 
               <button
                 type="button"
                 aria-pressed={mode === "custom"}
-                onClick={() => setMode("custom")}
+                onClick={() => {
+                  setMode("custom");
+                  setError(null);
+                }}
                 className={[
                   "flex min-h-[44px] w-full items-center gap-2.5 rounded-[6px] border px-3 text-left transition-colors",
                   mode === "custom"
@@ -203,7 +283,11 @@ export default function CatalogSettingsModal({
                   </span>
                 </span>
                 {mode === "custom" && (
-                  <Check className="ml-auto size-4 shrink-0 text-brand" strokeWidth={2.5} aria-hidden />
+                  <Check
+                    className="ml-auto size-4 shrink-0 text-brand"
+                    strokeWidth={2.5}
+                    aria-hidden
+                  />
                 )}
               </button>
             </div>
@@ -233,10 +317,12 @@ export default function CatalogSettingsModal({
                   ].join(" ")}
                 />
                 {error ? (
-                  <p className="mt-1.5 text-[13px] font-medium text-danger">{error}</p>
+                  <p className="mt-1.5 text-[13px] font-medium text-danger" role="alert">
+                    {error}
+                  </p>
                 ) : (
                   <p className="mt-1.5 text-[13px] text-muted">
-                    Boleh format 08… atau 62…, tanpa spasi.
+                    Boleh format 08... atau 62..., tanpa spasi.
                   </p>
                 )}
               </div>
@@ -245,7 +331,17 @@ export default function CatalogSettingsModal({
 
           {!isActive && (
             <p className="mt-4 rounded-[6px] border border-warning/30 bg-warning-soft px-3 py-2 text-[13px] leading-relaxed text-warning">
-              Katalog nonaktif akan menampilkan halaman “Katalog sedang tutup” ke pembeli.
+              Katalog nonaktif akan menampilkan halaman &quot;Katalog sedang tutup&quot; ke
+              pembeli.
+            </p>
+          )}
+
+          {error && mode !== "custom" && (
+            <p
+              role="alert"
+              className="mt-3 rounded-[6px] border border-danger/40 bg-danger-soft px-3 py-2 text-[13px] font-medium text-danger"
+            >
+              {error}
             </p>
           )}
         </div>
@@ -261,10 +357,11 @@ export default function CatalogSettingsModal({
           <button
             type="button"
             onClick={handleSave}
-            className="inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-4 text-[15px] font-semibold text-on-brand transition-colors hover:bg-brand-strong"
+            disabled={saving}
+            className="inline-flex h-11 items-center gap-1.5 rounded-[6px] bg-brand px-4 text-[15px] font-semibold text-on-brand transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Check className="size-4" strokeWidth={2.5} aria-hidden />
-            Simpan Pengaturan
+            {saving ? "Menyimpan..." : "Simpan Pengaturan"}
           </button>
         </div>
       </div>

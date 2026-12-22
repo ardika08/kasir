@@ -4,6 +4,7 @@ namespace App\Http\Requests\Api;
 
 use App\Models\Product;
 use App\Models\Store;
+use App\Support\IndonesianPhone;
 use App\Support\Quantity;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
@@ -75,7 +76,16 @@ class StorePublicOrderRequest extends FormRequest
         return [
             'id' => ['nullable', 'uuid'],
             'buyer_name' => ['required', 'string', 'max:100'],
-            'buyer_phone' => ['required', 'string', 'max:30'],
+            'buyer_phone' => [
+                'required',
+                'string',
+                'max:30',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (! IndonesianPhone::isValid($value)) {
+                        $fail('Nomor WhatsApp tidak valid. Gunakan format 08xxxxxxxxxx.');
+                    }
+                },
+            ],
             'notes' => ['nullable', 'string', 'max:500'],
             'source' => ['nullable', 'in:catalog,whatsapp'],
 
@@ -93,6 +103,9 @@ class StorePublicOrderRequest extends FormRequest
         return [
             'buyer_name.required' => 'Nama pembeli wajib diisi.',
             'buyer_phone.required' => 'Nomor WhatsApp pembeli wajib diisi.',
+            'buyer_phone.max' => 'Nomor WhatsApp maksimal 30 karakter.',
+            'buyer_name.max' => 'Nama pembeli maksimal 100 karakter.',
+            'notes.max' => 'Catatan maksimal 500 karakter.',
             'items.required' => 'Pesanan harus memiliki minimal satu item.',
             'items.min' => 'Pesanan harus memiliki minimal satu item.',
             'items.*.product_id.required' => 'Produk pada item wajib dipilih.',

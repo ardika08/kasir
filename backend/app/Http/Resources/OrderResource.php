@@ -28,6 +28,10 @@ class OrderResource extends JsonResource
             'total' => (float) $this->total,
             'item_count' => (float) $this->item_count,
             'transaction_id' => $this->transaction_id,
+            'transaction_number' => $this->whenLoaded(
+                'transaction',
+                fn () => $this->transaction?->transaction_number,
+            ),
             'placed_at' => $this->placed_at?->toIso8601String(),
             'processed_at' => $this->processed_at?->toIso8601String(),
             'created_at' => $this->created_at?->toIso8601String(),

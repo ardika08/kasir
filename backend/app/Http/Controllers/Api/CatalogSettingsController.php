@@ -15,6 +15,14 @@ class CatalogSettingsController extends Controller
         $store = Store::query()->findOrFail($request->user()->store_id);
 
         $store->catalog_active = (bool) $data['is_active'];
+
+        if (array_key_exists('whatsapp_number', $data)) {
+            $number = $data['whatsapp_number'];
+            $store->catalog_whatsapp_number = is_string($number) && trim($number) !== ''
+                ? trim($number)
+                : null;
+        }
+
         $store->save();
 
         return response()->json([

@@ -33,7 +33,8 @@ export type ApiErrorKind =
   | "server"
   | "client"
   | "unauthorized"
-  | "forbidden";
+  | "forbidden"
+  | "rate_limited";
 
 export class ApiError extends Error {
   readonly kind: ApiErrorKind;
@@ -153,6 +154,7 @@ export type SyncPushStockMovement = {
 export type SyncPushTransaction = {
   id: string;
   open_bill_id?: string;
+  order_id?: string;
   transaction_number?: string;
   occurred_at?: string;
   source?: "pos" | "wa_order" | "open_bill";
@@ -412,6 +414,14 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     throw new ApiError("forbidden", messageFromPayload(payload, "Anda tidak memiliki izin untuk tindakan ini."), {
       status: response.status,
     });
+  }
+
+  if (response.status === 429) {
+    throw new ApiError(
+      "rate_limited",
+      messageFromPayload(payload, "Terlalu banyak permintaan. Coba lagi sebentar lagi."),
+      { status: response.status },
+    );
   }
 
   if (response.status >= 500) {

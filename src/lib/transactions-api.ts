@@ -440,6 +440,7 @@ export function mapReceipt(api: ApiReceipt): ReceiptData {
 
 type QueuedLine = {
   productId?: unknown;
+  name?: unknown;
   qty?: unknown;
   price?: unknown;
   unitName?: unknown;
@@ -487,8 +488,11 @@ export function mapQueuedTransaction(
       ? calculateDiscountAmount(grossAmount, discount)
       : 0;
 
+    const fallbackName =
+      typeof line.name === "string" && line.name.trim() !== "" ? line.name.trim() : "Produk";
+
     return {
-      name: product?.name ?? "Produk",
+      name: product?.name ?? fallbackName,
       sku: product?.sku ?? null,
       unit: unitName,
       qty,

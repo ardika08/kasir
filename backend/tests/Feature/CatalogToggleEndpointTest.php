@@ -134,6 +134,39 @@ class CatalogToggleEndpointTest extends TestCase
             ->assertJsonValidationErrors(['is_active']);
     }
 
+    public function test_it_updates_and_normalizes_catalog_whatsapp_number(): void
+    {
+        $this->patchJson('/api/catalog/settings', [
+            'store_id' => $this->store->id,
+            'is_active' => true,
+            'whatsapp_number' => '+62 812-7777-8888',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.whatsapp_number', '081277778888');
+
+        $this->assertSame('081277778888', $this->store->fresh()->catalog_whatsapp_number);
+
+        $this->patchJson('/api/catalog/settings', [
+            'store_id' => $this->store->id,
+            'is_active' => true,
+            'whatsapp_number' => 'bukan nomor',
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['whatsapp_number']);
+
+        $this->store->forceFill(['phone' => '0812-3456-7890'])->save();
+
+        $this->patchJson('/api/catalog/settings', [
+            'store_id' => $this->store->id,
+            'is_active' => true,
+            'whatsapp_number' => '',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.whatsapp_number', '0812-3456-7890');
+
+        $this->assertNull($this->store->fresh()->catalog_whatsapp_number);
+    }
+
     private function payload(): array
     {
         return [

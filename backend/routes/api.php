@@ -26,8 +26,10 @@ use Illuminate\Support\Facades\Route;
 
 // Publik: katalog pelanggan dan pemesanan. Tidak ada endpoint staf yang publik.
 Route::get('/catalog/{slug}', PublicCatalogController::class)
+    ->middleware('throttle:public-catalog')
     ->name('api.catalog.show');
 Route::post('/catalog/{slug}/orders', PublicOrderController::class)
+    ->middleware('throttle:public-orders')
     ->name('api.catalog.orders.store');
 
 Route::post('/auth/login', [AuthController::class, 'login'])

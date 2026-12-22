@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\Store;
 use App\Services\Catalog\CatalogProductQuery;
 use App\Services\Catalog\OrderNumberGenerator;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -75,13 +76,13 @@ class PublicOrderController extends Controller
         $total = 0;
         $itemCount = 0;
 
-        foreach ($requested as $productId => $line) {
-            $product = $products->get($productId);
+        foreach ($data['items'] as $index => $line) {
+            $product = $products->get($line['product_id']);
             $qty = round((float) $line['qty'], 3);
 
             if ($qty > (float) $product->stock + 0.0005) {
                 throw ValidationException::withMessages([
-                    'items' => "Stok {$product->name} tidak mencukupi.",
+                    "items.{$index}.qty" => "Stok {$product->name} tidak mencukupi untuk jumlah ini. Kurangi jumlahnya atau hubungi toko.",
                 ]);
             }
 
@@ -106,36 +107,57 @@ class PublicOrderController extends Controller
         $placedAt = now();
         $orderId = $data['id'] ?? (string) Str::uuid();
 
-        $order = DB::transaction(function () use (
-            $store,
-            $data,
-            $orderItems,
-            $total,
-            $itemCount,
-            $placedAt,
-            $orderId,
-        ) {
-            $order = Order::create([
-                'id' => $orderId,
-                'store_id' => $store->id,
-                'order_number' => $this->numbers->generate($store->id, $placedAt),
-                'status' => 'new',
-                'source' => $data['source'] ?? 'catalog',
-                'buyer_name' => trim($data['buyer_name']),
-                'buyer_phone' => trim($data['buyer_phone']),
-                'notes' => isset($data['notes']) && trim($data['notes']) !== ''
-                    ? trim($data['notes'])
-                    : null,
-                'subtotal' => round($total),
-                'total' => round($total),
-                'item_count' => $itemCount,
-                'placed_at' => $placedAt,
+        try {
+            $order = DB::transaction(function () use (
+                $store,
+                $data,
+                $orderItems,
+                $total,
+                $itemCount,
+                $placedAt,
+                $orderId,
+            ) {
+                $order = Order::create([
+                    'id' => $orderId,
+                    'store_id' => $store->id,
+                    'order_number' => $this->numbers->generate($store->id, $placedAt),
+                    'status' => 'new',
+                    'source' => $data['source'] ?? 'catalog',
+                    'buyer_name' => trim($data['buyer_name']),
+                    'buyer_phone' => trim($data['buyer_phone']),
+                    'notes' => isset($data['notes']) && trim($data['notes']) !== ''
+                        ? trim($data['notes'])
+                        : null,
+                    'subtotal' => round($total),
+                    'total' => round($total),
+                    'item_count' => $itemCount,
+                    'placed_at' => $placedAt,
+                ]);
+
+                $order->items()->createMany($orderItems);
+
+                return $order;
+            });
+        } catch (QueryException $exception) {
+            // Dua kiriman bersamaan dengan ID klien sama: yang kalah balapan
+            // membaca ulang pesanan yang sudah tersimpan agar tetap idempoten.
+            $existing = Order::with('items')->find($orderId);
+
+            if ($existing === null) {
+                throw $exception;
+            }
+
+            if ($existing->store_id !== $store->id) {
+                throw ValidationException::withMessages([
+                    'id' => 'ID pesanan sudah digunakan.',
+                ]);
+            }
+
+            return response()->json([
+                'data' => new OrderResource($existing),
+                'message' => 'Pesanan sudah diterima.',
             ]);
-
-            $order->items()->createMany($orderItems);
-
-            return $order;
-        });
+        }
 
         $order->load('items');
 

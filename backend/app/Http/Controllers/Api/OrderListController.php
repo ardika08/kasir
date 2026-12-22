@@ -20,7 +20,10 @@ class OrderListController extends Controller
 
         $query = Order::query()
             ->where('store_id', $storeId)
-            ->with(['items' => fn ($query) => $query->orderBy('created_at')->orderBy('id')]);
+            ->with([
+                'items' => fn ($query) => $query->orderBy('created_at')->orderBy('id'),
+                'transaction:id,transaction_number',
+            ]);
 
         if (! empty($data['status'])) {
             $query->where('status', $data['status']);

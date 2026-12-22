@@ -31,6 +31,8 @@ type CurrentUserContextValue = {
   reauthRequired: boolean;
   login: (email: string, password: string) => Promise<AuthSession>;
   logout: () => Promise<void>;
+  /** Perbarui data toko di sesi (mis. setelah pengaturan katalog disimpan). */
+  updateStore: (patch: Partial<AuthStore>) => void;
 };
 
 const CurrentUserContext = createContext<CurrentUserContextValue | null>(null);
@@ -123,6 +125,17 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
     clearAuthSession();
   }, []);
 
+  const updateStore = useCallback((patch: Partial<AuthStore>) => {
+    const current = loadAuthSession();
+    if (!current) return;
+
+    saveAuthSession({
+      ...current,
+      store: { ...current.store, ...patch },
+      savedAt: new Date().toISOString(),
+    });
+  }, []);
+
   const value = useMemo<CurrentUserContextValue>(() => {
     const currentUser = session
       ? mapSessionUser(session.user, session.savedAt)
@@ -136,8 +149,9 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
       reauthRequired,
       login,
       logout,
+      updateStore,
     };
-  }, [session, reauthRequired, login, logout]);
+  }, [session, reauthRequired, login, logout, updateStore]);
 
   return (
     <CurrentUserContext.Provider value={value}>

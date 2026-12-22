@@ -17,6 +17,7 @@ class OrderDetailController extends Controller
 
         $order->load([
             'items' => fn ($query) => $query->orderBy('created_at')->orderBy('id'),
+            'transaction:id,transaction_number',
         ]);
 
         return new OrderResource($order);
