@@ -15,6 +15,7 @@ import ConfirmDialog from "../components/ui/ConfirmDialog";
 import Toast, { type ToastAction } from "../components/ui/Toast";
 import { type InventoryProduct } from "../data/inventory";
 import { useCart } from "../hooks/useCart";
+import { useCategories } from "../hooks/useCategories";
 import {
   addOpenBill,
   createOpenBillId,
@@ -109,6 +110,7 @@ export default function KasirPage() {
   );
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("all");
+  const { categories } = useCategories();
   const [scannerOpen, setScannerOpen] = useState(false);
   const [discountTargetId, setDiscountTargetId] = useState<string | null>(null);
   const [orderDiscountOpen, setOrderDiscountOpen] = useState(false);
@@ -522,12 +524,17 @@ export default function KasirPage() {
     if (lines.length === 0) setSheetOpen(false);
   }, [lines.length]);
 
+  // Kategori dihapus/diganti di perangkat lain: kembali ke "Semua" agar daftar tidak kosong.
+  const effectiveCategory = categories.some((category) => category.id === activeCategory)
+    ? activeCategory
+    : "all";
+
   const categoryProducts = useMemo(
     () =>
       sellableProducts.filter(
-        (product) => activeCategory === "all" || product.categoryId === activeCategory,
+        (product) => effectiveCategory === "all" || product.categoryId === effectiveCategory,
       ),
-    [activeCategory, sellableProducts],
+    [effectiveCategory, sellableProducts],
   );
 
   const visibleProducts = useMemo(() => {
@@ -673,7 +680,8 @@ export default function KasirPage() {
             searchSuggestions={sellableProducts}
             query={query}
             onQueryChange={setQuery}
-            activeCategory={activeCategory}
+            categories={categories}
+            activeCategory={effectiveCategory}
             onCategoryChange={setActiveCategory}
             getQuantity={getQuantity}
             onAdd={handleAdd}

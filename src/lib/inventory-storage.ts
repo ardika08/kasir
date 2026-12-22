@@ -18,14 +18,15 @@ export function createInventoryProductId(): string {
   return stableUuidFromString(`product:${Date.now()}-${Math.random()}`);
 }
 
-export function generateSku(categoryId: string): string {
+/** SKU otomatis; awalan mengikuti nama kategori (mis. "Minuman" -> MIN), selain itu PRD. */
+export function generateSku(categoryName: string): string {
   const prefixes: Record<string, string> = {
     minuman: "MIN",
     makanan: "MKN",
     snack: "SNK",
     sembako: "SMB",
   };
-  const prefix = prefixes[categoryId] ?? "PRD";
+  const prefix = prefixes[categoryName.trim().toLowerCase()] ?? "PRD";
 
   return `${prefix}-${Date.now().toString(36).toUpperCase().slice(-6)}`;
 }

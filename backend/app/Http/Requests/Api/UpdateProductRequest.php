@@ -87,7 +87,7 @@ class UpdateProductRequest extends FormRequest
                 'uuid',
                 Rule::exists('units', 'id')->where(fn ($query) => $query->where('store_id', $storeId)),
             ],
-            'category_id' => ['sometimes', 'nullable', 'uuid'],
+            'category_id' => ['sometimes', 'nullable', 'uuid', StoreProductRequest::categoryBelongsToStore($storeId)],
             'category' => ['sometimes', 'nullable', 'string', 'max:40'],
             'supplier_id' => [
                 'sometimes',

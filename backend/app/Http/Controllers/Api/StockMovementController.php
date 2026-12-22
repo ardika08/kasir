@@ -68,7 +68,7 @@ class StockMovementController extends Controller
             $user->id,
         );
 
-        $product->refresh()->load(['unit:id,name,abbreviation', 'supplier:id,name']);
+        $product->refresh()->load(Product::apiRelations());
 
         return response()->json([
             'data' => new StockMovementResource($movement),

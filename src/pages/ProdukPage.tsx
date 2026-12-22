@@ -8,20 +8,20 @@ import {
   Plus,
   Ruler,
   Search,
+  Tags,
   TriangleAlert,
   Truck,
   WifiOff,
   X,
 } from "lucide-react";
 import { Link } from "react-router-dom";
+import CategoryManagerModal from "../components/products/CategoryManagerModal";
 import ProductFormModal from "../components/products/ProductFormModal";
 import ProductPhoto from "../components/products/ProductPhoto";
 import Toast from "../components/ui/Toast";
-import {
-  getCategoryName,
-  productStockStatus,
-  type InventoryProduct,
-} from "../data/inventory";
+import { categoryNameFor } from "../data/categories";
+import { productStockStatus, type InventoryProduct } from "../data/inventory";
+import { useCategories } from "../hooks/useCategories";
 import { useInventory, type ProductFormValues } from "../hooks/useInventory";
 import { useSuppliers } from "../hooks/useSuppliers";
 import { useSyncQueue } from "../hooks/useSyncQueue";
@@ -62,6 +62,9 @@ export default function ProdukPage() {
   const canManage = role === "owner" || role === "admin" || role === "warehouse";
   const { products, saveProduct, deleteProduct, updateProductPhoto } = useInventory();
   const { suppliers } = useSuppliers();
+  const { categories, saveCategory, moveCategory, deleteCategory } = useCategories();
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [filter, setFilter] = useState<ActiveFilter>("all");
   const [query, setQuery] = useState("");
   const online = useOnlineStatus();
@@ -113,21 +116,40 @@ export default function ProdukPage() {
   };
 
   const keyword = query.trim().toLowerCase();
+  const categoryName = (product: InventoryProduct) =>
+    categoryNameFor(product.categoryId, categories);
+  // Filter kategori yang sudah dihapus kembali ke "Semua kategori".
+  const activeCategoryFilter =
+    categoryFilter === "all" ||
+    categoryFilter === "none" ||
+    categories.some((category) => category.id === categoryFilter)
+      ? categoryFilter
+      : "all";
 
   const baseFiltered = useMemo(
     () =>
       products.filter((product) => {
+        const known = categories.some((category) => category.id === product.categoryId);
+        if (activeCategoryFilter === "none" && known) return false;
+        if (
+          activeCategoryFilter !== "all" &&
+          activeCategoryFilter !== "none" &&
+          product.categoryId !== activeCategoryFilter
+        ) {
+          return false;
+        }
+
         if (keyword === "") return true;
 
         return (
           product.name.toLowerCase().includes(keyword) ||
           product.sku.toLowerCase().includes(keyword) ||
           product.barcode.toLowerCase().includes(keyword) ||
-          getCategoryName(product.categoryId).toLowerCase().includes(keyword) ||
+          categoryNameFor(product.categoryId, categories).toLowerCase().includes(keyword) ||
           supplierNameFor(product).toLowerCase().includes(keyword)
         );
       }),
-    [keyword, products, suppliers],
+    [activeCategoryFilter, categories, keyword, products, suppliers],
   );
 
   const counts = useMemo<Record<ActiveFilter, number>>(() => {
@@ -228,6 +250,20 @@ export default function ProdukPage() {
               <Truck className="size-4" />
               Supplier
             </Link>
+            <button
+              type="button"
+              onClick={() => setCategoriesOpen(true)}
+              aria-haspopup="dialog"
+              className="inline-flex h-11 items-center gap-1.5 rounded-[6px] border border-line bg-surface px-3.5 text-[15px] font-semibold text-foreground transition-colors hover:bg-surface-muted"
+            >
+              <Tags className="size-4" />
+              Kategori
+              {categories.length > 0 && (
+                <span className="text-[13px] font-medium text-muted tabular">
+                  {formatNumber(categories.length)}
+                </span>
+              )}
+            </button>
             <button
               type="button"
               onClick={openAdd}
@@ -360,6 +396,25 @@ export default function ProdukPage() {
               )}
             </div>
 
+            {categories.length > 0 && (
+              <label className="relative">
+                <span className="sr-only">Filter kategori</span>
+                <select
+                  value={activeCategoryFilter}
+                  onChange={(event) => setCategoryFilter(event.target.value)}
+                  className="h-12 max-w-48 rounded-[6px] border border-line bg-surface px-3 text-[15px] outline-none transition-colors focus:border-brand focus-visible:outline-none"
+                >
+                  <option value="all">Semua kategori</option>
+                  {categories.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.name}
+                    </option>
+                  ))}
+                  <option value="none">Tanpa kategori</option>
+                </select>
+              </label>
+            )}
+
             <span className="text-[13px] font-medium text-muted">
               {filter === "active"
                 ? "Hanya aktif"
@@ -448,7 +503,7 @@ export default function ProdukPage() {
                       </td>
                       <td className="max-w-32 px-3 py-2.5">
                         <p className="truncate text-[14px] text-muted">
-                          {getCategoryName(product.categoryId)}
+                          {categoryName(product)}
                         </p>
                       </td>
                       <td className="max-w-44 px-3 py-2.5">
@@ -529,7 +584,7 @@ export default function ProdukPage() {
                             <div className="mt-1.5 flex items-center gap-2">
                               <StockLabel product={product} />
                               <span className="shrink-0 text-[13px] text-muted">
-                                {getCategoryName(product.categoryId)}
+                                {categoryName(product)}
                               </span>
                             </div>
                           </div>
@@ -565,6 +620,17 @@ export default function ProdukPage() {
           onDelete={editing ? handleDelete : undefined}
           onPhotoChange={updateProductPhoto}
           onClose={closeForm}
+        />
+      )}
+
+      {categoriesOpen && canManage && (
+        <CategoryManagerModal
+          categories={categories}
+          products={products}
+          onSave={saveCategory}
+          onMove={moveCategory}
+          onDelete={deleteCategory}
+          onClose={() => setCategoriesOpen(false)}
         />
       )}
 

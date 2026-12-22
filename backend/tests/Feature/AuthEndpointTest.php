@@ -239,8 +239,22 @@ class AuthEndpointTest extends TestCase
                 $this->assertSame(401, $this->json($method, "/{$uri}")->status(), "{$method} {$uri} terbuka tanpa login.");
                 $checked++;
             }
+
+            $checkedNames[] = $route->getName();
         }
 
         $this->assertGreaterThan(40, $checked);
+
+        // Route kategori ikut ditelusuri (bukan publik).
+        foreach ([
+            'api.categories.index',
+            'api.categories.show',
+            'api.categories.store',
+            'api.categories.update',
+            'api.categories.move',
+            'api.categories.destroy',
+        ] as $name) {
+            $this->assertContains($name, $checkedNames ?? [], "Route {$name} tidak ditelusuri.");
+        }
     }
 }

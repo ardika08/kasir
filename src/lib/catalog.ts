@@ -1,7 +1,9 @@
+import { normalizeCategoryName, type CategoryOption } from "../data/categories";
 import type { InventoryProduct } from "../data/inventory";
 import type { Supplier } from "../data/suppliers";
 import type { UnitOption } from "../data/units";
-import type { ApiProduct, ApiSupplier, ApiUnit } from "./api";
+import type { ApiCategory, ApiProduct, ApiSupplier, ApiUnit } from "./api";
+import { isLegacyCategoryUpgradeDone, loadCategories, saveCategories } from "./category-storage";
 import {
   loadInventoryProducts,
   saveInventoryProducts,
@@ -23,12 +25,15 @@ type StoredCatalogMap = {
   unitLinks?: Record<string, string>;
   /** id supplier lokal/frontend -> id supplier backend (UUID). */
   supplierLinks?: Record<string, string>;
+  /** id kategori lokal/frontend -> id kategori backend (UUID). */
+  categoryLinks?: Record<string, string>;
 };
 
 type CatalogMap = {
   links: Record<string, string>;
   unitLinks: Record<string, string>;
   supplierLinks: Record<string, string>;
+  categoryLinks: Record<string, string>;
 };
 
 export type PendingStockItem = {
@@ -54,6 +59,8 @@ export type PendingCatalogState = {
   pendingSupplierDeletes: Set<string>;
   pendingUnitUpserts: Set<string>;
   pendingUnitDeletes: Set<string>;
+  pendingCategoryUpserts: Set<string>;
+  pendingCategoryDeletes: Set<string>;
 };
 
 export type ApplyPullOptions = {
@@ -71,6 +78,8 @@ export function emptyPendingCatalogState(): PendingCatalogState {
     pendingSupplierDeletes: new Set(),
     pendingUnitUpserts: new Set(),
     pendingUnitDeletes: new Set(),
+    pendingCategoryUpserts: new Set(),
+    pendingCategoryDeletes: new Set(),
   };
 }
 
@@ -92,13 +101,14 @@ function sanitizeLinks(value: unknown): Record<string, string> {
 function readCatalogMap(): CatalogMap {
   const stored = readStorage<Partial<StoredCatalogMap> | null>(CATALOG_MAP_STORAGE_KEY, null);
   if (!stored || stored.version !== 1) {
-    return { links: {}, unitLinks: {}, supplierLinks: {} };
+    return { links: {}, unitLinks: {}, supplierLinks: {}, categoryLinks: {} };
   }
 
   return {
     links: sanitizeLinks(stored.links),
     unitLinks: sanitizeLinks(stored.unitLinks),
     supplierLinks: sanitizeLinks(stored.supplierLinks),
+    categoryLinks: sanitizeLinks(stored.categoryLinks),
   };
 }
 
@@ -108,6 +118,7 @@ function writeCatalogMap(map: CatalogMap): void {
     links: map.links,
     unitLinks: map.unitLinks,
     supplierLinks: map.supplierLinks,
+    categoryLinks: map.categoryLinks,
   };
   writeStorage(CATALOG_MAP_STORAGE_KEY, payload);
 }
@@ -230,9 +241,147 @@ export function resolveFrontendSupplierId(
 
 const DEFAULT_TINT = "from-slate-100 to-slate-50 dark:from-slate-500/15 dark:to-slate-500/5";
 
-function normalizeCategory(value: unknown): string {
-  if (typeof value === "string" && value.trim() !== "") return value.trim();
-  return "lainnya";
+/**
+ * Id kategori lama berupa teks (mis. "minuman") dari versi sebelum kategori
+ * disimpan di server. "lainnya"/"all" dulu berarti tanpa kategori.
+ */
+export function isLegacyCategoryRef(value: string | null | undefined): value is string {
+  if (typeof value !== "string") return false;
+  const ref = value.trim();
+  return ref !== "" && !isUuid(ref) && ref !== "all" && ref !== "lainnya";
+}
+
+/** Petakan id kategori lokal ke id kategori backend (UUID). */
+export function resolveBackendCategoryId(categoryRef: string): string {
+  if (!categoryRef) return categoryRef;
+  const map = readCatalogMap();
+  if (map.categoryLinks[categoryRef]) return map.categoryLinks[categoryRef];
+
+  const derived = isUuid(categoryRef)
+    ? categoryRef
+    : stableUuidFromString(`category:${categoryRef}`);
+  map.categoryLinks[categoryRef] = derived;
+  writeCatalogMap(map);
+  return derived;
+}
+
+/** Petakan id kategori backend (UUID) ke id kategori lokal; fallback ke nama. */
+export function resolveFrontendCategoryId(
+  backendCategoryId: string,
+  name?: string | null,
+): string {
+  const map = readCatalogMap();
+  const mapped = findReverse(map.categoryLinks, backendCategoryId);
+  if (mapped) return mapped;
+
+  const categories = loadCategories();
+  if (categories.some((item) => item.id === backendCategoryId)) return backendCategoryId;
+  if (name) {
+    const local = categories.find(
+      (item) => normalizeCategoryName(item.name) === normalizeCategoryName(name),
+    );
+    if (local) return local.id;
+  }
+  return backendCategoryId;
+}
+
+/**
+ * categoryId lokal untuk produk dari server. Kategori yang sedang menunggu
+ * dihapus dianggap kosong; id teks lama dipertahankan sampai sempat dipindah
+ * ke kategori toko (lihat category-upgrade.ts).
+ */
+function categoryIdFromApi(
+  api: ApiProduct,
+  meta: InventoryProduct | undefined,
+  state: PendingCatalogState,
+  keepLegacy: boolean,
+): string {
+  if (api.category_id) {
+    const localId = resolveFrontendCategoryId(api.category_id, api.category_name);
+    return hasPending(state.pendingCategoryDeletes, localId, api.category_id) ? "" : localId;
+  }
+
+  const legacyText = typeof api.category === "string" ? api.category.trim() : "";
+  if (isLegacyCategoryRef(legacyText)) return legacyText;
+
+  if (keepLegacy && isLegacyCategoryRef(meta?.categoryId)) return meta.categoryId;
+  return "";
+}
+
+export function applyPulledCategories(
+  apiCategories: ApiCategory[],
+  state: PendingCatalogState,
+  options: ApplyPullOptions = {},
+): CategoryOption[] {
+  const existing = loadCategories();
+  const map = readCatalogMap();
+  const nextLinks: Record<string, string> = { ...map.categoryLinks };
+
+  const existingById = new Map(existing.map((category) => [category.id, category]));
+  const existingByName = new Map(
+    existing.map((category) => [normalizeCategoryName(category.name), category]),
+  );
+
+  const output: CategoryOption[] = [];
+  const outputIds = new Set<string>();
+  const seenLocalIds = new Set<string>();
+
+  for (const api of apiCategories) {
+    if (!api || typeof api.id !== "string") continue;
+    const reverse = findReverse(map.categoryLinks, api.id);
+    const matched =
+      (reverse ? existingById.get(reverse) : undefined) ??
+      existingById.get(api.id) ??
+      existingByName.get(normalizeCategoryName(api.name));
+    const localId = reverse ?? matched?.id ?? api.id;
+
+    if (hasPending(state.pendingCategoryDeletes, localId, api.id)) {
+      seenLocalIds.add(localId);
+      continue;
+    }
+
+    if (hasPending(state.pendingCategoryUpserts, localId, api.id)) {
+      const local = existingById.get(localId) ?? matched;
+      if (local) {
+        nextLinks[local.id] = api.id;
+        seenLocalIds.add(local.id);
+      }
+      continue;
+    }
+
+    nextLinks[localId] = api.id;
+    seenLocalIds.add(localId);
+    if (!outputIds.has(localId)) {
+      outputIds.add(localId);
+      output.push({
+        id: localId,
+        name: api.name,
+        sortOrder: Number(api.sort_order) || 0,
+      });
+    }
+  }
+
+  for (const local of existing) {
+    if (hasPending(state.pendingCategoryUpserts, local.id)) {
+      if (!outputIds.has(local.id)) {
+        outputIds.add(local.id);
+        output.push(local);
+      }
+      continue;
+    }
+    if (seenLocalIds.has(local.id)) continue;
+    if (hasPending(state.pendingCategoryDeletes, local.id)) continue;
+    if (options.fullSnapshot) continue;
+    if (!outputIds.has(local.id)) {
+      outputIds.add(local.id);
+      output.push(local);
+    }
+  }
+
+  map.categoryLinks = nextLinks;
+  writeCatalogMap(map);
+  saveCategories(output);
+  return loadCategories();
 }
 
 export function applyPulledUnits(
@@ -425,6 +574,7 @@ export function applyPulledCatalog(
   const nextLinks: Record<string, string> = { ...oldLinks };
   const units = loadUnits();
   const suppliers = loadSuppliers();
+  const keepLegacyCategories = !isLegacyCategoryUpgradeDone();
 
   const existingById = new Map(existingProducts.map((product) => [product.id, product]));
   const existingByBarcode = new Map<string, InventoryProduct>();
@@ -540,7 +690,7 @@ export function applyPulledCatalog(
       stock,
       unit: unitAbbreviation,
       unitId: unitId ?? null,
-      categoryId: normalizeCategory(api.category ?? meta?.categoryId),
+      categoryId: categoryIdFromApi(api, meta, state, keepLegacyCategories),
       emoji: meta?.emoji ?? "📦",
       tint: meta?.tint ?? DEFAULT_TINT,
       costPrice: Math.max(0, Math.round(Number(api.cost_price ?? 0) || 0)),

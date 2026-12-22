@@ -68,7 +68,7 @@ class StoreProductRequest extends FormRequest
                 'uuid',
                 Rule::exists('units', 'id')->where(fn ($query) => $query->where('store_id', $storeId)),
             ],
-            'category_id' => ['nullable', 'uuid'],
+            'category_id' => ['nullable', 'uuid', self::categoryBelongsToStore($storeId)],
             'category' => ['nullable', 'string', 'max:40'],
             'supplier_id' => [
                 'nullable',
@@ -87,6 +87,29 @@ class StoreProductRequest extends FormRequest
             'is_sample' => ['nullable', 'boolean'],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ];
+    }
+
+    /**
+     * category_id harus kategori milik toko ini. Kategori toko lain mendapat
+     * pesan yang sama dengan kategori yang tidak ada.
+     */
+    public static function categoryBelongsToStore(?string $storeId): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail) use ($storeId) {
+            if (! is_string($value) || $value === '') {
+                return;
+            }
+
+            if (! \App\Support\CategorySchema::ready()) {
+                $fail('Fitur kategori belum siap di server.');
+
+                return;
+            }
+
+            if ($storeId === null || app(\App\Services\Catalog\CategoryService::class)->findForStore($storeId, $value) === null) {
+                $fail('Kategori tidak ditemukan pada toko ini.');
+            }
+        };
     }
 
     /**

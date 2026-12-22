@@ -2,6 +2,7 @@
 
 namespace App\Services\Sync;
 
+use App\Models\Category;
 use App\Models\OpenBill;
 use App\Models\Order;
 use App\Models\Product;
@@ -10,11 +11,13 @@ use App\Models\Supplier;
 use App\Models\Transaction;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\Catalog\CategoryService;
 use App\Services\Catalog\OrderConversionService;
 use App\Services\Catalog\ProductPhotoService;
 use App\Services\Catalog\StockService;
 use App\Services\Checkout\CheckoutService;
 use App\Services\OpenBill\OpenBillService;
+use App\Support\CategorySchema;
 use App\Support\Rbac;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -28,6 +31,8 @@ class SyncService
      * Label jenis data untuk pesan 403 yang jelas.
      */
     private const TYPE_LABELS = [
+        'categories' => 'kategori',
+        'deleted_categories' => 'hapus kategori',
         'units' => 'satuan',
         'deleted_units' => 'hapus satuan',
         'suppliers' => 'supplier',
@@ -46,6 +51,7 @@ class SyncService
         private readonly StockService $stock,
         private readonly OrderConversionService $orderConversion,
         private readonly ProductPhotoService $photos,
+        private readonly CategoryService $categories,
     ) {
     }
 
@@ -56,6 +62,8 @@ class SyncService
     public function push(array $data, User $user): array
     {
         $storeId = (string) $user->store_id;
+        $categoryPayloads = $data['categories'] ?? [];
+        $deletedCategories = $data['deleted_categories'] ?? [];
         $unitPayloads = $data['units'] ?? [];
         $supplierPayloads = $data['suppliers'] ?? [];
         $productPayloads = $data['products'] ?? [];
@@ -69,6 +77,8 @@ class SyncService
 
         // Izin diperiksa per jenis data yang benar-benar dikirim.
         $payloadMap = [
+            'categories' => $categoryPayloads,
+            'deleted_categories' => $deletedCategories,
             'units' => $unitPayloads,
             'suppliers' => $supplierPayloads,
             'products' => $productPayloads,
@@ -96,8 +106,15 @@ class SyncService
             }
         }
 
+        if ($categoryPayloads !== [] || $deletedCategories !== []) {
+            // Sebelum migrasi kategori dijalankan: 503 agar antrean tetap menunggu, bukan gagal.
+            CategorySchema::ensureReady();
+        }
+
         if (
-            $unitPayloads === []
+            $categoryPayloads === []
+            && $deletedCategories === []
+            && $unitPayloads === []
             && $supplierPayloads === []
             && $productPayloads === []
             && $stockPayloads === []
@@ -114,6 +131,8 @@ class SyncService
         }
 
         $results = [
+            'categories' => [],
+            'deleted_categories' => [],
             'units' => [],
             'suppliers' => [],
             'products' => [],
@@ -129,6 +148,8 @@ class SyncService
         DB::transaction(function () use (
             $storeId,
             $user,
+            $categoryPayloads,
+            $deletedCategories,
             $unitPayloads,
             $supplierPayloads,
             $productPayloads,
@@ -141,6 +162,14 @@ class SyncService
             $deletedOpenBills,
             &$results,
         ) {
+            foreach ($categoryPayloads as $index => $payload) {
+                try {
+                    $results['categories'][] = $this->pushCategory($storeId, $payload);
+                } catch (ValidationException $exception) {
+                    throw $this->prefixErrors($exception, "categories.{$index}");
+                }
+            }
+
             foreach ($unitPayloads as $index => $payload) {
                 try {
                     $results['units'][] = $this->pushUnit($storeId, $payload);
@@ -278,6 +307,10 @@ class SyncService
                 $results['deleted_units'][] = $this->deleteUnit($storeId, (string) $id);
             }
 
+            foreach ($deletedCategories as $id) {
+                $results['deleted_categories'][] = $this->deleteCategory($storeId, (string) $id);
+            }
+
             foreach ($deletedProducts as $id) {
                 $results['deleted_products'][] = $this->deleteProduct($storeId, (string) $id);
             }
@@ -339,12 +372,17 @@ class SyncService
         $canTransactions = Rbac::canManageTransactions($user);
 
         // Hanya jenis data yang boleh dilihat peran ini yang dikirim.
+        // Kategori dibaca semua peran (kasir memakai tab kategori di layar Kasir).
+        $categoriesReady = CategorySchema::ready();
+        $categories = $categoriesReady
+            ? $this->pullQuery(Category::query(), $storeId, $since, $sinceId, $snapshot, $limit)->get()
+            : collect();
         $units = $this->pullQuery(Unit::query(), $storeId, $since, $sinceId, $snapshot, $limit)->get();
         $suppliers = $canCatalog
             ? $this->pullQuery(Supplier::withTrashed(), $storeId, $since, $sinceId, $snapshot, $limit)->get()
             : collect();
         $products = $this->pullQuery(
-            Product::withTrashed()->with(['unit:id,name,abbreviation', 'supplier:id,name']),
+            Product::withTrashed()->with(Product::apiRelations()),
             $storeId,
             $since,
             $sinceId,
@@ -369,6 +407,7 @@ class SyncService
             : collect();
 
         $merged = collect()
+            ->merge($categories->map(fn (Category $category) => $this->sortable('category', $category)))
             ->merge($units->map(fn (Unit $unit) => $this->sortable('unit', $unit)))
             ->merge($suppliers->map(fn (Supplier $supplier) => $this->sortable('supplier', $supplier)))
             ->merge($products->map(fn (Product $product) => $this->sortable('product', $product)))
@@ -386,6 +425,7 @@ class SyncService
                 .'|'.$last['model']->id
             : $snapshot->format('Y-m-d\TH:i:s.uP');
 
+        $selectedCategories = $selected->where('type', 'category')->pluck('model')->values();
         $selectedUnits = $selected->where('type', 'unit')->pluck('model')->values();
         $selectedSuppliers = $selected->where('type', 'supplier')->pluck('model')->values();
         $selectedProducts = $selected->where('type', 'product')->pluck('model')->values();
@@ -394,6 +434,8 @@ class SyncService
         $selectedTransactions = $selected->where('type', 'transaction')->pluck('model')->values();
 
         return [
+            'categories_ready' => $categoriesReady,
+            'categories' => $selectedCategories,
             'units' => $selectedUnits,
             'suppliers' => $selectedSuppliers,
             'products' => $selectedProducts,
@@ -407,6 +449,7 @@ class SyncService
                 'limit' => $limit,
                 'has_more' => $hasMore,
                 'counts' => [
+                    'categories' => $selectedCategories->count(),
                     'units' => $selectedUnits->count(),
                     'suppliers' => $selectedSuppliers->count(),
                     'products' => $selectedProducts->count(),
@@ -474,6 +517,75 @@ class SyncService
             'transaction_number' => $transaction->transaction_number,
             'status' => $transaction->wasRecentlyCreated ? 'created' : 'existing',
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array{id: string, status: string}
+     */
+    private function pushCategory(string $storeId, array $payload): array
+    {
+        $id = (string) $payload['id'];
+        $name = trim((string) $payload['name']);
+        $existing = Category::query()->whereKey($id)->first();
+
+        if ($existing !== null && $existing->store_id !== $storeId) {
+            // Sama dengan pola satuan: id acak bentrok, tanpa menyebut pemiliknya.
+            throw ValidationException::withMessages([
+                'id' => 'ID kategori sudah digunakan.',
+            ]);
+        }
+
+        if ($this->categories->nameTaken($storeId, $name, $existing?->id ?? $id)) {
+            throw ValidationException::withMessages([
+                'name' => 'Nama kategori sudah digunakan.',
+            ]);
+        }
+
+        $sortOrder = isset($payload['sort_order']) ? (int) $payload['sort_order'] : null;
+
+        if ($existing !== null) {
+            $existing->name = $name;
+            if ($sortOrder !== null) {
+                $existing->sort_order = $sortOrder;
+            }
+
+            if (! $existing->isDirty()) {
+                return ['id' => $id, 'status' => 'existing'];
+            }
+
+            $existing->save();
+
+            return ['id' => $id, 'status' => 'updated'];
+        }
+
+        Category::create([
+            'id' => $id,
+            'store_id' => $storeId,
+            'name' => $name,
+            'sort_order' => $sortOrder ?? $this->categories->nextSortOrder($storeId),
+        ]);
+
+        return ['id' => $id, 'status' => 'created'];
+    }
+
+    /**
+     * @return array{id: string, status: string}
+     */
+    private function deleteCategory(string $storeId, string $categoryId): array
+    {
+        $category = Category::query()
+            ->where('store_id', $storeId)
+            ->whereKey($categoryId)
+            ->first();
+
+        if ($category === null) {
+            return ['id' => $categoryId, 'status' => 'missing'];
+        }
+
+        $this->categories->delete($category);
+
+        return ['id' => $categoryId, 'status' => 'deleted'];
     }
 
     /**
@@ -615,6 +727,12 @@ class SyncService
             ]);
         }
 
+        // category_id milik toko lain ditolak dengan pesan yang sama seperti id yang tidak ada.
+        // Klien lama tanpa category_id masih mengirim teks kategori: petakan ke kategori toko.
+        $categoryId = array_key_exists('category_id', $payload)
+            ? $this->categories->assertBelongsToStore($storeId, $payload['category_id'])
+            : $this->categories->resolveLegacyText($storeId, $payload['category'] ?? null);
+
         $sku = trim((string) ($payload['sku'] ?? ''));
         $barcode = trim((string) ($payload['barcode'] ?? ''));
 
@@ -655,8 +773,12 @@ class SyncService
         $product->sku = $sku !== '' ? $sku : ($existing?->sku ?: $this->generateSku($storeId));
         $product->barcode = $barcode !== '' ? $barcode : null;
         $product->unit_id = $unitId;
-        $product->category_id = $payload['category_id'] ?? null;
-        $product->category = $payload['category'] ?? null;
+        $product->category_id = $categoryId;
+        // Teks lama tidak lagi disimpan; kategori ditentukan lewat category_id. Sebelum
+        // migrasi kategori jalan, teks klien lama disimpan agar ikut dipindah migrasi.
+        $product->category = CategorySchema::ready() || array_key_exists('category_id', $payload)
+            ? null
+            : $this->legacyText($payload['category'] ?? null);
         $product->supplier_id = $supplierId;
         $product->price = $payload['price'];
         $product->cost_price = $payload['cost_price'] ?? 0;
@@ -979,11 +1101,11 @@ class SyncService
     }
 
     /**
-     * @return array{type: string, model: Unit|Supplier|Product|StockMovement|OpenBill|Transaction, sort: string}
+     * @return array{type: string, model: Category|Unit|Supplier|Product|StockMovement|OpenBill|Transaction, sort: string}
      */
     private function sortable(
         string $type,
-        Unit|Supplier|Product|StockMovement|OpenBill|Transaction $model,
+        Category|Unit|Supplier|Product|StockMovement|OpenBill|Transaction $model,
     ): array {
         return [
             'type' => $type,
@@ -1060,6 +1182,13 @@ class SyncService
         }
 
         return $user->name;
+    }
+
+    private function legacyText(mixed $value): ?string
+    {
+        $text = trim((string) ($value ?? ''));
+
+        return $text === '' ? null : mb_substr($text, 0, 40);
     }
 
     private function generateSku(string $storeId): string

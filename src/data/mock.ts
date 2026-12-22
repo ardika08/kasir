@@ -1,10 +1,5 @@
 import { formatRupiah } from "../lib/format";
 
-export type Category = {
-  id: string;
-  name: string;
-};
-
 export type Product = {
   id: string;
   name: string;
@@ -39,14 +34,8 @@ export const storeProfile: StoreProfile = {
   receiptWidth: "80mm",
 };
 
-export const categories: Category[] = [
-  { id: "all", name: "Semua" },
-  { id: "minuman", name: "Minuman" },
-  { id: "makanan", name: "Makanan" },
-  { id: "snack", name: "Snack" },
-  { id: "sembako", name: "Sembako" },
-];
-
+// Kategori kini milik toko (src/data/categories.ts). categoryId produk contoh di bawah
+// ("minuman", dst.) adalah id lama yang dipetakan lewat LEGACY_CATEGORY_NAMES.
 export const mockProducts: Product[] = [
   {
     id: "prd-001",

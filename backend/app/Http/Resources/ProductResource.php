@@ -22,6 +22,8 @@ class ProductResource extends JsonResource
             'unit_name' => $this->whenLoaded('unit', fn () => $this->unit?->name),
             'unit_abbreviation' => $this->whenLoaded('unit', fn () => $this->unit?->abbreviation),
             'category_id' => $this->category_id,
+            'category_name' => $this->whenLoaded('productCategory', fn () => $this->productCategory?->name),
+            // Teks kategori lama (sebelum ada tabel kategori); hanya untuk klien lama.
             'category' => $this->category,
             'supplier_id' => $this->supplier_id,
             'supplier_name' => $this->whenLoaded('supplier', fn () => $this->supplier?->name),

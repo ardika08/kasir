@@ -46,6 +46,31 @@ class Product extends Model
         return $this->belongsTo(Unit::class);
     }
 
+    /**
+     * Kategori toko. Bukan "category" karena nama itu dipakai kolom teks lama.
+     */
+    public function productCategory(): BelongsTo
+    {
+        return $this->belongsTo(Category::class, 'category_id');
+    }
+
+    /**
+     * Relasi yang dimuat bersama produk untuk respons API. Kategori hanya ikut
+     * bila tabelnya sudah ada (sebelum migrasi kategori dijalankan, dilewati).
+     *
+     * @return list<string>
+     */
+    public static function apiRelations(): array
+    {
+        $relations = ['unit:id,name,abbreviation', 'supplier:id,name'];
+
+        if (\App\Support\CategorySchema::ready()) {
+            $relations[] = 'productCategory:id,name';
+        }
+
+        return $relations;
+    }
+
     public function supplier(): BelongsTo
     {
         return $this->belongsTo(Supplier::class);

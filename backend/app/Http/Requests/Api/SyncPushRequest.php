@@ -193,6 +193,11 @@ class SyncPushRequest extends FormRequest
             'open_bills.*.order_discount.type' => ['nullable', 'string'],
             'open_bills.*.order_discount.value' => ['nullable', 'numeric', 'min:0'],
 
+            'categories' => ['nullable', 'array', 'max:100'],
+            'categories.*.id' => ['required', 'uuid'],
+            'categories.*.name' => ['required', 'string', 'max:40'],
+            'categories.*.sort_order' => ['nullable', 'integer', 'min:0', 'max:100000'],
+
             'units' => ['nullable', 'array', 'max:100'],
             'units.*.id' => ['required', 'uuid'],
             'units.*.name' => ['required', 'string', 'max:40'],
@@ -231,6 +236,8 @@ class SyncPushRequest extends FormRequest
             'stock_movements.*.notes' => ['nullable', 'string', 'max:500'],
             'stock_movements.*.occurred_at' => ['nullable', 'date'],
 
+            'deleted_categories' => ['nullable', 'array', 'max:100'],
+            'deleted_categories.*' => ['uuid'],
             'deleted_units' => ['nullable', 'array', 'max:100'],
             'deleted_units.*' => ['uuid'],
             'deleted_products' => ['nullable', 'array', 'max:100'],
@@ -254,6 +261,8 @@ class SyncPushRequest extends FormRequest
             'transactions.*.payments.required' => 'Pembayaran transaksi wajib dikirim.',
             'open_bills.*.id.required' => 'ID Open Bill offline wajib dikirim.',
             'open_bills.*.items.required' => 'Open Bill harus memiliki minimal satu item.',
+            'categories.*.name.required' => 'Nama kategori wajib diisi.',
+            'categories.*.name.max' => 'Nama kategori maksimal 40 karakter.',
         ];
     }
 }

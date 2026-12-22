@@ -10,8 +10,10 @@ use App\Http\Requests\Api\StoreProductRequest;
 use App\Http\Requests\Api\UpdateProductRequest;
 use App\Http\Resources\ProductResource;
 use App\Models\Product;
+use App\Services\Catalog\CategoryService;
 use App\Services\Catalog\ProductPhotoService;
 use App\Services\Catalog\StockService;
+use App\Support\CategorySchema;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -19,8 +21,10 @@ use Illuminate\Support\Str;
 
 class ProductController extends Controller
 {
-    public function __construct(private readonly StockService $stock)
-    {
+    public function __construct(
+        private readonly StockService $stock,
+        private readonly CategoryService $categories,
+    ) {
     }
 
     public function index(ListProductsRequest $request): JsonResponse
@@ -31,7 +35,7 @@ class ProductController extends Controller
 
         $query = Product::query()
             ->where('store_id', $storeId)
-            ->with(['unit:id,name,abbreviation', 'supplier:id,name']);
+            ->with(Product::apiRelations());
 
         if ($keyword !== '') {
             $query->where(function ($query) use ($keyword) {
@@ -83,8 +87,9 @@ class ProductController extends Controller
         $product->fill([
             'store_id' => $storeId,
             'unit_id' => $data['unit_id'] ?? null,
-            'category_id' => $data['category_id'] ?? null,
-            'category' => $data['category'] ?? null,
+            'category_id' => $this->resolveCategoryId($storeId, $data),
+            // Teks lama tidak lagi diisi; kategori ditentukan lewat category_id.
+            'category' => $this->legacyTextBeforeMigration($data),
             'supplier_id' => $data['supplier_id'] ?? null,
             'name' => $data['name'],
             'sku' => $data['sku'] ?? null,
@@ -109,7 +114,7 @@ class ProductController extends Controller
 
         $this->stock->recordInitial($product, $user->id);
 
-        $product->load(['unit:id,name,abbreviation', 'supplier:id,name']);
+        $product->load(Product::apiRelations());
 
         return (new ProductResource($product))
             ->response()
@@ -120,7 +125,7 @@ class ProductController extends Controller
     {
         $this->ensureStore($request, $product);
 
-        $product->load(['unit:id,name,abbreviation', 'supplier:id,name']);
+        $product->load(Product::apiRelations());
 
         return new ProductResource($product);
     }
@@ -136,10 +141,13 @@ class ProductController extends Controller
 
         $this->ensureStore($request, $product);
 
+        if (array_key_exists('category_id', $data) || array_key_exists('category', $data)) {
+            $product->category_id = $this->resolveCategoryId($storeId, $data);
+            $product->category = $this->legacyTextBeforeMigration($data);
+        }
+
         $optional = [
             'unit_id',
-            'category_id',
-            'category',
             'supplier_id',
             'name',
             'barcode',
@@ -193,7 +201,7 @@ class ProductController extends Controller
             $product->refresh();
         }
 
-        $product->load(['unit:id,name,abbreviation', 'supplier:id,name']);
+        $product->load(Product::apiRelations());
 
         return new ProductResource($product);
     }
@@ -223,7 +231,7 @@ class ProductController extends Controller
             $photos->replaceForProduct($product, $photo);
         }
 
-        $product->refresh()->load(['unit:id,name,abbreviation', 'supplier:id,name']);
+        $product->refresh()->load(Product::apiRelations());
 
         return new ProductResource($product);
     }
@@ -237,7 +245,7 @@ class ProductController extends Controller
 
         $photos->removeForProduct($product);
 
-        $product->refresh()->load(['unit:id,name,abbreviation', 'supplier:id,name']);
+        $product->refresh()->load(Product::apiRelations());
 
         return new ProductResource($product);
     }
@@ -247,6 +255,38 @@ class ProductController extends Controller
         if ($product->store_id !== $request->user()->store_id) {
             abort(404, 'Produk tidak ditemukan.');
         }
+    }
+
+    /**
+     * category_id (sudah divalidasi milik toko) diutamakan; klien lama yang hanya
+     * mengirim teks "category" dipetakan ke kategori toko dengan nama yang sama.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function resolveCategoryId(string $storeId, array $data): ?string
+    {
+        if (array_key_exists('category_id', $data)) {
+            return $data['category_id'] ?: null;
+        }
+
+        return $this->categories->resolveLegacyText($storeId, $data['category'] ?? null);
+    }
+
+    /**
+     * Sebelum migrasi kategori dijalankan, teks dari klien lama tetap disimpan
+     * supaya ikut dipindah menjadi kategori sungguhan oleh migrasi.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function legacyTextBeforeMigration(array $data): ?string
+    {
+        if (CategorySchema::ready() || array_key_exists('category_id', $data)) {
+            return null;
+        }
+
+        $text = trim((string) ($data['category'] ?? ''));
+
+        return $text === '' ? null : $text;
     }
 
     private function generateSku(string $storeId): string

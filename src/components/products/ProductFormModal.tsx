@@ -4,7 +4,8 @@ import { Check, ImagePlus, Loader2, Trash2, X } from "lucide-react";
 import ProductPhoto from "./ProductPhoto";
 import Switch from "../ui/Switch";
 import type { InventoryProduct } from "../../data/inventory";
-import { categories } from "../../data/mock";
+import { LEGACY_CATEGORY_NAMES, NO_CATEGORY } from "../../data/categories";
+import { useCategories } from "../../hooks/useCategories";
 import type { ProductFormValues } from "../../hooks/useInventory";
 import { useUnits } from "../../hooks/useUnits";
 import { useSuppliers } from "../../hooks/useSuppliers";
@@ -26,8 +27,6 @@ type FormErrors = Partial<
   Record<"name" | "price" | "costPrice" | "stock" | "minStock" | "sku" | "barcode" | "movement", string>
 >;
 type MovementMode = "" | "in" | "out" | "adjust";
-
-const baseCategoryOptions = categories.filter((category) => category.id !== "all");
 
 function photoErrorMessage(error: unknown): string {
   if (!(error instanceof ApiError)) {
@@ -64,12 +63,17 @@ export default function ProductFormModal({
 }: ProductFormModalProps) {
   const { units } = useUnits();
   const { suppliers } = useSuppliers();
+  const { categories } = useCategories();
   const online = useOnlineStatus();
 
   const [name, setName] = useState(product?.name ?? "");
   const [sku, setSku] = useState(product?.sku ?? "");
   const [barcode, setBarcode] = useState(product?.barcode ?? "");
-  const [categoryId, setCategoryId] = useState(product?.categoryId ?? baseCategoryOptions[0]?.id ?? "makanan");
+  // Produk baru mulai tanpa kategori; toko baru memang belum punya kategori.
+  const [categoryId, setCategoryId] = useState(() => {
+    const current = product?.categoryId ?? NO_CATEGORY;
+    return current === "lainnya" || current === "all" ? NO_CATEGORY : current;
+  });
   const [unitId, setUnitId] = useState(() => {
     if (product?.unitId && units.some((unit) => unit.id === product.unitId)) {
       return product.unitId;
@@ -101,9 +105,12 @@ export default function ProductFormModal({
   const selectedUnit = units.find((unit) => unit.id === unitId);
   const unitAbbreviation = selectedUnit?.abbreviation ?? product?.unit ?? "";
   const unitAllowsDecimal = allowsDecimalQty(unitAbbreviation);
-  const categoryOptions = baseCategoryOptions.some((category) => category.id === categoryId)
-    ? baseCategoryOptions
-    : [...baseCategoryOptions, { id: categoryId, name: categoryId === "lainnya" ? "Lainnya" : categoryId }];
+  // Id kategori lama (mis. "minuman") yang belum dipindah ke kategori toko tetap
+  // terpilih apa adanya supaya tidak hilang diam-diam saat produk disimpan.
+  const categoryOptions =
+    categoryId === NO_CATEGORY || categories.some((category) => category.id === categoryId)
+      ? categories
+      : [...categories, { id: categoryId, name: LEGACY_CATEGORY_NAMES[categoryId] ?? categoryId, sortOrder: 0 }];
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -445,6 +452,7 @@ export default function ProductFormModal({
                 onChange={(event) => setCategoryId(event.target.value)}
                 className={`mt-1.5 ${inputClass()}`}
               >
+                <option value={NO_CATEGORY}>Tanpa kategori</option>
                 {categoryOptions.map((category) => (
                   <option key={category.id} value={category.id}>
                     {category.name}

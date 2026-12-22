@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CatalogSettingsController;
+use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\CheckoutController;
 use App\Http\Controllers\Api\DeviceController;
 use App\Http\Controllers\Api\EmailVerificationController;
@@ -103,12 +104,28 @@ Route::middleware(['auth:sanctum', 'throttle:api', 'active', 'device', 'store.sc
         Route::delete('/suppliers/{supplier}', [SupplierController::class, 'destroy'])
             ->name('api.suppliers.destroy');
 
+        Route::post('/categories', [CategoryController::class, 'store'])
+            ->name('api.categories.store');
+        Route::match(['put', 'patch'], '/categories/{category}', [CategoryController::class, 'update'])
+            ->name('api.categories.update');
+        Route::post('/categories/{category}/move', [CategoryController::class, 'move'])
+            ->name('api.categories.move');
+        Route::delete('/categories/{category}', [CategoryController::class, 'destroy'])
+            ->name('api.categories.destroy');
+
         Route::post('/units', [UnitController::class, 'store'])->name('api.units.store');
         Route::match(['put', 'patch'], '/units/{unit}', [UnitController::class, 'update'])
             ->name('api.units.update');
         Route::delete('/units/{unit}', [UnitController::class, 'destroy'])
             ->name('api.units.destroy');
     });
+
+    Route::get('/categories', [CategoryController::class, 'index'])
+        ->middleware('role:'.implode(',', ['owner', 'admin', 'cashier', 'warehouse']))
+        ->name('api.categories.index');
+    Route::get('/categories/{category}', [CategoryController::class, 'show'])
+        ->middleware('role:'.implode(',', ['owner', 'admin', 'cashier', 'warehouse']))
+        ->name('api.categories.show');
 
     Route::get('/units', [UnitController::class, 'index'])
         ->middleware('role:'.implode(',', ['owner', 'admin', 'cashier', 'warehouse']))

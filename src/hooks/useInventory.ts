@@ -11,6 +11,7 @@ import { resolveBackendProductId } from "../lib/catalog";
 import { enqueueSyncItem } from "../lib/sync-queue";
 import { triggerSync } from "../lib/sync-engine";
 import { loadUnits } from "../lib/unit-storage";
+import { loadCategories } from "../lib/category-storage";
 
 export type ProductStockMovementInput = {
   type: "restock" | "adjustment";
@@ -97,7 +98,13 @@ export function useInventory() {
     const product: InventoryProduct = {
       id: existing?.id ?? createInventoryProductId(),
       name: values.name.trim(),
-      sku: values.sku.trim() || existing?.sku || generateSku(values.categoryId),
+      sku:
+        values.sku.trim() ||
+        existing?.sku ||
+        generateSku(
+          loadCategories().find((category) => category.id === values.categoryId)?.name ??
+            values.categoryId,
+        ),
       barcode: values.barcode.trim() || existing?.barcode || "",
       categoryId: values.categoryId,
       unit: unitAbbreviation,

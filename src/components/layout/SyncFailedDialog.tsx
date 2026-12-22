@@ -47,6 +47,8 @@ function itemErrorSubject(item: SyncQueueItem): SyncErrorSubject {
 function catalogItemName(item: SyncQueueItem): string {
   const payload = asRecord(item.payload);
   switch (item.type) {
+    case "category_upsert":
+      return asString(asRecord(payload.category ?? payload).name) || "Kategori";
     case "unit_upsert":
       return asString(asRecord(payload.unit ?? payload).name) || "Satuan";
     case "supplier_upsert":
@@ -78,6 +80,9 @@ function itemTitle(item: SyncQueueItem): string {
   if (item.type === "unit_delete") {
     return `Hapus satuan ${catalogItemName(item)}`;
   }
+  if (item.type === "category_delete") {
+    return `Hapus kategori ${catalogItemName(item)}`;
+  }
   if (item.type === "supplier_delete") {
     return `Hapus supplier ${catalogItemName(item)}`;
   }
@@ -95,6 +100,10 @@ function itemSubtitle(item: SyncQueueItem): string {
       return "Simpan data produk";
     case "product_delete":
       return "Hapus produk";
+    case "category_upsert":
+      return "Simpan data kategori";
+    case "category_delete":
+      return "Hapus kategori";
     case "unit_upsert":
       return "Simpan data satuan";
     case "unit_delete":

@@ -10,6 +10,8 @@ export type SyncQueueItemType =
   | "transaction"
   | "open_bill_upsert"
   | "open_bill_delete"
+  | "category_upsert"
+  | "category_delete"
   | "unit_upsert"
   | "unit_delete"
   | "supplier_upsert"
@@ -33,6 +35,8 @@ const SUPPORTED_QUEUE_TYPES: SyncQueueItemType[] = [
   "transaction",
   "open_bill_upsert",
   "open_bill_delete",
+  "category_upsert",
+  "category_delete",
   "unit_upsert",
   "unit_delete",
   "supplier_upsert",

@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Category;
 use App\Models\Product;
 use App\Models\Store;
 use App\Models\Supplier;
@@ -105,6 +106,20 @@ class DatabaseSeeder extends Seeder
             [12, 'Beras Premium 5kg', 'SMB-012', '8991002100127', 78000, 8, 10, 'karung', true, 'sup-sumber-pangan', 'sembako'],
         ];
 
+        $categoryIds = [];
+        foreach (['minuman' => 'Minuman', 'makanan' => 'Makanan', 'snack' => 'Snack', 'sembako' => 'Sembako'] as $key => $name) {
+            $category = Category::query()
+                ->where('store_id', self::STORE_ID)
+                ->where('normalized_name', Category::normalize($name))
+                ->first();
+
+            $categoryIds[$key] = ($category ?? Category::query()->create([
+                'store_id' => self::STORE_ID,
+                'name' => $name,
+                'sort_order' => count($categoryIds) + 1,
+            ]))->id;
+        }
+
         $stock = app(StockService::class);
 
         foreach ($products as [$seq, $name, $sku, $barcode, $price, $stockQty, $minStock, $unitAbbr, $isActive, $supplierKey, $category]) {
@@ -122,7 +137,8 @@ class DatabaseSeeder extends Seeder
                 'sku' => $sku,
                 'barcode' => $barcode,
                 'price' => $price,
-                'category' => $category,
+                'category_id' => $categoryIds[$category] ?? null,
+                'category' => null,
                 'cost_price' => (int) round($price * 0.68),
                 'stock' => $stockQty,
                 'min_stock' => $minStock,

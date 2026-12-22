@@ -37,6 +37,8 @@ class Rbac
     ];
 
     public const SYNC_CATALOG_TYPES = [
+        'categories',
+        'deleted_categories',
         'units',
         'deleted_units',
         'suppliers',
@@ -95,10 +97,10 @@ class Rbac
         $types = [];
 
         if (self::canManageCatalog($user)) {
-            $types = [...$types, 'units', 'suppliers', 'products', 'stock_movements'];
+            $types = [...$types, 'categories', 'units', 'suppliers', 'products', 'stock_movements'];
         } else {
-            // Kasir tetap perlu katalog produk untuk transaksi.
-            $types = [...$types, 'units', 'products'];
+            // Kasir tetap perlu katalog produk (dan kategorinya) untuk transaksi.
+            $types = [...$types, 'categories', 'units', 'products'];
         }
 
         if (self::canManageTransactions($user)) {

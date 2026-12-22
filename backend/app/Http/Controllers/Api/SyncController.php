@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\SyncPullRequest;
 use App\Http\Requests\Api\SyncPushRequest;
+use App\Http\Resources\CategoryResource;
 use App\Http\Resources\OpenBillResource;
 use App\Http\Resources\ProductResource;
 use App\Http\Resources\StockMovementResource;
@@ -29,8 +30,15 @@ class SyncController extends Controller
     {
         $result = $this->sync->pull($request->validated(), $request->user());
 
+        // "categories" hanya dikirim bila tabel kategori sudah ada; klien memakainya
+        // sebagai tanda server sudah mendukung kategori.
+        $categories = $result['categories_ready']
+            ? ['categories' => CategoryResource::collection($result['categories'])]
+            : [];
+
         return response()->json([
             'data' => [
+                ...$categories,
                 'units' => UnitResource::collection($result['units']),
                 'suppliers' => SupplierResource::collection($result['suppliers']),
                 'products' => ProductResource::collection($result['products']),

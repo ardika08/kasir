@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, PackagePlus, PackageSearch } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useCurrentUser } from "../../context/CurrentUserContext";
-import { categories, type Product } from "../../data/mock";
+import type { CategoryOption } from "../../data/categories";
+import type { Product } from "../../data/mock";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { canAccessPath } from "../../lib/role-access";
 import ProductCard from "./ProductCard";
@@ -16,6 +17,8 @@ type ProductGridProps = {
   searchSuggestions: Product[];
   query: string;
   onQueryChange: (value: string) => void;
+  /** Kategori toko (urut). Kosong = tab kategori tidak ditampilkan. */
+  categories: CategoryOption[];
   activeCategory: string;
   onCategoryChange: (value: string) => void;
   getQuantity: (productId: string) => number;
@@ -33,6 +36,7 @@ export default function ProductGrid({
   searchSuggestions,
   query,
   onQueryChange,
+  categories,
   activeCategory,
   onCategoryChange,
   getQuantity,
@@ -51,6 +55,10 @@ export default function ProductGrid({
   const [canScrollRight, setCanScrollRight] = useState(false);
   // F8: sakelar hanya tampil bila ada produk yang bisa dijual dengan stok 0.
   const showStockFilter = allProducts.some((product) => product.stock <= 0);
+  // Tab kategori hanya untuk toko yang punya kategori dan produk; "Semua" selalu pertama.
+  const hasCategoryTabs = categories.length > 0 && !hasNoProductsAtAll;
+  const categoryTabs = hasCategoryTabs ? [{ id: "all", name: "Semua" }, ...categories] : [];
+  const showFilterBar = !hasNoProductsAtAll && (hasCategoryTabs || showStockFilter);
   const stockFilterActive = showStockFilter && inStockOnly;
   const displayedProducts = stockFilterActive
     ? products.filter((product) => product.stock > 0)
@@ -77,7 +85,7 @@ export default function ProductGrid({
       observer.disconnect();
       window.removeEventListener("resize", updateTabsOverflow);
     };
-  }, []);
+  }, [hasCategoryTabs]);
 
   const scrollTabs = (direction: -1 | 1) => {
     const el = tabsRef.current;
@@ -93,7 +101,7 @@ export default function ProductGrid({
     const activeTab = el.querySelector<HTMLElement>('button[aria-pressed="true"]');
     activeTab?.scrollIntoView({ inline: "nearest", block: "nearest" });
     updateTabsOverflow();
-  }, [activeCategory]);
+  }, [activeCategory, categories]);
 
   return (
     <section aria-label="Pilih produk" className="@container flex min-w-0 flex-col">
@@ -107,12 +115,12 @@ export default function ProductGrid({
         focusSignal={searchFocusSignal}
       />
 
-      {/* Toko baru tanpa produk: tab kategori berisi nol semua hanya jadi gangguan. */}
+      {/* Toko baru tanpa produk/kategori: tab kategori kosong hanya jadi gangguan. */}
       <div
-        className={["mt-3 items-stretch border-b border-line", allProducts.length === 0 ? "hidden" : "flex"].join(" ")}
+        className={["mt-3 items-stretch border-b border-line", showFilterBar ? "flex" : "hidden"].join(" ")}
       >
         <div className="-mb-px flex min-w-0 flex-1 items-stretch">
-          {canScrollLeft && (
+          {hasCategoryTabs && canScrollLeft && (
             <button
               type="button"
               onClick={() => scrollTabs(-1)}
@@ -123,6 +131,7 @@ export default function ProductGrid({
             </button>
           )}
 
+          {hasCategoryTabs ? (
           <div
             ref={tabsRef}
             onScroll={updateTabsOverflow}
@@ -130,7 +139,7 @@ export default function ProductGrid({
             role="group"
             aria-label="Kategori produk"
           >
-            {categories.map((category) => {
+            {categoryTabs.map((category) => {
               const active = category.id === activeCategory;
               const count =
                 category.id === "all"
@@ -164,8 +173,11 @@ export default function ProductGrid({
               );
             })}
           </div>
+          ) : (
+            <div className="flex-1" aria-hidden />
+          )}
 
-          {canScrollRight && (
+          {hasCategoryTabs && canScrollRight && (
             <button
               type="button"
               onClick={() => scrollTabs(1)}

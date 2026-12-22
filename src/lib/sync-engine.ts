@@ -2,10 +2,12 @@ import {
   ApiError,
   syncPull,
   syncPush,
+  type ApiCategory,
   type ApiOpenBill,
   type ApiProduct,
   type ApiSupplier,
   type ApiUnit,
+  type SyncPushCategory,
   type SyncPushOpenBill,
   type SyncPushProduct,
   type SyncPushRequest,
@@ -13,18 +15,30 @@ import {
   type SyncPushUnit,
   type SyncPushTransaction,
 } from "./api";
+import { LEGACY_CATEGORY_NAMES, normalizeCategoryName } from "../data/categories";
 import {
   applyPulledCatalog,
+  applyPulledCategories,
   applyPulledSuppliers,
   applyPulledUnits,
   emptyPendingCatalogState,
+  isLegacyCategoryRef,
   isUuid,
+  resolveBackendCategoryId,
   resolveBackendProductId,
   resolveBackendSupplierId,
   resolveBackendUnitId,
   type PendingCatalogState,
 } from "./catalog";
 import { stableUuidFromString } from "./uuid";
+import { upgradeLegacyCategories } from "./category-upgrade";
+import {
+  isCategoryServerReady,
+  isLegacyCategoryUpgradeDone,
+  loadCategories,
+  markLegacyCategoryUpgradeDone,
+  setCategoryServerReady,
+} from "./category-storage";
 import {
   applyPulledOpenBills,
   ensureOpenBillsQueued,
@@ -287,8 +301,13 @@ function toBackendOpenBill(item: SyncQueueItem): SyncPushOpenBill {
 function resolveDeleteBackendId(
   payload: Record<string, unknown>,
   localId: string,
-  kind: "unit" | "supplier" | "product",
+  kind: "category" | "unit" | "supplier" | "product",
 ): string {
+  if (kind === "category") {
+    const mapped = resolveBackendCategoryId(localId);
+    const stored = asString(payload.backendId);
+    return mapped || (isUuid(stored) ? stored : mapped);
+  }
   if (kind === "unit") {
     const mapped = resolveBackendUnitId(localId);
     const stored = asString(payload.backendId);
@@ -302,6 +321,48 @@ function resolveDeleteBackendId(
   const mapped = resolveBackendProductId(localId);
   const stored = asString(payload.backendId);
   return mapped || (isUuid(stored) ? stored : mapped);
+}
+
+function toBackendCategory(item: SyncQueueItem): SyncPushCategory {
+  const payload = asRecord(item.payload);
+  const category = asRecord(payload.category ?? payload);
+  const localId = asString(category.id);
+  if (!localId) throw new Error("ID kategori tidak valid.");
+  const sortOrder = Math.max(0, Math.round(asNumber(category.sortOrder)));
+  return {
+    id: resolveBackendCategoryId(localId),
+    name: asString(category.name).trim(),
+    sort_order: sortOrder,
+  };
+}
+
+/**
+ * Kategori produk untuk dikirim. Id kategori toko -> category_id. Id teks lama
+ * (mis. "minuman") dipetakan ke kategori toko bernama sama bila ada; bila
+ * belum ada, atau server belum mendukung kategori, dikirim sebagai teks agar
+ * server/migrasi yang memindahkannya.
+ */
+function productCategoryFields(categoryRef: string): Pick<SyncPushProduct, "category_id" | "category"> {
+  const ref = categoryRef.trim();
+  if (ref === "" || ref === "all" || ref === "lainnya") {
+    return isCategoryServerReady() ? { category_id: null } : { category: null };
+  }
+
+  const categories = loadCategories();
+  const known = categories.find((category) => category.id === ref);
+  const legacyName = isLegacyCategoryRef(ref) && !known ? LEGACY_CATEGORY_NAMES[ref.toLowerCase()] ?? ref : null;
+  const byName = legacyName
+    ? categories.find((category) => normalizeCategoryName(category.name) === normalizeCategoryName(legacyName))
+    : undefined;
+  const target = known ?? byName;
+
+  if (!isCategoryServerReady()) {
+    return { category: (target?.name ?? legacyName ?? ref).slice(0, 40) };
+  }
+
+  if (target) return { category_id: resolveBackendCategoryId(target.id) };
+  if (isUuid(ref)) return { category_id: ref };
+  return { category: (legacyName ?? ref).slice(0, 40) };
 }
 
 function toBackendUnit(item: SyncQueueItem): SyncPushUnit {
@@ -340,7 +401,6 @@ function toBackendProduct(item: SyncQueueItem) {
 
   const unitRef = asString(product.unitId) || asString(product.unit);
   const supplierRef = asString(product.supplierId);
-  const category = asString(product.categoryId).trim();
 
   const body: SyncPushProduct = {
     id: resolveBackendProductId(localId),
@@ -348,8 +408,7 @@ function toBackendProduct(item: SyncQueueItem) {
     sku: asString(product.sku).trim() || null,
     barcode: asString(product.barcode).trim() || null,
     unit_id: unitRef ? resolveBackendUnitId(unitRef) : null,
-    category:
-      category !== "" && category !== "all" && category !== "lainnya" ? category : null,
+    ...productCategoryFields(asString(product.categoryId)),
     supplier_id: supplierRef ? resolveBackendSupplierId(supplierRef) : null,
     price: asNumber(product.price),
     cost_price: asNumber(product.costPrice),
@@ -401,6 +460,15 @@ function buildPushRequest(item: SyncQueueItem): SyncPushRequest {
       }
       return {
         deleted_open_bills: [id],
+      };
+    }
+    case "category_upsert":
+      return { categories: [toBackendCategory(item)] };
+    case "category_delete": {
+      const localId = asString(payload.id);
+      if (!localId) throw new Error("ID kategori tidak valid.");
+      return {
+        deleted_categories: [resolveDeleteBackendId(payload, localId, "category")],
       };
     }
     case "unit_upsert":
@@ -458,6 +526,19 @@ function collectPendingCatalogState(): PendingCatalogState {
     }
 
     switch (item.type) {
+      case "category_upsert": {
+        const category = asRecord(payload.category ?? payload);
+        const id = asString(category.id);
+        if (id) state.pendingCategoryUpserts.add(id);
+        break;
+      }
+      case "category_delete": {
+        const id = asString(payload.id);
+        if (id) state.pendingCategoryDeletes.add(id);
+        const backendId = asString(payload.backendId);
+        if (backendId) state.pendingCategoryDeletes.add(backendId);
+        break;
+      }
       case "unit_upsert": {
         const unit = asRecord(payload.unit ?? payload);
         const id = asString(unit.id);
@@ -540,6 +621,8 @@ function assertSameStore(storeId: string | null): void {
 
 async function pullCatalog(): Promise<void> {
   const sessionStoreId = getAuthStoreId();
+  const categories = new Map<string, ApiCategory>();
+  let categoriesSupported = false;
   const units = new Map<string, ApiUnit>();
   const suppliers = new Map<string, ApiSupplier>();
   const products = new Map<string, ApiProduct>();
@@ -559,6 +642,16 @@ async function pullCatalog(): Promise<void> {
     for (const transaction of response.data.transactions ?? []) {
       if (transaction && typeof transaction === "object") {
         pulledTransactions.push(transaction as Record<string, unknown>);
+      }
+    }
+
+    // Server tanpa migrasi kategori tidak mengirim kunci "categories" sama sekali.
+    if (Array.isArray(response.data.categories)) {
+      categoriesSupported = true;
+      for (const category of response.data.categories) {
+        if (category?.id && !categories.has(category.id)) {
+          categories.set(category.id, category);
+        }
       }
     }
 
@@ -596,16 +689,34 @@ async function pullCatalog(): Promise<void> {
     since = nextCursor;
   }
 
+  assertSameStore(sessionStoreId);
   const state = collectPendingCatalogState();
   const role = loadAuthSession()?.user.role;
   const canManageCatalog = role !== "cashier";
+  const managesCategories = role === "owner" || role === "admin" || role === "warehouse";
 
+  setCategoryServerReady(categoriesSupported);
+  if (categoriesSupported) {
+    // Server sudah punya kategori: toko ini sudah diatur (atau sudah dipindah dari
+    // perangkat lain). Id kategori teks lama di perangkat ini tidak dipakai lagi,
+    // supaya kategori yang sengaja dihapus tidak muncul kembali dari data contoh.
+    if (exhausted && categories.size > 0) markLegacyCategoryUpgradeDone();
+    applyPulledCategories([...categories.values()], state, { fullSnapshot: exhausted });
+  }
   applyPulledUnits([...units.values()], state, { fullSnapshot: exhausted });
   applyPulledSuppliers([...suppliers.values()], state, {
     fullSnapshot: exhausted && canManageCatalog,
   });
   applyPulledCatalog([...products.values()], state, { fullSnapshot: exhausted });
   applyPulledOpenBills([...openBills.values()]);
+
+  // Sekali per toko, hanya bila server belum punya kategori: produk lama berkategori
+  // teks (mis. "minuman") dipindah ke kategori toko. Hanya pengelola katalog yang
+  // boleh membuat kategori; kasir menunggu pengelola.
+  if (categoriesSupported && exhausted && managesCategories && !isLegacyCategoryUpgradeDone()) {
+    assertSameStore(sessionStoreId);
+    upgradeLegacyCategories();
+  }
 
   if (pulledTransactions.length > 0) {
     // Status transaksi (mis. dibatalkan di perangkat lain) ikut memperbarui cache riwayat.
@@ -710,6 +821,13 @@ async function pushQueue(): Promise<boolean> {
     // berganti (mis. daftar toko baru) di tengah siklus, berhenti sebelum antrean toko
     // lama terkirim dengan token toko baru.
     assertSameStore(sessionStoreId);
+    if (
+      (item.type === "category_upsert" || item.type === "category_delete") &&
+      !isCategoryServerReady()
+    ) {
+      // Server belum menjalankan migrasi kategori: tunggu, jangan blokir antrean lain.
+      continue;
+    }
     let request: SyncPushRequest;
     try {
       request = buildPushRequest(item);

@@ -9,6 +9,7 @@ export type SyncErrorSubject =
   | "transaksi"
   | "Open Bill"
   | "produk"
+  | "kategori"
   | "satuan"
   | "supplier"
   | "stok";
@@ -17,6 +18,8 @@ const SUBJECT_BY_TYPE: Record<SyncQueueItemType, SyncErrorSubject> = {
   transaction: "transaksi",
   open_bill_upsert: "Open Bill",
   open_bill_delete: "Open Bill",
+  category_upsert: "kategori",
+  category_delete: "kategori",
   unit_upsert: "satuan",
   unit_delete: "satuan",
   supplier_upsert: "supplier",
@@ -30,6 +33,7 @@ const LABEL_BY_SUBJECT: Record<SyncErrorSubject, string> = {
   transaksi: "Transaksi",
   "Open Bill": "Open Bill",
   produk: "Produk",
+  kategori: "Kategori",
   satuan: "Satuan",
   supplier: "Supplier",
   stok: "Stok",
@@ -39,6 +43,7 @@ const SUBJECT_ORDER: SyncErrorSubject[] = [
   "transaksi",
   "Open Bill",
   "produk",
+  "kategori",
   "satuan",
   "supplier",
   "stok",
@@ -67,6 +72,7 @@ const SUBJECT_FALLBACK: Record<SyncErrorSubject, string> = {
   transaksi: "Transaksi ditolak server. Periksa kembali data transaksi.",
   "Open Bill": "Open Bill ditolak server. Periksa kembali data Open Bill.",
   produk: "Produk ditolak server. Periksa kembali data produk.",
+  kategori: "Kategori ditolak server. Periksa kembali nama kategori.",
   satuan: "Satuan ditolak server. Periksa kembali data satuan.",
   supplier: "Supplier ditolak server. Periksa kembali data supplier.",
   stok: "Pergerakan stok ditolak server. Periksa kembali jumlah stok.",
@@ -76,6 +82,7 @@ const SUBJECT_INVALID_FALLBACK: Record<SyncErrorSubject, string> = {
   transaksi: "Data transaksi ditolak server. Periksa kembali isi transaksi.",
   "Open Bill": "Data Open Bill ditolak server. Periksa kembali isi Open Bill.",
   produk: "Data produk ditolak server. Periksa kembali isi produk.",
+  kategori: "Data kategori ditolak server. Periksa kembali nama kategori.",
   satuan: "Data satuan ditolak server. Periksa kembali nama dan singkatannya.",
   supplier: "Data supplier ditolak server. Periksa kembali data supplier.",
   stok: "Pergerakan stok ditolak server. Periksa kembali jumlah stok.",
@@ -85,6 +92,7 @@ const SUBJECT_INCOMPLETE_FALLBACK: Record<SyncErrorSubject, string> = {
   transaksi: "Data transaksi belum lengkap atau formatnya tidak sesuai.",
   "Open Bill": "Data Open Bill belum lengkap atau formatnya tidak sesuai.",
   produk: "Data produk belum lengkap atau formatnya tidak sesuai.",
+  kategori: "Data kategori belum lengkap atau formatnya tidak sesuai.",
   satuan: "Data satuan belum lengkap atau formatnya tidak sesuai.",
   supplier: "Data supplier belum lengkap atau formatnya tidak sesuai.",
   stok: "Data pergerakan stok belum lengkap atau formatnya tidak sesuai.",

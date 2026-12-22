@@ -1,4 +1,4 @@
-import { categories, mockProducts, type Product } from "./mock";
+import { mockProducts, type Product } from "./mock";
 import { suppliers } from "./suppliers";
 
 export type InventoryProduct = Product & {
@@ -69,10 +69,6 @@ export const inventoryProducts: InventoryProduct[] = mockProducts.map((product) 
     supplierId: merged.supplierName ? supplierIdByName.get(merged.supplierName) ?? null : null,
   };
 });
-
-export function getCategoryName(categoryId: string): string {
-  return categories.find((category) => category.id === categoryId)?.name ?? "Lainnya";
-}
 
 /** Ambang per produk; data lama tanpa minStock mengikuti default inventori (10). */
 export function productStockStatus(product: Pick<Product, "stock" | "minStock">): "out" | "low" | "safe" {

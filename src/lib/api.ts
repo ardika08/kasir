@@ -61,6 +61,8 @@ export type ApiProduct = {
   unit_name?: string | null;
   unit_abbreviation?: string | null;
   category_id?: string | null;
+  category_name?: string | null;
+  /** Teks kategori lama (sebelum ada kategori toko); hanya dibaca bila category_id kosong. */
   category?: string | null;
   supplier_id?: string | null;
   supplier_name?: string | null;
@@ -88,6 +90,15 @@ export type ApiUnit = {
   updated_at?: string | null;
 };
 
+export type ApiCategory = {
+  id: string;
+  store_id?: string;
+  name: string;
+  sort_order: number;
+  products_count?: number;
+  updated_at?: string | null;
+};
+
 export type ApiSupplier = {
   id: string;
   store_id: string;
@@ -112,6 +123,12 @@ export type ApiStockMovement = {
   created_at?: string | null;
 };
 
+export type SyncPushCategory = {
+  id: string;
+  name: string;
+  sort_order?: number;
+};
+
 export type SyncPushUnit = {
   id: string;
   name: string;
@@ -132,6 +149,8 @@ export type SyncPushProduct = {
   sku?: string | null;
   barcode?: string | null;
   unit_id?: string | null;
+  category_id?: string | null;
+  /** Hanya untuk produk lama yang kategorinya belum jadi kategori toko. */
   category?: string | null;
   supplier_id?: string | null;
   price: number;
@@ -194,6 +213,8 @@ export type SyncPushRequest = {
   transactions?: SyncPushTransaction[];
   open_bills?: SyncPushOpenBill[];
   deleted_open_bills?: string[];
+  categories?: SyncPushCategory[];
+  deleted_categories?: string[];
   units?: SyncPushUnit[];
   deleted_units?: string[];
   suppliers?: SyncPushSupplier[];
@@ -218,6 +239,8 @@ export type SyncPushResponse = {
       id: string;
       status: "deleted" | "existing" | "missing";
     }>;
+    categories?: Array<{ id: string; status: string }>;
+    deleted_categories?: Array<{ id: string; status: string }>;
     units?: Array<{ id: string; status: string }>;
     deleted_units?: Array<{ id: string; status: string }>;
     suppliers?: Array<{ id: string; status: string }>;
@@ -274,6 +297,8 @@ export type ApiOpenBill = {
 
 export type SyncPullResponse = {
   data: {
+    /** Tidak ada bila server belum menjalankan migrasi kategori. */
+    categories?: ApiCategory[];
     units: ApiUnit[];
     suppliers: ApiSupplier[];
     products: ApiProduct[];
