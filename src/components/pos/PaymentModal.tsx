@@ -1,5 +1,17 @@
 import { useEffect, useRef, useState, type ComponentType, type FormEvent } from "react";
-import { Banknote, Check, CreditCard, Landmark, MessageCircle, Printer, QrCode, X } from "lucide-react";
+import {
+  Banknote,
+  Check,
+  CreditCard,
+  Landmark,
+  MessageCircle,
+  Plus,
+  Printer,
+  QrCode,
+  Split,
+  Trash2,
+  X,
+} from "lucide-react";
 import ReceiptWatermark from "../receipt/ReceiptWatermark";
 import { useCurrentUser } from "../../context/CurrentUserContext";
 import { storeProfile } from "../../data/mock";
@@ -10,16 +22,72 @@ import { createTransactionNumber } from "../../lib/transaction-utils";
 
 export type PaymentMethod = "cash" | "qris" | "transfer" | "card";
 
+/** Satu bagian pembayaran. Kembalian hanya mungkin dari bagian tunai. */
+export type PaymentPart = {
+  method: PaymentMethod;
+  amount: number;
+  /** Uang yang diterima; hanya tunai, null untuk non-tunai. */
+  tenderedAmount: number | null;
+  changeAmount: number;
+};
+
 export type PaymentResult = {
   /** Nomor pendek yang sama di struk, teks WA, dan riwayat transaksi. */
   number: string;
+  /** Metode tunggal; untuk split: "cash" bila ada bagian tunai, selain itu bagian pertama. */
   method: PaymentMethod;
+  /** Mis. "Tunai" atau "Tunai + QRIS". */
   methodLabel: string;
   total: number;
+  /** Uang tunai diterima (atau total untuk non-tunai tunggal). */
   cashReceived: number;
+  /** Kembalian dari bagian tunai. */
   change: number;
   paidAt: string;
+  /** Rincian per metode, urutan tetap: Tunai, QRIS, Transfer, Kartu. */
+  payments: PaymentPart[];
 };
+
+type NonCashMethod = Exclude<PaymentMethod, "cash">;
+
+type SplitRow = {
+  method: NonCashMethod;
+  /** Digit saja, tanpa pemisah ribuan. */
+  input: string;
+};
+
+const METHOD_ORDER: PaymentMethod[] = ["cash", "qris", "transfer", "card"];
+
+function methodLabelOf(method: PaymentMethod): string {
+  return paymentMethods.find((option) => option.id === method)?.label ?? method;
+}
+
+function buildResult(parts: PaymentPart[], total: number, number: string, paidAt: string): PaymentResult {
+  const ordered = [...parts].sort(
+    (a, b) => METHOD_ORDER.indexOf(a.method) - METHOD_ORDER.indexOf(b.method),
+  );
+  const cash = ordered.find((part) => part.method === "cash");
+  return {
+    number,
+    method: ordered.length === 1 ? ordered[0].method : cash ? "cash" : ordered[0].method,
+    methodLabel: ordered.map((part) => methodLabelOf(part.method)).join(" + "),
+    total,
+    cashReceived: cash ? cash.tenderedAmount ?? cash.amount : total,
+    change: cash ? cash.changeAmount : 0,
+    paidAt,
+    payments: ordered,
+  };
+}
+
+/** "QRIS", "QRIS dan Kartu", "QRIS, Transfer, dan Kartu". */
+function joinWithDan(labels: string[]): string {
+  if (labels.length <= 2) return labels.join(" dan ");
+  return `${labels.slice(0, -1).join(", ")}, dan ${labels[labels.length - 1]}`;
+}
+
+function digitsOnly(value: string): string {
+  return value.replace(/\D/g, "").slice(0, MAX_CASH_DIGITS).replace(/^0+(?=\d)/, "");
+}
 
 type MethodOption = {
   id: PaymentMethod;
@@ -71,6 +139,8 @@ type PaymentModalProps = {
   onClose: () => void;
   /** Ketikan/scan pertama di layar sukses: tutup & teruskan ke pencarian. */
   onNextSale?: (firstChar: string) => void;
+  /** Tampilkan "Bagi pembayaran" (default true). Pesanan WA hanya satu metode. */
+  allowSplit?: boolean;
 };
 
 /** Enter "nyasar" (sisa scanner, ketuk ganda) yang datang secepat ini setelah modal terbuka diabaikan. */
@@ -142,10 +212,22 @@ function buildWhatsAppText(
     "",
     ...(orderDiscountAmount > 0 ? [`Diskon pesanan: −${formatRupiah(orderDiscountAmount)}`] : []),
     `Total: ${formatRupiah(result.total)}`,
-    `Bayar (${result.methodLabel}): ${formatRupiah(result.cashReceived)}`,
-    ...(result.method === "cash"
-      ? [result.change === 0 ? "Uang pas" : `Kembalian: ${formatRupiah(result.change)}`]
-      : []),
+    ...(result.payments.length > 1
+      ? result.payments.flatMap((part) => [
+          `Bayar (${methodLabelOf(part.method)}): ${formatRupiah(part.amount)}`,
+          ...(part.method === "cash" && part.tenderedAmount !== null
+            ? [
+                `Uang diterima: ${formatRupiah(part.tenderedAmount)}`,
+                part.changeAmount > 0 ? `Kembalian: ${formatRupiah(part.changeAmount)}` : "Uang pas",
+              ]
+            : []),
+        ])
+      : [
+          `Bayar (${result.methodLabel}): ${formatRupiah(result.cashReceived)}`,
+          ...(result.method === "cash"
+            ? [result.change === 0 ? "Uang pas" : `Kembalian: ${formatRupiah(result.change)}`]
+            : []),
+        ]),
     "",
     "Terima kasih sudah berbelanja!",
     "— via KasirPro",
@@ -162,6 +244,7 @@ export default function PaymentModal({
   onComplete,
   onClose,
   onNextSale,
+  allowSplit = true,
 }: PaymentModalProps) {
   const { store } = useCurrentUser();
   const storeName = store?.name || storeProfile.name;
@@ -192,12 +275,104 @@ export default function PaymentModal({
   const doneRef = useRef<HTMLButtonElement>(null);
   const methodRefs = useRef<Partial<Record<PaymentMethod, HTMLButtonElement | null>>>({});
 
+  // Bagi pembayaran: baris non-tunai dengan nominal sendiri, sisanya otomatis tunai.
+  const [splitOpen, setSplitOpen] = useState(false);
+  const [splitRows, setSplitRows] = useState<SplitRow[]>([]);
+  const [splitAttempted, setSplitAttempted] = useState(false);
+  const [splitConfirm, setSplitConfirm] = useState<null | "leave" | "close">(null);
+  const splitInputRefs = useRef<Partial<Record<NonCashMethod, HTMLInputElement | null>>>({});
+  const splitKeepRef = useRef<HTMLButtonElement>(null);
+  const splitAddRef = useRef<HTMLDivElement>(null);
+
   const selected = paymentMethods.find((option) => option.id === method) ?? paymentMethods[0];
   const cashReceived = cashInput === "" ? 0 : Number(cashInput);
   const change = cashReceived - total;
   const cashSuggestions = buildCashSuggestions(total);
-  const dirty = cashInput !== "" && result === null;
+  const splitDirty = splitOpen && splitRows.some((row) => row.input !== "");
+  const dirty = (cashInput !== "" || splitDirty) && result === null;
   const cashShort = cashInput !== "" && change < 0;
+
+  // Hitungan split. Sisa tunai = total − semua bagian non-tunai.
+  const splitAmounts = splitRows.map((row) => (row.input === "" ? 0 : Number(row.input)));
+  const nonCashSum = splitAmounts.reduce((sum, amount) => sum + amount, 0);
+  const cashDue = total - nonCashSum;
+  const splitRowErrors = splitRows.map((row, index) => {
+    const label = methodLabelOf(row.method);
+    const maxForRow = total - (nonCashSum - splitAmounts[index]);
+    if (splitAmounts[index] > maxForRow) {
+      return `Maksimal ${formatRupiah(Math.max(0, maxForRow))}. ${label} tidak memberi kembalian.`;
+    }
+    if (row.input === "" || splitAmounts[index] === 0) {
+      return splitAttempted ? `Isi nominal ${label}, atau hapus baris ini.` : null;
+    }
+    return null;
+  });
+  const splitRowsInvalid = splitRows.some(
+    (row, index) => splitRowErrors[index] !== null || row.input === "" || splitAmounts[index] === 0,
+  );
+  const splitCashTendered = cashInput === "" ? Math.max(0, cashDue) : Number(cashInput);
+  const splitCashShort = cashDue > 0 && splitCashTendered < cashDue;
+  const splitChange = cashDue > 0 ? splitCashTendered - cashDue : 0;
+  const splitReady = splitRows.length > 0 && !splitRowsInvalid && cashDue >= 0 && !splitCashShort;
+  const usedSplitMethods = new Set(splitRows.map((row) => row.method));
+  const addableMethods = paymentMethods.filter(
+    (option): option is MethodOption & { id: NonCashMethod } =>
+      option.id !== "cash" && !usedSplitMethods.has(option.id),
+  );
+
+  const focusSplitInput = (target: NonCashMethod | "cash" | "add") => {
+    window.setTimeout(() => {
+      if (target === "cash") cashRef.current?.focus();
+      else if (target === "add") splitAddRef.current?.querySelector("button")?.focus();
+      else splitInputRefs.current[target]?.focus();
+    }, 0);
+  };
+
+  const openSplit = () => {
+    setSplitOpen(true);
+    setSplitRows([{ method: "qris", input: "" }]);
+    setSplitAttempted(false);
+    setSplitConfirm(null);
+    focusSplitInput("qris");
+  };
+
+  const leaveSplit = () => {
+    setSplitOpen(false);
+    setSplitRows([]);
+    setSplitAttempted(false);
+    setSplitConfirm(null);
+    window.setTimeout(() => cashRef.current?.focus(), 0);
+  };
+
+  const addSplitRow = (methodId: NonCashMethod) => {
+    setSplitRows((rows) => (rows.some((row) => row.method === methodId) ? rows : [...rows, { method: methodId, input: "" }]));
+    focusSplitInput(methodId);
+  };
+
+  const removeSplitRow = (index: number) => {
+    const next = splitRows.filter((_, rowIndex) => rowIndex !== index);
+    if (next.length === 0) {
+      // Tanpa bagian non-tunai, pembayaran kembali ke satu metode (Tunai).
+      leaveSplit();
+      return;
+    }
+    setSplitRows(next);
+    const neighbour = next[index] ?? next[index - 1];
+    focusSplitInput(neighbour.method);
+  };
+
+  const fillSplitRemainder = (index: number) => {
+    const others = nonCashSum - splitAmounts[index];
+    const open = total - others;
+    // Bila kasir sudah mengetik uang tunai yang kurang dari sisa, baris ini
+    // menutup selisihnya (mis. "tunai 20 ribu, sisanya QRIS").
+    const cashTyped = cashInput === "" ? 0 : Number(cashInput);
+    const amount = cashTyped > 0 && cashTyped < open ? open - cashTyped : open;
+    setSplitRows((rows) =>
+      rows.map((row, rowIndex) => (rowIndex === index ? { ...row, input: String(Math.max(0, amount)) } : row)),
+    );
+    focusSplitInput(splitRows[index].method);
+  };
 
   // Dibacakan setelah kasir berhenti mengetik, bukan di setiap digit.
   // Saat input kosong (mis. setelah Esc) state & live region langsung dikosongkan,
@@ -215,6 +390,28 @@ export default function PaymentModal({
     const timer = window.setTimeout(() => setCashAnnouncement(message), 700);
     return () => window.clearTimeout(timer);
   }, [cashInput, change]);
+
+  // Split: sisa dan kembalian dibacakan setelah kasir berhenti mengetik.
+  const [splitAnnouncement, setSplitAnnouncement] = useState("");
+  const splitSummary = !splitOpen
+    ? ""
+    : cashDue < 0
+      ? `Non-tunai melebihi total ${formatRupiah(-cashDue)}`
+      : cashDue === 0
+        ? "Lunas tanpa tunai"
+        : splitCashShort
+          ? `Sisa tunai ${formatRupiah(cashDue)}, uang kurang ${formatRupiah(cashDue - splitCashTendered)}`
+          : cashInput === ""
+            ? `Sisa tunai ${formatRupiah(cashDue)}`
+            : `Sisa tunai ${formatRupiah(cashDue)}, kembalian ${formatRupiah(splitChange)}`;
+  useEffect(() => {
+    if (splitSummary === "") {
+      setSplitAnnouncement("");
+      return;
+    }
+    const timer = window.setTimeout(() => setSplitAnnouncement(splitSummary), 700);
+    return () => window.clearTimeout(timer);
+  }, [splitSummary]);
 
   // F4: chip "000" mati bila input kosong, angka sudah ≥ 5 digit (mis. 50.000
   // tidak bisa jadi 50.000.000), atau hasilnya > 10× total belanja sekaligus
@@ -263,6 +460,24 @@ export default function PaymentModal({
         onClose();
         return;
       }
+      // Split: konfirmasi terbuka → Esc menutup konfirmasi (nominal tetap).
+      // Split berisi nominal → minta konfirmasi dulu; kosong → kembali ke Tunai.
+      if (splitOpen) {
+        event.preventDefault();
+        if (splitConfirm) {
+          setSplitConfirm(null);
+          const firstRow = splitRows[0];
+          if (firstRow) splitInputRefs.current[firstRow.method]?.focus();
+          return;
+        }
+        if (splitDirty) {
+          setSplitConfirm("leave");
+          window.setTimeout(() => splitKeepRef.current?.focus(), 0);
+          return;
+        }
+        leaveSplit();
+        return;
+      }
       // Esc di langkah non-tunai kembali ke Tunai lebih dulu, baru Esc
       // berikutnya mengikuti perilaku yang sudah ada (hapus uang / tutup).
       if (method !== "cash" || nonCashOpen) {
@@ -287,7 +502,7 @@ export default function PaymentModal({
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [onClose, dirty, result, onNextSale, method, nonCashOpen]);
+  }, [onClose, dirty, result, onNextSale, method, nonCashOpen, splitOpen, splitConfirm, splitDirty, splitRows]);
 
   const completePayment = (received: number) => {
     // Ref langsung berubah, jadi klik/Enter kedua sebelum render ulang ditolak.
@@ -298,21 +513,53 @@ export default function PaymentModal({
       return;
     }
 
+    finishPayment([
+      method === "cash"
+        ? { method: "cash", amount: total, tenderedAmount: received, changeAmount: received - total }
+        : { method, amount: total, tenderedAmount: null, changeAmount: 0 },
+    ]);
+  };
+
+  const finishPayment = (parts: PaymentPart[]) => {
+    if (submittingRef.current) return;
     submittingRef.current = true;
     setSubmitting(true);
 
-    const paymentResult: PaymentResult = {
-      number: createTransactionNumber(),
-      method,
-      methodLabel: selected.label,
-      total,
-      cashReceived: method === "cash" ? received : total,
-      change: method === "cash" ? received - total : 0,
-      paidAt: new Date().toISOString(),
-    };
-
+    const paymentResult = buildResult(parts, total, createTransactionNumber(), new Date().toISOString());
     setResult(paymentResult);
     onComplete(paymentResult);
+  };
+
+  const handleSplitSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    if (submittingRef.current || splitConfirm) return;
+    if (!splitReady) {
+      setSplitAttempted(true);
+      setShortageWarning(true);
+      // Bawa fokus ke isian pertama yang perlu dibetulkan.
+      const firstBad = splitRows.findIndex(
+        (row, index) => row.input === "" || splitAmounts[index] === 0 || splitAmounts[index] > total - (nonCashSum - splitAmounts[index]),
+      );
+      if (firstBad !== -1) splitInputRefs.current[splitRows[firstBad].method]?.focus();
+      else cashRef.current?.focus();
+      return;
+    }
+
+    const parts: PaymentPart[] = splitRows.map((row, index) => ({
+      method: row.method,
+      amount: splitAmounts[index],
+      tenderedAmount: null,
+      changeAmount: 0,
+    }));
+    if (cashDue > 0) {
+      parts.push({
+        method: "cash",
+        amount: cashDue,
+        tenderedAmount: splitCashTendered,
+        changeAmount: splitCashTendered - cashDue,
+      });
+    }
+    finishPayment(parts);
   };
 
   const handleCashSubmit = (event: FormEvent) => {
@@ -359,6 +606,16 @@ export default function PaymentModal({
           <button
             type="button"
             onClick={() => {
+              // Split berisi nominal: konfirmasi dulu sebelum semuanya dibuang.
+              if (!result && splitOpen) {
+                if (dirty) {
+                  setSplitConfirm("close");
+                  window.setTimeout(() => splitKeepRef.current?.focus(), 0);
+                  return;
+                }
+                onClose();
+                return;
+              }
               // F9: pengaman dirty yang sama dengan Esc di langkah Tunai —
               // klik pertama menghapus nominal, klik kedua menutup.
               if (dirty && method === "cash" && !nonCashOpen) {
@@ -383,7 +640,8 @@ export default function PaymentModal({
               </p>
               <p className="mt-1 text-[13px] text-muted tabular">No: {result.number}</p>
 
-              {result.method === "cash" ? (
+              {/* Split tanpa kembalian: angka penutupnya total dibayar, bukan bagian tunai. */}
+              {result.method === "cash" && (result.payments.length === 1 || result.change > 0) ? (
                 <div className="mt-4">
                   <p className="text-[16px] font-semibold text-muted">
                     {result.change === 0 ? "Uang pas" : "Kembalian"}
@@ -406,7 +664,22 @@ export default function PaymentModal({
                   <dt className="text-muted">Total belanja</dt>
                   <dd className="font-semibold tabular">{formatRupiah(result.total)}</dd>
                 </div>
-                {result.method === "cash" && (
+                {result.payments.length > 1 &&
+                  result.payments.flatMap((part) => [
+                    <div key={part.method} className="flex justify-between gap-3 py-2">
+                      <dt className="text-muted">Bayar {methodLabelOf(part.method)}</dt>
+                      <dd className="font-semibold tabular">{formatRupiah(part.amount)}</dd>
+                    </div>,
+                    ...(part.method === "cash" && part.tenderedAmount !== null
+                      ? [
+                          <div key="cash-tendered" className="flex justify-between gap-3 py-2">
+                            <dt className="text-muted">Uang diterima</dt>
+                            <dd className="font-semibold tabular">{formatRupiah(part.tenderedAmount)}</dd>
+                          </div>,
+                        ]
+                      : []),
+                  ])}
+                {result.method === "cash" && result.payments.length === 1 && (
                   <div className="flex justify-between gap-3 py-2">
                     <dt className="text-muted">Uang diterima</dt>
                     <dd className="font-semibold tabular">{formatRupiah(result.cashReceived)}</dd>
@@ -465,7 +738,264 @@ export default function PaymentModal({
                 <p className="pb-1.5 text-[14px] text-muted tabular">{formatNumber(itemCount)} barang</p>
               </div>
 
-              {method === "cash" && !nonCashOpen ? (
+              {splitOpen ? (
+                <form onSubmit={handleSplitSubmit} className="mt-4" noValidate>
+                  <fieldset>
+                    <legend className="text-[15px] font-semibold">Bagi pembayaran</legend>
+                    <p className="mt-0.5 text-[13px] text-muted">
+                      Isi bagian non-tunai. Sisanya dibayar tunai.
+                    </p>
+                    <ul className="mt-2 divide-y divide-line border-y border-line">
+                      {splitRows.map((row, index) => {
+                        const option = paymentMethods.find((entry) => entry.id === row.method) ?? paymentMethods[1];
+                        const Icon = option.icon;
+                        const error = splitRowErrors[index];
+                        const inputId = `split-${row.method}`;
+                        const errorId = `${inputId}-error`;
+                        const nextTarget = splitRows[index + 1]?.method;
+                        return (
+                          <li key={row.method} className="py-2">
+                            <div className="flex min-w-0 items-center gap-2">
+                              <label
+                                htmlFor={inputId}
+                                className="flex w-[5.5rem] shrink-0 items-center gap-1.5 text-[15px] font-semibold"
+                              >
+                                <Icon className="size-4 shrink-0 text-muted" aria-hidden />
+                                {option.label}
+                              </label>
+                              <div className="relative min-w-0 flex-1">
+                                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[16px] font-bold text-muted">
+                                  Rp
+                                </span>
+                                <input
+                                  ref={(node) => {
+                                    splitInputRefs.current[row.method] = node;
+                                  }}
+                                  id={inputId}
+                                  type="text"
+                                  inputMode="numeric"
+                                  autoComplete="off"
+                                  value={row.input === "" ? "" : formatNumber(Number(row.input))}
+                                  onChange={(event) => {
+                                    const digits = digitsOnly(event.target.value);
+                                    setSplitRows((rows) =>
+                                      rows.map((entry, rowIndex) => (rowIndex === index ? { ...entry, input: digits } : entry)),
+                                    );
+                                  }}
+                                  onKeyDown={(event) => {
+                                    // Enter di baris non-tunai pindah ke isian berikutnya,
+                                    // bukan langsung menyelesaikan pembayaran.
+                                    if (event.key !== "Enter") return;
+                                    event.preventDefault();
+                                    if (nextTarget) splitInputRefs.current[nextTarget]?.focus();
+                                    else if (cashDue > 0) cashRef.current?.focus();
+                                    else event.currentTarget.form?.requestSubmit();
+                                  }}
+                                  placeholder="0"
+                                  aria-invalid={error ? true : undefined}
+                                  aria-describedby={error ? errorId : undefined}
+                                  className={[
+                                    "h-12 w-full rounded-[6px] border-[1.5px] bg-surface pl-10 pr-2 text-[18px] font-bold tabular outline-none placeholder:font-normal placeholder:text-muted focus:border-brand focus-visible:outline-none",
+                                    error ? "border-danger" : "border-foreground/80",
+                                  ].join(" ")}
+                                />
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => fillSplitRemainder(index)}
+                                aria-label={`Isi ${option.label} dengan sisa tagihan`}
+                                className="h-11 shrink-0 rounded-[6px] border border-line px-2.5 text-[14px] font-semibold transition-colors hover:bg-surface-muted"
+                              >
+                                Sisa
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => removeSplitRow(index)}
+                                aria-label={`Hapus bagian ${option.label}`}
+                                className="grid size-11 shrink-0 place-items-center rounded-[6px] text-muted transition-colors hover:bg-surface-muted hover:text-danger"
+                              >
+                                <Trash2 className="size-[18px]" aria-hidden />
+                              </button>
+                            </div>
+                            {error && (
+                              <p id={errorId} className="mt-1 text-[13px] font-semibold text-danger">
+                                {error}
+                              </p>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+
+                    {addableMethods.length > 0 && (
+                      <div ref={splitAddRef} className="mt-2 flex flex-wrap items-center gap-2" role="group" aria-label="Tambah metode">
+                        {addableMethods.map((option) => (
+                          <button
+                            key={option.id}
+                            type="button"
+                            onClick={() => addSplitRow(option.id)}
+                            aria-label={`Tambah ${option.label}`}
+                            className="inline-flex h-11 items-center gap-1.5 rounded-[6px] border border-line px-3 text-[15px] font-semibold transition-colors hover:bg-surface-muted"
+                          >
+                            <Plus className="size-4" aria-hidden />
+                            {option.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </fieldset>
+
+                  <div className="mt-4 flex items-baseline justify-between gap-3">
+                    <label htmlFor="cash-received" className="text-[15px] font-semibold">
+                      Tunai diterima
+                    </label>
+                    <span className="text-[15px] text-muted tabular">
+                      Sisa tunai{" "}
+                      <span className="text-[18px] font-bold text-foreground">{formatRupiah(Math.max(0, cashDue))}</span>
+                    </span>
+                  </div>
+                  <div className="relative mt-1.5">
+                    <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[24px] font-bold text-muted">
+                      Rp
+                    </span>
+                    <input
+                      ref={cashRef}
+                      id="cash-received"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      disabled={cashDue <= 0}
+                      value={cashDue <= 0 || cashInput === "" ? "" : formatNumber(Number(cashInput))}
+                      onChange={(event) => {
+                        setShortageWarning(false);
+                        setCashInput(digitsOnly(event.target.value));
+                      }}
+                      placeholder={cashDue <= 0 ? "Tidak perlu tunai" : "0"}
+                      aria-describedby="split-cash-hint"
+                      className="h-14 w-full rounded-[6px] border-[1.5px] border-foreground/80 bg-surface pl-12 pr-3 text-[24px] font-bold tabular outline-none placeholder:text-[16px] placeholder:font-normal placeholder:text-muted focus:border-brand focus-visible:outline-none disabled:cursor-not-allowed disabled:border-line disabled:bg-surface-muted"
+                    />
+                  </div>
+
+                  <p className="sr-only" aria-live="polite">
+                    {splitAnnouncement}
+                  </p>
+                  <div className="mt-3 flex min-h-[2.75rem] min-w-0 flex-wrap items-end justify-between gap-x-3 gap-y-1">
+                    {cashDue < 0 ? (
+                      <span id="split-cash-hint" className="self-center text-[15px] font-semibold text-danger">
+                        Non-tunai melebihi total {formatRupiah(-cashDue)}.
+                      </span>
+                    ) : cashDue === 0 ? (
+                      <span id="split-cash-hint" className="self-center text-[15px] text-muted">
+                        Lunas tanpa tunai.
+                      </span>
+                    ) : splitCashShort ? (
+                      <span
+                        id="split-cash-hint"
+                        className={`self-center text-[16px] font-semibold ${shortageWarning ? "text-danger" : "text-muted"}`}
+                      >
+                        Uang kurang {formatRupiah(cashDue - splitCashTendered)}
+                      </span>
+                    ) : cashInput === "" ? (
+                      <span id="split-cash-hint" className="self-center text-[14px] text-muted">
+                        Kosongkan untuk uang pas.
+                      </span>
+                    ) : (
+                      <>
+                        <span id="split-cash-hint" className="min-w-0 shrink-0 pb-2 text-[16px] font-semibold">
+                          Kembalian
+                        </span>
+                        <span className="garis-dua min-w-0 whitespace-nowrap text-[clamp(1.75rem,7vw,2.5rem)] font-bold leading-none tabular">
+                          {formatRupiah(splitChange)}
+                        </span>
+                      </>
+                    )}
+                  </div>
+
+                  {splitRows.length > 0 && (
+                    <p className="mt-2 text-pretty text-[13px] text-muted">
+                      Pastikan {joinWithDan(splitRows.map((row) => methodLabelOf(row.method)))} sudah masuk sebelum menekan Bayar.
+                    </p>
+                  )}
+
+                  {splitConfirm && (
+                    <div
+                      role="alertdialog"
+                      aria-labelledby="split-confirm-text"
+                      className="mt-3 rounded-[6px] border border-line bg-surface-muted p-3"
+                    >
+                      <p id="split-confirm-text" className="text-[15px] font-semibold">
+                        {splitConfirm === "close"
+                          ? "Batalkan pembayaran? Nominal yang sudah dibagi akan dihapus."
+                          : "Kembali ke satu metode? Nominal yang sudah dibagi akan dihapus."}
+                      </p>
+                      <div className="mt-2 grid grid-cols-2 gap-2">
+                        <button
+                          ref={splitKeepRef}
+                          type="button"
+                          onClick={() => {
+                            setSplitConfirm(null);
+                            const firstRow = splitRows[0];
+                            if (firstRow) focusSplitInput(firstRow.method);
+                          }}
+                          className="h-11 rounded-[6px] border border-line bg-surface px-2 text-[15px] font-semibold transition-colors hover:bg-surface-muted"
+                        >
+                          Lanjut membagi
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (splitConfirm === "close") onClose();
+                            else leaveSplit();
+                          }}
+                          className="h-11 rounded-[6px] border border-danger/45 bg-surface px-2 text-[15px] font-semibold text-danger transition-colors hover:bg-danger-soft"
+                        >
+                          {splitConfirm === "close" ? "Ya, batalkan" : "Ya, hapus"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    aria-disabled={!splitReady || submitting}
+                    disabled={submitting}
+                    className={[
+                      "mt-4 flex h-14 w-full min-w-0 items-center justify-between gap-2 rounded-[6px] px-5 text-[18px] font-bold transition-colors tabular",
+                      splitReady
+                        ? "bg-brand text-on-brand hover:bg-brand-strong"
+                        : "border border-line bg-surface text-muted hover:bg-surface-muted",
+                      "disabled:cursor-not-allowed disabled:opacity-45",
+                    ].join(" ")}
+                  >
+                    {splitReady
+                      ? `Bayar · ${formatRupiah(total)}`
+                      : cashDue < 0
+                        ? "Non-tunai melebihi total"
+                        : splitCashShort
+                          ? `Kurang ${formatRupiah(cashDue - splitCashTendered)}`
+                          : "Lengkapi nominal"}
+                    {splitReady && (
+                      <kbd className="hidden rounded-[4px] border border-current/40 px-1.5 text-[12px] font-semibold opacity-80 sm:inline">
+                        Enter
+                      </kbd>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (splitDirty) {
+                        setSplitConfirm("leave");
+                        window.setTimeout(() => splitKeepRef.current?.focus(), 0);
+                        return;
+                      }
+                      leaveSplit();
+                    }}
+                    className="mt-2 h-11 w-full rounded-[6px] text-[15px] font-semibold text-muted underline underline-offset-4 transition-colors hover:bg-surface-muted hover:text-foreground"
+                  >
+                    Kembali ke satu metode
+                  </button>
+                </form>
+              ) : method === "cash" && !nonCashOpen ? (
                 <form onSubmit={handleCashSubmit} className="mt-5">
                   <label htmlFor="cash-received" className="block text-[15px] font-semibold">
                     Uang diterima
@@ -580,17 +1110,29 @@ export default function PaymentModal({
                     </kbd>}
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMethod("qris");
-                      setNonCashOpen(true);
-                      window.setTimeout(() => methodRefs.current.qris?.focus(), 0);
-                    }}
-                    className="mt-2 h-11 w-full rounded-[6px] border border-line text-[15px] font-semibold transition-colors hover:bg-surface-muted"
-                  >
-                    Bayar non-tunai
-                  </button>
+                  <div className={`mt-2 grid gap-2 ${allowSplit && total > 0 ? "grid-cols-2" : "grid-cols-1"}`}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMethod("qris");
+                        setNonCashOpen(true);
+                        window.setTimeout(() => methodRefs.current.qris?.focus(), 0);
+                      }}
+                      className="h-11 w-full rounded-[6px] border border-line px-2 text-[15px] font-semibold transition-colors hover:bg-surface-muted"
+                    >
+                      Bayar non-tunai
+                    </button>
+                    {allowSplit && total > 0 && (
+                      <button
+                        type="button"
+                        onClick={openSplit}
+                        className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-[6px] border border-line px-2 text-[15px] font-semibold transition-colors hover:bg-surface-muted"
+                      >
+                        <Split className="size-4 shrink-0" aria-hidden />
+                        Bagi pembayaran
+                      </button>
+                    )}
+                  </div>
                 </form>
               ) : (
                 <div className="mt-5">
@@ -683,15 +1225,40 @@ export default function PaymentModal({
               <span>TOTAL</span>
               <span>{formatRupiah(result.total)}</span>
             </p>
-            <p className="flex justify-between">
-              <span>{result.methodLabel}</span>
-              <span>{formatRupiah(result.cashReceived)}</span>
-            </p>
-            {result.method === "cash" && (
-              <p className="flex justify-between">
-                <span>{result.change === 0 ? "Uang pas" : "Kembalian"}</span>
-                {result.change !== 0 && <span>{formatRupiah(result.change)}</span>}
-              </p>
+            {result.payments.length > 1 ? (
+              result.payments.map((part) => (
+                <div key={part.method}>
+                  <p className="flex justify-between">
+                    <span>{methodLabelOf(part.method)}</span>
+                    <span>{formatRupiah(part.amount)}</span>
+                  </p>
+                  {part.method === "cash" && part.tenderedAmount !== null && (
+                    <>
+                      <p className="flex justify-between">
+                        <span>Uang diterima</span>
+                        <span>{formatRupiah(part.tenderedAmount)}</span>
+                      </p>
+                      <p className="flex justify-between">
+                        <span>{part.changeAmount === 0 ? "Uang pas" : "Kembalian"}</span>
+                        {part.changeAmount !== 0 && <span>{formatRupiah(part.changeAmount)}</span>}
+                      </p>
+                    </>
+                  )}
+                </div>
+              ))
+            ) : (
+              <>
+                <p className="flex justify-between">
+                  <span>{result.methodLabel}</span>
+                  <span>{formatRupiah(result.cashReceived)}</span>
+                </p>
+                {result.method === "cash" && (
+                  <p className="flex justify-between">
+                    <span>{result.change === 0 ? "Uang pas" : "Kembalian"}</span>
+                    {result.change !== 0 && <span>{formatRupiah(result.change)}</span>}
+                  </p>
+                )}
+              </>
             )}
           </div>
           <p className="mt-2 text-center">Terima kasih</p>

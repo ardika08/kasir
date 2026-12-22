@@ -168,6 +168,49 @@ type QueuedPayload = {
   cashierName?: unknown;
 };
 
+export type QueuedPaymentPart = {
+  method: "cash" | "qris" | "transfer" | "card";
+  amount: number;
+  tenderedAmount: number | null;
+  changeAmount: number;
+};
+
+const QUEUED_PAYMENT_METHODS = ["cash", "qris", "transfer", "card"] as const;
+
+/**
+ * Rincian pembayaran split di antrean (`payload.payments`). Mengembalikan null
+ * bila tidak ada atau tidak utuh, supaya pemanggil memakai format lama
+ * (satu metode: `method`/`total`/`cashReceived`/`change`).
+ */
+export function readQueuedPayments(payload: unknown): QueuedPaymentPart[] | null {
+  const raw = asRecord(payload).payments;
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > 5) return null;
+
+  const parts: QueuedPaymentPart[] = [];
+  for (const entry of raw) {
+    const record = asRecord(entry);
+    const method = QUEUED_PAYMENT_METHODS.find((option) => option === record.method);
+    const amount = Number(record.amount);
+    if (!method || !Number.isFinite(amount) || amount < 0) return null;
+    if (parts.some((part) => part.method === method)) return null;
+
+    if (method === "cash") {
+      const tendered = Number(record.tenderedAmount ?? amount);
+      const safeTendered = Number.isFinite(tendered) ? Math.max(amount, tendered) : amount;
+      parts.push({
+        method,
+        amount,
+        tenderedAmount: safeTendered,
+        changeAmount: Math.max(0, safeTendered - amount),
+      });
+    } else {
+      parts.push({ method, amount, tenderedAmount: null, changeAmount: 0 });
+    }
+  }
+
+  return parts;
+}
+
 function normalizeDiscount(
   value: { type?: unknown; value?: unknown } | null | undefined,
 ): { type: string; value: number } | undefined {
@@ -213,6 +256,8 @@ function toBackendTransaction(item: SyncQueueItem): SyncPushTransaction {
   const isCash = method === "cash";
   const cashReceived = Number(payload.cashReceived ?? total);
   const change = Number(payload.change ?? 0);
+  // Rincian per metode (split) bila ada; antrean lama tetap memakai satu metode.
+  const splitPayments = readQueuedPayments(payload);
   const orderDiscount = normalizeDiscount(payload.orderDiscount);
   const openBillId =
     typeof payload.openBillId === "string" && isUuid(payload.openBillId)
@@ -246,18 +291,26 @@ function toBackendTransaction(item: SyncQueueItem): SyncPushTransaction {
     ...(customerName ? { customer_name: customerName } : {}),
     source: orderId ? "wa_order" : openBillId ? "open_bill" : "pos",
     items,
-    payments: [
-      {
-        method: method as "cash" | "qris" | "transfer" | "card",
-        amount: total,
-        ...(isCash
-          ? {
-              tendered_amount: Math.max(total, cashReceived),
-              change_amount: Math.max(0, change),
-            }
-          : {}),
-      },
-    ],
+    payments: splitPayments
+      ? splitPayments.map((part) => ({
+          method: part.method,
+          amount: part.amount,
+          ...(part.method === "cash" && part.tenderedAmount !== null
+            ? { tendered_amount: part.tenderedAmount, change_amount: part.changeAmount }
+            : {}),
+        }))
+      : [
+          {
+            method: method as "cash" | "qris" | "transfer" | "card",
+            amount: total,
+            ...(isCash
+              ? {
+                  tendered_amount: Math.max(total, cashReceived),
+                  change_amount: Math.max(0, change),
+                }
+              : {}),
+          },
+        ],
     ...(orderDiscount ? { order_discount: orderDiscount } : {}),
   };
 

@@ -594,6 +594,13 @@ export default function KasirPage() {
       total: result.total,
       cashReceived: result.cashReceived,
       change: result.change,
+      // Rincian per metode (juga untuk pembayaran split); dibaca sync-engine.
+      payments: result.payments.map((part) => ({
+        method: part.method,
+        amount: part.amount,
+        tenderedAmount: part.tenderedAmount,
+        changeAmount: part.changeAmount,
+      })),
       itemCount,
       paidAt: result.paidAt,
       ...(activeBillId

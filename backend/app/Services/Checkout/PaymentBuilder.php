@@ -16,10 +16,27 @@ class PaymentBuilder
     {
         $rows = [];
         $paymentTotal = 0.0;
+        $seenMethods = [];
+        $isSplit = count($payments) > 1;
 
         foreach ($payments as $index => $payment) {
             $amount = round((float) $payment['amount'], 2);
             $method = $payment['method'];
+
+            // Pembayaran split: tiap metode sekali saja (kembalian tunai jadi
+            // tidak ambigu) dan tiap bagian harus bernilai.
+            if (in_array($method, $seenMethods, true)) {
+                throw ValidationException::withMessages([
+                    "payments.{$index}.method" => 'Metode pembayaran yang sama tidak boleh dipakai dua kali dalam satu transaksi.',
+                ]);
+            }
+            $seenMethods[] = $method;
+
+            if ($isSplit && $amount <= 0) {
+                throw ValidationException::withMessages([
+                    "payments.{$index}.amount" => 'Nominal tiap bagian pembayaran harus lebih dari Rp0.',
+                ]);
+            }
             $tendered = isset($payment['tendered_amount'])
                 ? round((float) $payment['tendered_amount'], 2)
                 : null;

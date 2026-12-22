@@ -496,6 +496,14 @@ class SyncService
             }
         }
 
+        // Konversi pesanan WA hanya mencatat satu metode; jangan diam-diam
+        // membuang bagian pembayaran lain bila klien mengirim split.
+        if (is_array($payload['payments'] ?? null) && count($payload['payments']) > 1) {
+            throw ValidationException::withMessages([
+                "{$prefix}.payments" => 'Pesanan WA hanya bisa dibayar dengan satu metode.',
+            ]);
+        }
+
         $payment = is_array($payload['payments'][0] ?? null) ? $payload['payments'][0] : [];
         $cashierName = $this->resolveCashierName($storeId, $user, $payload);
 

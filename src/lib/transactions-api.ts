@@ -4,7 +4,7 @@ import type { InventoryProduct } from "../data/inventory";
 import { loadInventoryProducts } from "./inventory-storage";
 import { readStorage, writeStorage } from "./storage";
 import { loadSyncQueue, type SyncQueueItem } from "./sync-queue";
-import { resolveQueuedTransactionId } from "./sync-engine";
+import { readQueuedPayments, resolveQueuedTransactionId } from "./sync-engine";
 import { storeProfile } from "../data/mock";
 
 export type TransactionStatus = "completed" | "open" | "voided";
@@ -634,14 +634,18 @@ export function mapQueuedTransaction(
   );
   const tendered = isCash ? Math.max(total, cashReceived) : null;
 
-  const payments: TransactionPayment[] = [
-    {
-      method,
-      amount: total,
-      tenderedAmount: tendered,
-      changeAmount: isCash ? change : 0,
-    },
-  ];
+  const splitPayments = readQueuedPayments(payload);
+  const payments: TransactionPayment[] = splitPayments
+    ? splitPayments.map((part) => ({ ...part }))
+    : [
+        {
+          method,
+          amount: total,
+          tenderedAmount: tendered,
+          changeAmount: isCash ? change : 0,
+        },
+      ];
+  const changeTotal = payments.reduce((sum, payment) => sum + payment.changeAmount, 0);
 
   const number =
     typeof payload.number === "string" && payload.number.trim() !== ""
@@ -673,7 +677,7 @@ export function mapQueuedTransaction(
     orderDiscountValue: orderDiscount?.value ?? null,
     orderDiscountAmount,
     paidTotal: total,
-    changeTotal: isCash ? change : 0,
+    changeTotal,
     items,
     payments,
     voidedAt: null,

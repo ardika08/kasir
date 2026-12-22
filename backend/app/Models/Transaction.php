@@ -63,7 +63,10 @@ class Transaction extends Model
 
     public function payments(): HasMany
     {
-        return $this->hasMany(Payment::class);
+        // Urutan tetap untuk pembayaran split (Tunai, QRIS, Transfer, Kartu) supaya
+        // riwayat, detail, dan struk selalu menulis "Tunai + QRIS" dengan urutan sama.
+        return $this->hasMany(Payment::class)
+            ->orderByRaw("case method when 'cash' then 0 when 'qris' then 1 when 'transfer' then 2 when 'card' then 3 else 4 end");
     }
 
     public function voidedBy(): BelongsTo
