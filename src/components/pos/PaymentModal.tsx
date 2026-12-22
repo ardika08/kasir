@@ -283,6 +283,7 @@ export default function PaymentModal({
   const splitInputRefs = useRef<Partial<Record<NonCashMethod, HTMLInputElement | null>>>({});
   const splitKeepRef = useRef<HTMLButtonElement>(null);
   const splitAddRef = useRef<HTMLDivElement>(null);
+  const [lastEditedSplit, setLastEditedSplit] = useState<NonCashMethod | null>(null);
 
   const selected = paymentMethods.find((option) => option.id === method) ?? paymentMethods[0];
   const cashReceived = cashInput === "" ? 0 : Number(cashInput);
@@ -296,10 +297,22 @@ export default function PaymentModal({
   const splitAmounts = splitRows.map((row) => (row.input === "" ? 0 : Number(row.input)));
   const nonCashSum = splitAmounts.reduce((sum, amount) => sum + amount, 0);
   const cashDue = total - nonCashSum;
+  // Bila non-tunai melebihi total, hanya baris penyebabnya yang ditandai:
+  // baris terakhir diubah (bila berisi), selain itu baris berisi paling bawah.
+  // Baris kosong tidak pernah diberi galat kelebihan.
+  const overflowIndex = (() => {
+    if (cashDue >= 0) return -1;
+    const edited = splitRows.findIndex((row) => row.method === lastEditedSplit);
+    if (edited >= 0 && splitAmounts[edited] > 0) return edited;
+    for (let index = splitAmounts.length - 1; index >= 0; index -= 1) {
+      if (splitAmounts[index] > 0) return index;
+    }
+    return -1;
+  })();
   const splitRowErrors = splitRows.map((row, index) => {
     const label = methodLabelOf(row.method);
     const maxForRow = total - (nonCashSum - splitAmounts[index]);
-    if (splitAmounts[index] > maxForRow) {
+    if (index === overflowIndex) {
       return `Maksimal ${formatRupiah(Math.max(0, maxForRow))}. ${label} tidak memberi kembalian.`;
     }
     if (row.input === "" || splitAmounts[index] === 0) {
@@ -310,6 +323,12 @@ export default function PaymentModal({
   const splitRowsInvalid = splitRows.some(
     (row, index) => splitRowErrors[index] !== null || row.input === "" || splitAmounts[index] === 0,
   );
+  // Saat non-tunai sudah menutup total, isian tunai dinonaktifkan; kosongkan
+  // nilainya agar uang lama tidak muncul lagi (dengan kembalian keliru) ketika
+  // baris non-tunai dihapus atau dikurangi.
+  useEffect(() => {
+    if (splitOpen && cashDue <= 0 && cashInput !== "") setCashInput("");
+  }, [splitOpen, cashDue, cashInput]);
   const splitCashTendered = cashInput === "" ? Math.max(0, cashDue) : Number(cashInput);
   const splitCashShort = cashDue > 0 && splitCashTendered < cashDue;
   const splitChange = cashDue > 0 ? splitCashTendered - cashDue : 0;
@@ -331,6 +350,7 @@ export default function PaymentModal({
   const openSplit = () => {
     setSplitOpen(true);
     setSplitRows([{ method: "qris", input: "" }]);
+    setLastEditedSplit(null);
     setSplitAttempted(false);
     setSplitConfirm(null);
     focusSplitInput("qris");
@@ -368,6 +388,7 @@ export default function PaymentModal({
     // menutup selisihnya (mis. "tunai 20 ribu, sisanya QRIS").
     const cashTyped = cashInput === "" ? 0 : Number(cashInput);
     const amount = cashTyped > 0 && cashTyped < open ? open - cashTyped : open;
+    setLastEditedSplit(splitRows[index].method);
     setSplitRows((rows) =>
       rows.map((row, rowIndex) => (rowIndex === index ? { ...row, input: String(Math.max(0, amount)) } : row)),
     );
@@ -778,6 +799,7 @@ export default function PaymentModal({
                                   value={row.input === "" ? "" : formatNumber(Number(row.input))}
                                   onChange={(event) => {
                                     const digits = digitsOnly(event.target.value);
+                                    setLastEditedSplit(row.method);
                                     setSplitRows((rows) =>
                                       rows.map((entry, rowIndex) => (rowIndex === index ? { ...entry, input: digits } : entry)),
                                     );

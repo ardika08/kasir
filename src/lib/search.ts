@@ -14,6 +14,20 @@ export function matchesKeyword(product: Product, keyword: string): boolean {
   );
 }
 
+/**
+ * Urutan baku produk di kasir: nama A–Z (angka alami, abaikan huruf besar/kecil),
+ * id sebagai pemutus seri. Produk belum punya kolom urutan, jadi urutan ini
+ * deterministik dan tidak berubah karena stok atau sinkronisasi.
+ */
+export function compareProductsByName(
+  a: Pick<Product, "id" | "name">,
+  b: Pick<Product, "id" | "name">,
+): number {
+  const byName = a.name.localeCompare(b.name, "id", { numeric: true, sensitivity: "base" });
+  if (byName !== 0) return byName;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
 function rankProduct(product: Product, keyword: string): number {
   const name = product.name.toLowerCase();
 
@@ -37,7 +51,7 @@ export function searchProducts(
     .sort((a, b) => {
       const byRank = rankProduct(a, normalized) - rankProduct(b, normalized);
       if (byRank !== 0) return byRank;
-      return a.name.localeCompare(b.name, "id");
+      return compareProductsByName(a, b);
     });
 
   return typeof limit === "number" ? results.slice(0, limit) : results;

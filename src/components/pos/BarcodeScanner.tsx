@@ -332,28 +332,31 @@ export default function BarcodeScanner({
             </form>
           ) : (
             <div className="mt-3">
-              <div className="relative overflow-hidden rounded-[6px] border border-line bg-foreground">
+              {/* Area kamera selalu gelap (tidak ikut token tema) agar teks terang terbaca di mode terang & gelap. */}
+              <div className="relative overflow-hidden rounded-[6px] border border-line bg-neutral-950">
                 <video
                   ref={videoRef}
                   muted
                   playsInline
                   className="aspect-[4/3] w-full object-cover"
                 />
-                <div className="pointer-events-none absolute inset-0 grid place-items-center">
-                  <div className="relative h-24 w-3/4 rounded-[6px] border border-white/30">
-                    <span className="absolute inset-x-3 top-1/2 h-px bg-surface/80" />
+                {cameraStatus === "active" && (
+                  <div className="pointer-events-none absolute inset-0 grid place-items-center">
+                    <div className="relative h-24 w-3/4 rounded-[6px] border border-white/30">
+                      <span className="absolute inset-x-3 top-1/2 h-px bg-white/80" />
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {cameraStatus !== "active" && (
-                  <div className="absolute inset-0 grid place-items-center bg-foreground/75 p-4 text-center">
+                  <div className="absolute inset-0 grid place-items-center bg-neutral-950/80 p-4 text-center">
                     <div>
                       {cameraStatus === "unsupported" ? (
                         <CameraOff className="mx-auto size-6 text-white/70" />
                       ) : (
                         <Camera className="mx-auto size-6 text-white/70" />
                       )}
-                      <p className="mx-auto mt-2 max-w-[15rem] text-[13px] leading-relaxed text-white/80">
+                      <p className="mx-auto mt-2 max-w-[15rem] text-[13px] leading-relaxed text-white/90">
                         {cameraStatus === "unsupported"
                           ? "Browser ini belum mendukung pemindaian kamera. Gunakan tab Input scanner."
                           : cameraStatus === "error"
@@ -399,7 +402,7 @@ export default function BarcodeScanner({
                   </p>
                   <p className="text-[13px] text-success">
                     {formatRupiah(feedback.product.price)} ·{" "}
-                    {formatNumber(getQuantity(feedback.product.id))} {feedback.product.unit} di
+                    {formatNumber(getQuantity(feedback.product.id), 2)} {feedback.product.unit} di
                     pesanan
                   </p>
                 </div>

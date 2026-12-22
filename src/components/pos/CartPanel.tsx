@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Minus, Plus, ReceiptText, Tag, Trash2, X } from "lucide-react";
+import { Link } from "react-router-dom";
+import { useOpenBillCount } from "../../hooks/useOpenBillCount";
 import {
   allowsDecimalQty,
   isMinQty,
@@ -202,6 +204,7 @@ export default function CartPanel({
     highlightTimer.current = window.setTimeout(() => setHighlightedId(null), 600);
   }, [lines]);
 
+  const openBillCount = useOpenBillCount();
   const compact = variant === "panel";
   const empty = lines.length === 0;
   const hasDiscount = discountTotal > 0 || orderDiscountAmount > 0;
@@ -235,7 +238,17 @@ export default function CartPanel({
           </p>
         </div>
 
-        <div className="flex items-center">
+        <div className="flex shrink-0 items-center">
+          {/* Jalan pulang ke bill tersimpan: tenang (meta), hanya bila ada. */}
+          {openBillCount > 0 && (
+            <Link
+              to="/open-bill"
+              className="inline-flex h-11 items-center gap-1.5 rounded-[6px] px-2 text-[13px] font-medium text-muted tabular transition-colors hover:bg-surface-muted hover:text-foreground"
+            >
+              <ReceiptText className="size-4" aria-hidden />
+              {formatNumber(openBillCount)} Open Bill
+            </Link>
+          )}
           {!empty && variant === "panel" && (
             <button
               type="button"
@@ -321,7 +334,7 @@ export default function CartPanel({
                       {itemDiscount > 0 && (
                         <p className="text-[13px] font-semibold text-success tabular">
                           Potongan{" "}
-                          {discount?.type === "percent" ? `${discount.value}% ` : ""}
+                          {discount?.type === "percent" ? `${formatNumber(discount.value, 2)}% ` : ""}
                           −{formatRupiah(itemDiscount)}
                         </p>
                       )}
@@ -442,23 +455,33 @@ export default function CartPanel({
                 <dd className="font-semibold text-foreground tabular">{formatRupiah(subtotal)}</dd>
               </div>
             )}
-            {/* Kaki ringkas: gabung diskon barang + pesanan jadi satu baris "Diskon −RpX"
-                agar 3 baris (Subtotal, Diskon barang, Diskon pesanan) tidak menekan
-                daftar barang di bawah 400px. Rincian persen pesanan tetap ada di kaki
-                lengkap (layar >820px) dan di dialog diskon pesanan. */}
+            {/* Kaki ringkas (layar ≤820px): baris sama dengan kaki lengkap, hanya
+                lebih rapat. Tombol ini membuka diskon PESANAN, jadi label & nominalnya
+                hanya diskon pesanan; diskon barang punya baris 20px sendiri agar
+                Subtotal − diskon = Total tetap terbaca. */}
+            {discountTotal > 0 && (
+              <div className="flex min-h-5 items-center justify-between gap-3 text-muted">
+                <dt>Diskon barang</dt>
+                <dd className="font-semibold text-success tabular">−{formatRupiah(discountTotal)}</dd>
+              </div>
+            )}
             <button
               type="button"
               onClick={onEditOrderDiscount}
               disabled={empty}
-              aria-label="Atur diskon pesanan"
               className="-mx-2 flex h-11 w-[calc(100%+1rem)] items-center justify-between gap-2 rounded-[6px] px-2 text-left transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
             >
               <span className="inline-flex items-center gap-1.5 font-medium text-muted">
                 <Tag className="size-4 text-muted" aria-hidden />
-                Diskon
+                Diskon pesanan
               </span>
-              <span className={hasDiscount ? "font-semibold tabular text-success" : "font-semibold tabular text-brand"}>
-                {hasDiscount ? `−${formatRupiah(discountTotal + orderDiscountAmount)}` : "+"}
+              <span
+                className={[
+                  "font-semibold tabular",
+                  orderDiscountAmount > 0 ? "text-success" : "text-brand",
+                ].join(" ")}
+              >
+                {orderDiscountAmount > 0 ? orderDiscountLabel : "Tambah"}
               </span>
             </button>
           </dl>
@@ -547,7 +570,7 @@ export default function CartPanel({
           disabled={empty}
           className="mt-2 h-11 w-full rounded-[6px] border border-line text-[15px] font-semibold text-foreground transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-45"
         >
-          {updatingBill ? "Perbarui Open Bill" : "Simpan ke Open Bill"}
+          {updatingBill ? "Perbarui Open Bill" : "Simpan Open Bill"}
         </button>
       </div>
     </aside>

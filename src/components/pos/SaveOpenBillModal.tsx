@@ -55,7 +55,7 @@ export default function SaveOpenBillModal({
 
   // F5: status "memperbarui" ditentukan dari bill aktif, bukan dari nama yang
   // tidak kosong — bill tanpa nama yang dilanjutkan tetap "Perbarui".
-  const actionLabel = isUpdating ? "Perbarui Open Bill" : "Simpan ke Open Bill";
+  const actionLabel = isUpdating ? "Perbarui Open Bill" : "Simpan Open Bill";
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();

@@ -34,7 +34,7 @@ import {
   subscribeInventoryProducts,
 } from "../lib/inventory-storage";
 import { createTransactionId } from "../lib/transaction-utils";
-import { matchesKeyword, normalizeKeyword } from "../lib/search";
+import { compareProductsByName, matchesKeyword, normalizeKeyword } from "../lib/search";
 import { allowsDecimalQty, isMinQty, normalizeQty, type CartLine, type LineDiscount } from "../lib/cart";
 import { RESUME_NOTICE_KEY } from "./OpenBillPage";
 import { useCurrentUser } from "../context/CurrentUserContext";
@@ -167,9 +167,11 @@ export default function KasirPage() {
   }, [lines]);
 
   // Produk nonaktif tidak dijual di kasir (tetap dipakai useCart agar isi
-  // keranjang lama tidak hilang).
+  // keranjang lama tidak hilang). Diurutkan di satu tempat ini (nama A–Z, id
+  // pemutus seri) agar grid, tab kategori, dan pencarian konsisten serta tidak
+  // berpindah posisi setelah sinkron, edit produk, atau penjualan.
   const sellableProducts = useMemo(
-    () => products.filter((product) => product.isActive !== false),
+    () => products.filter((product) => product.isActive !== false).sort(compareProductsByName),
     [products],
   );
 

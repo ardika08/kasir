@@ -14,6 +14,8 @@ type ProductSearchProps = {
   onScan: () => void;
   getQuantity: (productId: string) => number;
   focusSignal?: number;
+  /** Membuka daftar pintasan keyboard (tablet/desktop). */
+  onShortcutHelp?: () => void;
 };
 
 export function isDialogOpen(): boolean {
@@ -49,6 +51,7 @@ export default function ProductSearch({
   onScan,
   getQuantity,
   focusSignal,
+  onShortcutHelp,
 }: ProductSearchProps) {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -222,9 +225,22 @@ export default function ProductSearch({
             <X className="size-[18px]" />
           </button>
         ) : (
-          <kbd className="mr-2 hidden rounded-[4px] border border-line px-1.5 text-[12px] font-semibold text-muted sm:block">
+          <kbd className="mr-2 hidden rounded-[4px] border border-line px-1.5 text-[12px] font-semibold text-muted sm:block md:mr-0">
             F2
           </kbd>
+        )}
+
+        {/* Pintasan keyboard selalu terjangkau di sini, tidak bergantung pada bilah filter. */}
+        {onShortcutHelp && (
+          <button
+            type="button"
+            onClick={onShortcutHelp}
+            aria-label="Pintasan keyboard"
+            title="Pintasan keyboard (?)"
+            className="mr-1 hidden size-11 shrink-0 place-items-center rounded-[4px] text-muted transition-colors hover:bg-surface-muted hover:text-foreground md:grid"
+          >
+            <kbd aria-hidden className="rounded-[4px] border border-line px-1.5 text-[12px] font-semibold leading-5">?</kbd>
+          </button>
         )}
 
         <button

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, PackagePlus, PackageSearch } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, PackageCheck, PackagePlus, PackageSearch } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useCurrentUser } from "../../context/CurrentUserContext";
 import type { CategoryOption } from "../../data/categories";
@@ -113,6 +113,7 @@ export default function ProductGrid({
         onScan={onScan}
         getQuantity={getQuantity}
         focusSignal={searchFocusSignal}
+        onShortcutHelp={onShortcutHelp}
       />
 
       {/* Toko baru tanpa produk/kategori: tab kategori kosong hanya jadi gangguan. */}
@@ -190,39 +191,38 @@ export default function ProductGrid({
         </div>
 
         {showStockFilter && (
+          // Area produk sempit (<600px, mis. tablet landscape 1024px dengan panel
+          // Pesanan): sakelar menciut jadi ikon 44px agar tab kategori muat.
+          // Di HP tetap kotak centang + "Stok" (tab di sana memang digulir).
           <button
             type="button"
             aria-pressed={stockFilterActive}
             aria-label="Hanya yang ada stok"
+            title="Hanya yang ada stok"
             onClick={() => setInStockOnly((current) => !current)}
             className={[
-              "-mb-px inline-flex h-11 min-w-11 shrink-0 items-center gap-1.5 border-b-[3px] border-l border-l-line justify-center pl-2.5 pr-2.5 md:w-auto md:min-w-0 md:justify-start md:pl-3 md:pr-1 text-[14px] font-semibold transition-colors",
-              stockFilterActive ? "border-b-brand text-brand" : "border-b-transparent text-muted hover:text-foreground",
+              "-mb-px inline-flex h-11 min-w-11 shrink-0 items-center gap-1.5 border-b-[3px] border-l border-l-line justify-center px-2.5 md:w-auto md:min-w-0 md:justify-start md:px-3 md:@max-[600px]:w-11 md:@max-[600px]:justify-center md:@max-[600px]:px-0 text-[14px] font-semibold transition-colors",
+              stockFilterActive
+                ? "border-b-brand text-brand md:@max-[600px]:bg-brand-soft"
+                : "border-b-transparent text-muted hover:text-foreground",
             ].join(" ")}
           >
             <span
               aria-hidden
               className={[
-                "grid size-[18px] place-items-center rounded-[4px] border-[1.5px]",
+                "grid size-[18px] place-items-center rounded-[4px] border-[1.5px] md:@max-[600px]:hidden",
                 stockFilterActive ? "border-brand bg-brand text-on-brand" : "border-muted",
               ].join(" ")}
             >
               {stockFilterActive && <Check className="size-3" strokeWidth={3.5} />}
             </span>
+            <PackageCheck
+              aria-hidden
+              className="hidden size-5 md:@max-[600px]:block"
+              strokeWidth={stockFilterActive ? 2.3 : 1.8}
+            />
             <span className="md:hidden">Stok</span>
-            <span className="hidden md:inline">Ada stok</span>
-          </button>
-        )}
-
-        {onShortcutHelp && (
-          <button
-            type="button"
-            onClick={onShortcutHelp}
-            aria-label="Pintasan keyboard"
-            title="Pintasan keyboard (?)"
-            className="-mb-px hidden h-11 shrink-0 items-center border-b-[3px] border-l border-b-transparent border-l-line pl-3 pr-1 text-muted transition-colors hover:text-foreground md:inline-flex"
-          >
-            <kbd className="rounded-[4px] border border-line px-1.5 text-[13px] font-semibold leading-5">?</kbd>
+            <span className="hidden md:inline md:@max-[600px]:hidden">Ada stok</span>
           </button>
         )}
       </div>

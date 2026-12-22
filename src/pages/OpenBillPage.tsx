@@ -131,7 +131,7 @@ export default function OpenBillPage() {
         <div className="border border-line bg-surface px-6 py-16 text-center">
           <p className="text-[16px] font-semibold">Belum ada Open Bill</p>
           <p className="mx-auto mt-1 max-w-sm text-[14px] leading-relaxed text-muted">
-            Simpan tagihan dari layar Kasir lewat tombol “Simpan ke Open Bill” supaya
+            Simpan tagihan dari layar Kasir lewat tombol “Simpan Open Bill” supaya
             pesanan yang belum dibayar bisa dilanjutkan nanti.
           </p>
           <Link

@@ -38,7 +38,12 @@ export default function ProductCard({ product, quantity, onAdd }: ProductCardPro
       }`}
       className={[
         "relative flex min-h-24 flex-col justify-between gap-2 px-3 py-2.5 text-left transition-colors",
-        "focus-visible:z-10 focus-visible:outline-offset-[-2px]",
+        // Fokus keyboard harus menonjol di atas garis rambut (juga di zoom 90% &
+        // mode gelap): outline 3px ke dalam + basuhan biru. Chrome membulatkan lebar
+        // outline ke piksel perangkat (3px → 2 piksel di zoom 90%), jadi cincin
+        // inset 3px ikut menjamin tebalnya; outline tetap ada untuk forced-colors.
+        // Klik mouse tidak berubah (hanya :focus-visible).
+        "focus-visible:z-10 focus-visible:outline-3 focus-visible:outline-offset-[-3px] focus-visible:outline-brand focus-visible:bg-brand-soft focus-visible:shadow-[inset_0_0_0_3px_var(--brand)]",
         soldOut
           ? "cursor-not-allowed bg-surface"
           : atLimit

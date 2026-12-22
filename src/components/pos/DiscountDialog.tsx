@@ -24,6 +24,11 @@ type DiscountDialogProps = {
 
 const percentPresets = [5, 10, 20, 50];
 
+const suggestionPrimary =
+  "inline-flex h-11 items-center justify-center gap-1.5 rounded-[6px] border border-brand/30 bg-brand-soft px-3 text-[14px] font-semibold text-brand transition-colors hover:bg-brand/10";
+const suggestionSecondary =
+  "inline-flex h-11 items-center justify-center gap-1.5 rounded-[6px] border border-line px-3 text-[14px] font-semibold text-foreground transition-colors hover:bg-surface-muted";
+
 const discountTypeStorageKey = (context: DiscountDialogProps["context"]) => `kasirpro:discount-type:${context}:v1`;
 
 function loadLastType(context: DiscountDialogProps["context"]): DiscountType | null {
@@ -313,6 +318,9 @@ export default function DiscountDialog({
                   ? `Maksud ${suggestPercent}%?`
                   : `Rp${suggestPercent} atau ${suggestPercent}%? Tekan Enter lagi untuk Rp${suggestPercent}.`}
               </p>
+              {/* Penekanan mengikuti Enter: sebelum Enter pertama sarannya "%";
+                  setelah Enter pertama, Enter berikutnya = Rp, jadi tombol Rp yang
+                  ditekankan dan diberi kbd Enter. */}
               <div className="mt-1.5 grid grid-cols-2 gap-2">
                 <button
                   type="button"
@@ -320,14 +328,19 @@ export default function DiscountDialog({
                     rememberType("nominal");
                     onSave({ type: "nominal", value: Math.round(suggestPercent) });
                   }}
-                  className="inline-flex h-11 items-center justify-center rounded-[6px] border border-line px-3 text-[14px] font-semibold text-foreground transition-colors hover:bg-surface-muted"
+                  className={needsNominalConfirmation ? suggestionSecondary : suggestionPrimary}
                 >
                   Tetap Rp{suggestPercent}
+                  {!needsNominalConfirmation && (
+                    <kbd aria-hidden className="hidden rounded-[4px] border border-current/40 px-1 text-[12px] font-semibold sm:inline">
+                      Enter
+                    </kbd>
+                  )}
                 </button>
                 <button
                   type="button"
                   onClick={() => applyPercentSuggestion(suggestPercent)}
-                  className="inline-flex h-11 items-center justify-center rounded-[6px] border border-brand/30 bg-brand-soft px-3 text-[14px] font-semibold text-brand transition-colors hover:bg-brand/10"
+                  className={needsNominalConfirmation ? suggestionPrimary : suggestionSecondary}
                 >
                   Ya, {suggestPercent}%
                 </button>

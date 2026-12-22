@@ -15,6 +15,7 @@ import { NavLink, useLocation } from "react-router-dom";
 import { useCurrentUser } from "../../context/CurrentUserContext";
 import { canAccessPath } from "../../lib/role-access";
 import { useMediaQuery } from "../../lib/hooks";
+import { useOpenBillCount } from "../../hooks/useOpenBillCount";
 
 type NavItem = {
   to: string;
@@ -40,17 +41,35 @@ const settingsPaths = ["/pengaturan/pengguna", "/pengaturan/perangkat", "/pengat
 type SidebarLinkProps = {
   item: NavItem;
   collapsed: boolean;
+  /** Jumlah tenang di samping item (mis. Open Bill tersimpan); 0 = tidak tampil. */
+  count?: number;
 };
 
-function SidebarLink({ item, collapsed }: SidebarLinkProps) {
+/** Badge jumlah di pojok ikon (sidebar ciut, navigasi bawah). Netral, bukan alarm. */
+export function NavCountBadge({ count, className = "" }: { count: number; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={[
+        "absolute -right-3 -top-2 grid h-[18px] min-w-[18px] place-items-center rounded-[4px] border border-line bg-surface px-1 text-[12px] font-semibold leading-none text-foreground tabular",
+        className,
+      ].join(" ")}
+    >
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
+
+function SidebarLink({ item, collapsed, count = 0 }: SidebarLinkProps) {
   const Icon = item.icon;
+  const label = count > 0 ? `${item.label}, ${count} tersimpan` : item.label;
 
   return (
     <NavLink
       to={item.to}
       end={item.to === "/" || item.to === "/pengaturan"}
-      title={collapsed ? item.label : undefined}
-      aria-label={item.label}
+      title={collapsed ? label : undefined}
+      aria-label={label}
       className={({ isActive }) =>
         [
           "flex shrink-0 items-center rounded-[6px] transition-colors",
@@ -65,8 +84,16 @@ function SidebarLink({ item, collapsed }: SidebarLinkProps) {
     >
       {({ isActive }) => (
         <>
-          <Icon className="size-5 shrink-0" strokeWidth={isActive ? 2.3 : 1.8} aria-hidden />
+          <span className="relative shrink-0">
+            <Icon className="size-5" strokeWidth={isActive ? 2.3 : 1.8} aria-hidden />
+            {count > 0 && <NavCountBadge count={count} className={collapsed ? "" : "lg:hidden"} />}
+          </span>
           <span className={collapsed ? "whitespace-nowrap" : "whitespace-nowrap lg:truncate"}>{item.label}</span>
+          {count > 0 && !collapsed && (
+            <span aria-hidden className="ml-auto hidden text-[13px] font-medium text-muted tabular lg:inline">
+              {count}
+            </span>
+          )}
         </>
       )}
     </NavLink>
@@ -77,6 +104,7 @@ export default function Sidebar() {
   const { role } = useCurrentUser();
   const { pathname } = useLocation();
   const [collapsed, setCollapsed] = useState(false);
+  const openBillCount = useOpenBillCount();
   // Pilihan pengguna untuk membuka sidebar penuh di halaman Kasir walaupun
   // otomatis menciut di bawah 1366px. Tidak disimpan (sesi saja).
   const [kasirExpanded, setKasirExpanded] = useState(false);
@@ -167,7 +195,12 @@ export default function Sidebar() {
 
       <nav className={`scrollbar-thin flex flex-1 flex-col gap-1 overflow-y-auto px-1 py-3 ${effectiveCollapsed ? "" : "lg:px-3"}`} aria-label="Navigasi utama">
         {mainItems.map((item) => (
-          <SidebarLink key={item.to} item={item} collapsed={effectiveCollapsed} />
+          <SidebarLink
+            key={item.to}
+            item={item}
+            collapsed={effectiveCollapsed}
+            count={item.to === "/open-bill" ? openBillCount : 0}
+          />
         ))}
       </nav>
 
