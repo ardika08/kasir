@@ -3,16 +3,24 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\ChangePasswordRequest;
 use App\Http\Requests\Api\LoginRequest;
 use App\Http\Resources\UserResource;
 use App\Models\Device;
 use App\Models\User;
+use App\Support\TokenLifetime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
 {
+    public function __construct(private readonly TokenLifetime $tokenLifetime)
+    {
+    }
+
     public function login(LoginRequest $request): JsonResponse
     {
         $data = $request->validated();
@@ -95,7 +103,8 @@ class AuthController extends Controller
         $tokenName = $device !== null
             ? $device->name
             : ($deviceName !== '' ? $deviceName : 'web');
-        $newToken = $user->createToken($tokenName);
+        $expiresAt = $this->tokenLifetime->expiresAt();
+        $newToken = $user->createToken($tokenName, ['*'], $expiresAt);
 
         if ($device !== null) {
             $newToken->accessToken->forceFill(['device_id' => $device->id])->save();
@@ -108,6 +117,7 @@ class AuthController extends Controller
             'data' => [
                 'token' => $token,
                 'token_type' => 'Bearer',
+                'token_expires_at' => $expiresAt->toIso8601String(),
                 'user' => new UserResource($user),
                 'store' => $this->storePayload($user),
             ],
@@ -136,6 +146,27 @@ class AuthController extends Controller
         }
 
         return response()->json(['message' => 'Berhasil keluar.']);
+    }
+
+    public function changePassword(ChangePasswordRequest $request): JsonResponse
+    {
+        $user = $request->user();
+        $data = $request->validated();
+        $currentToken = $user->currentAccessToken();
+
+        DB::transaction(function () use ($user, $data, $currentToken) {
+            $user->forceFill(['password' => $data['password']])->save();
+
+            $otherTokens = $user->tokens();
+            if ($currentToken instanceof PersonalAccessToken && $currentToken->exists) {
+                $otherTokens->whereKeyNot($currentToken->getKey());
+            }
+            $otherTokens->delete();
+        });
+
+        return response()->json([
+            'message' => 'Kata sandi berhasil diperbarui. Sesi di perangkat lain telah dikeluarkan.',
+        ]);
     }
 
     private function defaultDeviceName(string $type, ?string $os, ?string $browser): string

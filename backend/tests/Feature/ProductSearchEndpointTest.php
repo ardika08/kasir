@@ -123,9 +123,8 @@ class ProductSearchEndpointTest extends TestCase
 
     public function test_it_validates_the_search_parameters(): void
     {
-        $this->getJson('/api/products/search')
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['store_id']);
+        // store_id opsional: tanpa store_id memakai toko akun.
+        $this->getJson('/api/products/search')->assertOk();
 
         $this->getJson('/api/products/search?store_id=bukan-uuid')
             ->assertUnprocessable()

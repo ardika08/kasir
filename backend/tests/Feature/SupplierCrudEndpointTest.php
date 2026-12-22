@@ -120,7 +120,7 @@ class SupplierCrudEndpointTest extends TestCase
         $this->postJson('/api/suppliers', [
             'store_id' => $otherStore->id,
             'name' => 'CV Sumber Pangan',
-        ])->assertForbidden();
+        ])->assertNotFound();
 
         Supplier::factory()->create([
             'store_id' => $otherStore->id,
@@ -142,11 +142,12 @@ class SupplierCrudEndpointTest extends TestCase
             ->assertJsonPath('data.id', $supplier->id);
 
         $this->getJson("/api/suppliers/{$supplier->id}?store_id=".(string) Str::uuid())
-            ->assertForbidden();
+            ->assertNotFound();
 
+        // store_id opsional: tanpa store_id memakai toko akun.
         $this->getJson("/api/suppliers/{$supplier->id}")
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['store_id']);
+            ->assertOk()
+            ->assertJsonPath('data.id', $supplier->id);
     }
 
     public function test_product_relation_reflects_updated_supplier_name(): void

@@ -20,7 +20,7 @@ class StoreStockMovementRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'store_id' => ['required', 'uuid'],
+            'store_id' => ['nullable', 'uuid'],
             'user_id' => ['nullable', 'integer', 'min:1'],
             'type' => ['required', 'in:restock,adjustment'],
             'quantity' => ['required', 'numeric', 'not_in:0'],

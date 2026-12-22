@@ -60,7 +60,7 @@ class TransactionDetailEndpointTest extends TestCase
             "/api/transactions/{$transaction->id}?".http_build_query([
                 'store_id' => (string) Str::uuid(),
             ]),
-        )->assertForbidden();
+        )->assertNotFound();
     }
 
     public function test_it_returns_not_found_for_missing_or_deleted_transaction(): void
@@ -85,9 +85,10 @@ class TransactionDetailEndpointTest extends TestCase
     {
         $transaction = $this->createTransaction();
 
+        // store_id opsional: tanpa store_id memakai toko akun.
         $this->getJson("/api/transactions/{$transaction->id}")
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['store_id']);
+            ->assertOk()
+            ->assertJsonPath('data.id', $transaction->id);
 
         $this->getJson(
             "/api/transactions/{$transaction->id}?store_id=bukan-uuid",

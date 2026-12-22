@@ -118,9 +118,8 @@ class TransactionListEndpointTest extends TestCase
 
     public function test_it_validates_list_parameters(): void
     {
-        $this->getJson('/api/transactions')
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['store_id']);
+        // store_id opsional: tanpa store_id memakai toko akun.
+        $this->getJson('/api/transactions')->assertOk();
 
         $this->getJson('/api/transactions?store_id=bukan-uuid')
             ->assertUnprocessable()

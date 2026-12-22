@@ -17,7 +17,7 @@ class StoreProductPhotoRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'store_id' => ['required', 'uuid'],
+            'store_id' => ['nullable', 'uuid'],
             'photo' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ];
     }
@@ -28,7 +28,6 @@ class StoreProductPhotoRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'store_id.required' => 'Toko wajib dipilih.',
             'store_id.uuid' => 'ID toko tidak valid.',
             'photo.required' => 'Pilih foto yang akan diunggah.',
             'photo.file' => 'Foto tidak valid.',

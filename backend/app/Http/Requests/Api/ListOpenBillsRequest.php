@@ -17,7 +17,7 @@ class ListOpenBillsRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'store_id' => ['required', 'uuid'],
+            'store_id' => ['nullable', 'uuid'],
             'status' => ['nullable', 'in:open,completed,cancelled,all'],
             'q' => ['nullable', 'string', 'max:120'],
             'limit' => ['nullable', 'integer', 'min:1', 'max:100'],

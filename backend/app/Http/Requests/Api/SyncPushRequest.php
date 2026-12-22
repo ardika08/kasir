@@ -19,7 +19,7 @@ class SyncPushRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator) {
-            $storeId = $this->input('store_id');
+            $storeId = app(\App\Support\StoreContext::class)->id();
 
             $productIds = collect()
                 ->merge(collect($this->input('transactions', []))->flatMap(
@@ -143,7 +143,7 @@ class SyncPushRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'store_id' => ['required', 'uuid'],
+            'store_id' => ['nullable', 'uuid'],
 
             'transactions' => ['nullable', 'array', 'max:100'],
             'transactions.*.id' => ['required', 'uuid'],
@@ -248,7 +248,6 @@ class SyncPushRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'store_id.required' => 'Toko wajib dipilih.',
             'store_id.uuid' => 'ID toko tidak valid.',
             'transactions.*.id.required' => 'ID transaksi offline wajib dikirim.',
             'transactions.*.items.required' => 'Transaksi harus memiliki minimal satu item.',

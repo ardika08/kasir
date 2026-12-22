@@ -92,11 +92,12 @@ class TransactionReceiptEndpointTest extends TestCase
             "/api/transactions/{$transaction->id}/receipt?".http_build_query([
                 'store_id' => (string) Str::uuid(),
             ]),
-        )->assertForbidden();
+        )->assertNotFound();
 
+        // Tanpa store_id pun tetap memakai toko akun, transaksi toko lain 404.
+        $this->authenticate(Store::factory()->create()->id);
         $this->getJson("/api/transactions/{$transaction->id}/receipt")
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['store_id']);
+            ->assertNotFound();
     }
 
     public function test_it_returns_not_found_when_store_profile_is_missing(): void

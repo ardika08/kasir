@@ -117,14 +117,20 @@ class CatalogToggleEndpointTest extends TestCase
     {
         $this->patchJson('/api/catalog/settings', [])
             ->assertStatus(422)
-            ->assertJsonValidationErrors(['store_id', 'is_active']);
+            ->assertJsonValidationErrors(['is_active']);
 
-        // Toko lain ditolak 403 sebelum validasi payload.
+        // Toko lain ditolak 404 sebelum validasi payload.
         $this->patchJson('/api/catalog/settings', [
             'store_id' => (string) Str::uuid(),
             'is_active' => true,
         ])
-            ->assertForbidden();
+            ->assertNotFound();
+
+        // store_id opsional: tanpa store_id memakai toko akun.
+        $this->patchJson('/api/catalog/settings', [
+            'is_active' => true,
+        ])->assertOk()
+            ->assertJsonPath('data.is_active', true);
 
         $this->patchJson('/api/catalog/settings', [
             'store_id' => $this->store->id,

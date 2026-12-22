@@ -4,6 +4,7 @@ use App\Http\Middleware\EnsureActiveDevice;
 use App\Http\Middleware\EnsureActiveUser;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\EnsureStoreAccess;
+use App\Http\Middleware\RenewTokenExpiry;
 use App\Models\Device;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
@@ -23,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'active' => EnsureActiveUser::class,
             'device' => EnsureActiveDevice::class,
             'store.scope' => EnsureStoreAccess::class,
+            'token.renew' => RenewTokenExpiry::class,
             'role' => EnsureRole::class,
         ]);
     })

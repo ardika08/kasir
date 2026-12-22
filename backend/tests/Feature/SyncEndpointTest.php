@@ -161,7 +161,16 @@ class SyncEndpointTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['transactions']);
 
+        // store_id opsional: tanpa store_id memakai toko akun.
         $this->postJson('/api/sync/push', [
+            'transactions' => [],
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['transactions'])
+            ->assertJsonMissingPath('errors.store_id');
+
+        $this->postJson('/api/sync/push', [
+            'store_id' => 'bukan-uuid',
             'transactions' => [],
         ])
             ->assertUnprocessable()
@@ -282,7 +291,10 @@ class SyncEndpointTest extends TestCase
 
     public function test_pull_validates_parameters(): void
     {
-        $this->getJson('/api/sync/pull')
+        // store_id opsional: tanpa store_id memakai toko akun.
+        $this->getJson('/api/sync/pull')->assertOk();
+
+        $this->getJson('/api/sync/pull?store_id=bukan-uuid')
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['store_id']);
 

@@ -38,9 +38,12 @@ Route::post('/auth/login', [AuthController::class, 'login'])
     ->middleware('throttle:login')
     ->name('api.auth.login');
 
-Route::middleware(['auth:sanctum', 'active', 'device', 'store.scope'])->group(function () {
+Route::middleware(['auth:sanctum', 'throttle:api', 'active', 'device', 'store.scope', 'token.renew'])->group(function () {
     Route::get('/auth/me', [AuthController::class, 'me'])->name('api.auth.me');
     Route::post('/auth/logout', [AuthController::class, 'logout'])->name('api.auth.logout');
+    Route::post('/auth/password', [AuthController::class, 'changePassword'])
+        ->middleware('throttle:password-change')
+        ->name('api.auth.password');
 
     Route::get('/products/search', ProductSearchController::class)
         ->middleware('role:'.implode(',', ['owner', 'admin', 'cashier', 'warehouse']))

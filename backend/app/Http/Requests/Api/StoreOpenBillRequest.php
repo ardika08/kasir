@@ -24,7 +24,7 @@ class StoreOpenBillRequest extends FormRequest
                 return;
             }
 
-            $storeId = $this->input('store_id');
+            $storeId = app(\App\Support\StoreContext::class)->id();
             $productIds = collect($items)
                 ->pluck('product_id')
                 ->filter(fn ($id) => is_string($id) && Str::isUuid($id))
@@ -64,7 +64,7 @@ class StoreOpenBillRequest extends FormRequest
     {
         return [
             'id' => ['nullable', 'uuid'],
-            'store_id' => ['required', 'uuid'],
+            'store_id' => ['nullable', 'uuid'],
             'user_id' => ['nullable', 'integer', 'min:1'],
             'customer_name' => ['nullable', 'string', 'max:120'],
             'is_sample' => ['nullable', 'boolean'],
@@ -90,7 +90,6 @@ class StoreOpenBillRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'store_id.required' => 'Toko wajib dipilih.',
             'store_id.uuid' => 'ID toko tidak valid.',
             'customer_name.max' => 'Nama pelanggan maksimal 120 karakter.',
             'items.required' => 'Open Bill harus memiliki minimal satu item.',

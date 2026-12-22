@@ -183,7 +183,7 @@ class ReportTopProductsEndpointTest extends TestCase
     {
         $this->getJson('/api/reports/top-products')
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['store_id', 'from', 'to']);
+            ->assertJsonValidationErrors(['from', 'to']);
 
         $this->getJson($this->url('2026-10-18', '2026-10-17'))
             ->assertUnprocessable()

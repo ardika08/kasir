@@ -32,14 +32,14 @@ class UpdateSupplierRequest extends FormRequest
         $supplierId = $supplier instanceof \App\Models\Supplier ? $supplier->id : $supplier;
 
         return [
-            'store_id' => ['required', 'uuid'],
+            'store_id' => ['nullable', 'uuid'],
             'name' => [
                 'sometimes',
                 'required',
                 'string',
                 'max:100',
                 Rule::unique('suppliers', 'name')
-                    ->where(fn ($query) => $query->where('store_id', $this->input('store_id')))
+                    ->where(fn ($query) => $query->where('store_id', app(\App\Support\StoreContext::class)->id()))
                     ->ignore($supplierId),
             ],
             'contact' => ['sometimes', 'nullable', 'string', 'max:40'],

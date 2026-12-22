@@ -106,7 +106,7 @@ class ReportSummaryEndpointTest extends TestCase
     {
         $this->getJson('/api/reports/summary')
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['store_id', 'from', 'to']);
+            ->assertJsonValidationErrors(['from', 'to']);
 
         $this->getJson($this->url('2026-10-18', '2026-10-17'))
             ->assertUnprocessable()

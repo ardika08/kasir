@@ -17,7 +17,7 @@ class ListProductsRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'store_id' => ['required', 'uuid'],
+            'store_id' => ['nullable', 'uuid'],
             'q' => ['nullable', 'string', 'max:100'],
             'category_id' => ['nullable', 'uuid'],
             'supplier_id' => ['nullable', 'uuid'],

@@ -17,7 +17,7 @@ class ListOrdersRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'store_id' => ['required', 'uuid'],
+            'store_id' => ['nullable', 'uuid'],
             'status' => ['nullable', 'in:new,processing,completed,cancelled'],
             'source' => ['nullable', 'in:catalog,whatsapp'],
             'q' => ['nullable', 'string', 'max:100'],
@@ -34,7 +34,6 @@ class ListOrdersRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'store_id.required' => 'Toko wajib dipilih.',
             'store_id.uuid' => 'ID toko tidak valid.',
             'status.in' => 'Status pesanan tidak dikenal.',
             'source.in' => 'Sumber pesanan tidak dikenal.',

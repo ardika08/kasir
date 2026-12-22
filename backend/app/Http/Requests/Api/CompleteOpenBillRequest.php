@@ -18,7 +18,7 @@ class CompleteOpenBillRequest extends FormRequest
     {
         return [
             'id' => ['nullable', 'uuid'],
-            'store_id' => ['required', 'uuid'],
+            'store_id' => ['nullable', 'uuid'],
             'user_id' => ['nullable', 'integer', 'min:1'],
             'cashier_name' => ['nullable', 'string', 'max:120'],
             'transaction_number' => ['nullable', 'string', 'max:40'],
@@ -41,7 +41,6 @@ class CompleteOpenBillRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'store_id.required' => 'Toko wajib dipilih.',
             'payments.required' => 'Pembayaran wajib diisi.',
             'payments.min' => 'Minimal satu pembayaran diperlukan.',
             'payments.*.method.in' => 'Metode pembayaran tidak dikenal.',

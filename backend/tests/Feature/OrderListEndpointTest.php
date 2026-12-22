@@ -132,9 +132,8 @@ class OrderListEndpointTest extends TestCase
 
     public function test_it_validates_list_parameters(): void
     {
-        $this->getJson('/api/orders')
-            ->assertStatus(422)
-            ->assertJsonValidationErrors(['store_id']);
+        // store_id opsional: tanpa store_id memakai toko akun.
+        $this->getJson('/api/orders')->assertOk();
 
         $this->getJson($this->url(['status' => 'unknown']))
             ->assertStatus(422)
@@ -177,11 +176,12 @@ class OrderListEndpointTest extends TestCase
 
         $this->getJson("/api/orders/{$order->id}?".http_build_query([
             'store_id' => (string) Str::uuid(),
-        ]))->assertForbidden();
+        ]))->assertNotFound();
 
+        // store_id opsional: tanpa store_id memakai toko akun.
         $this->getJson("/api/orders/{$order->id}")
-            ->assertStatus(422)
-            ->assertJsonValidationErrors(['store_id']);
+            ->assertOk()
+            ->assertJsonPath('data.id', $order->id);
     }
 
     private function order(array $overrides = []): Order

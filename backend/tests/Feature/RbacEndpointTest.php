@@ -195,12 +195,12 @@ class RbacEndpointTest extends TestCase
         foreach ([User::ROLE_OWNER, User::ROLE_ADMIN, User::ROLE_CASHIER, User::ROLE_WAREHOUSE] as $role) {
             $this->actAs($role);
 
-            // store_id milik toko lain ditolak 403.
-            $this->getJson('/api/products?store_id='.$otherStore->id)->assertForbidden();
+            // store_id milik toko lain ditolak 404.
+            $this->getJson('/api/products?store_id='.$otherStore->id)->assertNotFound();
             $this->postJson('/api/transactions', $this->checkoutPayload($otherProduct, [
                 'store_id' => $otherStore->id,
-            ]))->assertForbidden();
-            $this->getJson('/api/sync/pull?store_id='.$otherStore->id)->assertForbidden();
+            ]))->assertNotFound();
+            $this->getJson('/api/sync/pull?store_id='.$otherStore->id)->assertNotFound();
 
             // Resource toko lain tidak bocor walau store_id sendiri.
             $this->getJson('/api/products/'.$otherProduct->id.'?store_id='.$this->storeId)

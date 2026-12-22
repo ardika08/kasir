@@ -43,17 +43,24 @@ export class ApiError extends Error {
   readonly kind: ApiErrorKind;
   readonly status: number | null;
   readonly errors: Record<string, string[]>;
+  /** Detik dari header Retry-After pada balasan 429. */
+  readonly retryAfter: number | null;
 
   constructor(
     kind: ApiErrorKind,
     message: string,
-    options?: { status?: number | null; errors?: Record<string, string[]> },
+    options?: {
+      status?: number | null;
+      errors?: Record<string, string[]>;
+      retryAfter?: number | null;
+    },
   ) {
     super(message);
     this.name = "ApiError";
     this.kind = kind;
     this.status = options?.status ?? null;
     this.errors = options?.errors ?? {};
+    this.retryAfter = options?.retryAfter ?? null;
   }
 }
 
@@ -307,6 +314,7 @@ export type LoginResponse = {
   data: {
     token: string;
     token_type: string;
+    token_expires_at?: string;
     user: AuthUser;
     store: AuthStore;
   };
@@ -465,10 +473,15 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 
   if (response.status === 429) {
+    const retryAfterHeader = response.headers.get("Retry-After");
+    const parsedRetryAfter = retryAfterHeader ? Number.parseInt(retryAfterHeader, 10) : Number.NaN;
+    const retryAfter =
+      Number.isFinite(parsedRetryAfter) && parsedRetryAfter > 0 ? parsedRetryAfter : null;
+
     throw new ApiError(
       "rate_limited",
       messageFromPayload(payload, "Terlalu banyak permintaan. Coba lagi sebentar lagi."),
-      { status: response.status },
+      { status: response.status, retryAfter },
     );
   }
 
@@ -519,6 +532,24 @@ export async function fetchMe(): Promise<MeResponse> {
 
 export async function logoutRequest(): Promise<void> {
   await apiRequest<{ message: string }>("/auth/logout", { method: "POST", timeoutMs: 6_000 });
+}
+
+export type ChangePasswordResponse = { message: string };
+
+export function changePasswordRequest(
+  currentPassword: string,
+  newPassword: string,
+  confirmation: string,
+): Promise<ChangePasswordResponse> {
+  return apiRequest<ChangePasswordResponse>("/auth/password", {
+    method: "POST",
+    body: {
+      current_password: currentPassword,
+      password: newPassword,
+      password_confirmation: confirmation,
+    },
+    timeoutMs: 15_000,
+  });
 }
 
 export function syncPush(body: SyncPushRequest): Promise<SyncPushResponse> {

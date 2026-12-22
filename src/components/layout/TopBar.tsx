@@ -6,6 +6,7 @@ import {
   LogOut,
   Moon,
   Sun,
+  UserRound,
   WifiOff,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -17,6 +18,7 @@ import { useOnlineStatus } from "../../lib/hooks";
 import { todayLabel } from "../../data/mock";
 import { loadSyncQueue } from "../../lib/sync-queue";
 import { syncFailureLabels } from "../../lib/sync-errors";
+import AccountDialog from "../account/AccountDialog";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import TopBarStore from "./TopBarStore";
 import SyncFailedDialog from "./SyncFailedDialog";
@@ -34,6 +36,7 @@ export default function TopBar({ theme, onToggleTheme }: TopBarProps) {
   const { currentUser, role, reauthRequired, logout } = useCurrentUser();
   const [menuOpen, setMenuOpen] = useState(false);
   const [failedDialogOpen, setFailedDialogOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [logoutCount, setLogoutCount] = useState(0);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -196,7 +199,19 @@ export default function TopBar({ theme, onToggleTheme }: TopBarProps) {
                 </p>
               </div>
 
-              <div className="p-2">
+              <div className="flex flex-col gap-0.5 p-2">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setAccountOpen(true);
+                  }}
+                  className="flex h-11 w-full items-center gap-2 rounded-[6px] px-2.5 text-left text-[14px] font-semibold text-foreground transition-colors hover:bg-surface-muted"
+                >
+                  <UserRound className="size-4" aria-hidden />
+                  Akun saya
+                </button>
                 <button
                   type="button"
                   role="menuitem"
@@ -217,6 +232,7 @@ export default function TopBar({ theme, onToggleTheme }: TopBarProps) {
       </div>
     </header>
     {failedDialogOpen && <SyncFailedDialog onClose={() => setFailedDialogOpen(false)} />}
+    {accountOpen && <AccountDialog onClose={() => setAccountOpen(false)} />}
     {logoutConfirmOpen && (
       <ConfirmDialog
         title="Keluar dengan antrean belum terkirim?"

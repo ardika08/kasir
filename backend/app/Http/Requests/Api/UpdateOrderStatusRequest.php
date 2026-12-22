@@ -17,7 +17,7 @@ class UpdateOrderStatusRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'store_id' => ['required', 'uuid'],
+            'store_id' => ['nullable', 'uuid'],
             'status' => ['required', 'in:processing,completed,cancelled'],
         ];
     }
@@ -28,7 +28,6 @@ class UpdateOrderStatusRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'store_id.required' => 'Toko wajib dipilih.',
             'store_id.uuid' => 'ID toko tidak valid.',
             'status.required' => 'Status pesanan wajib diisi.',
             'status.in' => 'Status pesanan tidak dikenal.',

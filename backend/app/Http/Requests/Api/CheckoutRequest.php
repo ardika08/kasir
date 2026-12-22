@@ -24,7 +24,7 @@ class CheckoutRequest extends FormRequest
                 return;
             }
 
-            $storeId = $this->input('store_id');
+            $storeId = app(\App\Support\StoreContext::class)->id();
             $productIds = collect($items)
                 ->pluck('product_id')
                 ->filter(fn ($id) => is_string($id) && Str::isUuid($id))
@@ -64,7 +64,7 @@ class CheckoutRequest extends FormRequest
     {
         return [
             'id' => ['nullable', 'uuid'],
-            'store_id' => ['required', 'uuid'],
+            'store_id' => ['nullable', 'uuid'],
             'user_id' => ['nullable', 'integer', 'min:1'],
             'customer_name' => ['nullable', 'string', 'max:120'],
             'cashier_name' => ['nullable', 'string', 'max:120'],
@@ -103,7 +103,6 @@ class CheckoutRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'store_id.required' => 'Toko wajib dipilih.',
             'store_id.uuid' => 'ID toko tidak valid.',
             'items.required' => 'Transaksi harus memiliki minimal satu item.',
             'items.min' => 'Transaksi harus memiliki minimal satu item.',

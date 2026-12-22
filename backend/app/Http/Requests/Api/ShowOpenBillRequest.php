@@ -17,7 +17,7 @@ class ShowOpenBillRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'store_id' => ['required', 'uuid'],
+            'store_id' => ['nullable', 'uuid'],
         ];
     }
 }

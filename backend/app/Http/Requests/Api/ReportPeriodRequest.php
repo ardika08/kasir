@@ -19,7 +19,7 @@ class ReportPeriodRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'store_id' => ['required', 'uuid'],
+            'store_id' => ['nullable', 'uuid'],
             'from' => ['required', 'date'],
             'to' => ['required', 'date', 'after_or_equal:from'],
             'limit' => ['nullable', 'integer', 'min:1', 'max:50'],
@@ -52,7 +52,6 @@ class ReportPeriodRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'store_id.required' => 'Toko wajib dipilih.',
             'store_id.uuid' => 'ID toko tidak valid.',
             'from.required' => 'Tanggal mulai wajib diisi.',
             'from.date' => 'Tanggal mulai tidak valid.',

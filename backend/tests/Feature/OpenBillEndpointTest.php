@@ -141,11 +141,12 @@ class OpenBillEndpointTest extends TestCase
             ->assertJsonPath('data.items.0.product_name', 'Kopi Susu');
 
         $this->getJson('/api/open-bills/'.$billId.'?store_id='.(string) Str::uuid())
-            ->assertForbidden();
+            ->assertNotFound();
 
+        // store_id opsional: tanpa store_id memakai toko akun.
         $this->getJson("/api/open-bills/{$billId}")
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['store_id']);
+            ->assertOk()
+            ->assertJsonPath('data.id', $billId);
     }
 
     public function test_it_completes_an_open_bill_and_creates_a_transaction(): void
@@ -285,11 +286,11 @@ class OpenBillEndpointTest extends TestCase
             'items' => [],
         ])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['store_id', 'items']);
+            ->assertJsonValidationErrors(['items']);
 
+        // store_id opsional: tanpa store_id memakai toko akun.
         $this->getJson('/api/open-bills')
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['store_id']);
+            ->assertOk();
 
         $product = $this->createProduct('Kopi Susu', 18_000);
         $billId = $this->createBill('Bu Sari', $product)->json('data.id');
@@ -383,10 +384,10 @@ class OpenBillEndpointTest extends TestCase
         $this->putJson("/api/open-bills/{$billId}", [
             ...$updatePayload,
             'store_id' => (string) Str::uuid(),
-        ])->assertForbidden();
+        ])->assertNotFound();
 
         $this->deleteJson("/api/open-bills/{$billId}", ['store_id' => (string) Str::uuid()])
-            ->assertForbidden();
+            ->assertNotFound();
     }
 
     public function test_it_rejects_updating_or_deleting_a_completed_bill(): void

@@ -17,7 +17,7 @@ class ProductSearchRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'store_id' => ['required', 'uuid'],
+            'store_id' => ['nullable', 'uuid'],
             'q' => ['nullable', 'string', 'max:100'],
             'barcode' => ['nullable', 'string', 'max:64'],
             'limit' => ['nullable', 'integer', 'min:1', 'max:50'],
@@ -30,7 +30,6 @@ class ProductSearchRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'store_id.required' => 'Toko wajib dipilih.',
             'store_id.uuid' => 'ID toko tidak valid.',
             'q.max' => 'Kata kunci pencarian maksimal 100 karakter.',
             'barcode.max' => 'Barcode maksimal 64 karakter.',

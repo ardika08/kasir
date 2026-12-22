@@ -53,6 +53,7 @@ let inFlight: Promise<void> | null = null;
 let retryTimer: number | null = null;
 let intervalTimer: number | null = null;
 let backoffMs = INITIAL_BACKOFF_MS;
+let blockedUntil = 0;
 let cleanupListeners: (() => void) | null = null;
 let engineUsers = 0;
 
@@ -67,17 +68,46 @@ function clearRetryTimer(): void {
   }
 }
 
-function scheduleRetry(): void {
+const MAX_RETRY_AFTER_MS = 15 * 60_000;
+
+function retryAfterDelayMs(error: unknown): number | null {
+  if (
+    error instanceof ApiError &&
+    error.kind === "rate_limited" &&
+    error.retryAfter !== null &&
+    error.retryAfter > 0
+  ) {
+    return Math.min(error.retryAfter * 1000, MAX_RETRY_AFTER_MS);
+  }
+  return null;
+}
+
+function scheduleRetry(explicitDelayMs?: number): void {
   if (typeof window === "undefined") return;
   if (retryTimer !== null) return;
   if (!isOnline()) return;
 
-  const delay = backoffMs;
-  backoffMs = Math.min(backoffMs * 2, MAX_BACKOFF_MS);
+  const delay = explicitDelayMs ?? backoffMs;
+  if (explicitDelayMs === undefined) {
+    backoffMs = Math.min(backoffMs * 2, MAX_BACKOFF_MS);
+  }
   retryTimer = window.setTimeout(() => {
     retryTimer = null;
+    blockedUntil = 0;
     void runSyncCycle();
   }, delay);
+}
+
+/** Jalankan siklus sekarang, atau jadwalkan ulang bila masih dalam masa Retry-After. */
+function requestSyncRun(): void {
+  if (typeof window === "undefined") return;
+  const wait = blockedUntil - Date.now();
+  if (wait > 0) {
+    if (retryTimer === null && isOnline()) scheduleRetry(wait);
+    return;
+  }
+  clearRetryTimer();
+  void runSyncCycle();
 }
 
 function hasRetryablePending(): boolean {
@@ -725,6 +755,7 @@ async function pushQueue(): Promise<boolean> {
 async function runSyncCycle(): Promise<void> {
   if (inFlight) return inFlight;
   if (!isOnline()) return;
+  if (Date.now() < blockedUntil) return;
   if (!getAuthToken() || isReauthRequired() || isDeviceDisabled()) return;
 
   inFlight = (async () => {
@@ -739,7 +770,10 @@ async function runSyncCycle(): Promise<void> {
         pullError = error;
       }
 
-      if (pullError instanceof ApiError && pullError.kind === "device_disabled") {
+      if (
+        pullError instanceof ApiError &&
+        (pullError.kind === "device_disabled" || pullError.kind === "rate_limited")
+      ) {
         throw pullError;
       }
 
@@ -769,8 +803,14 @@ async function runSyncCycle(): Promise<void> {
         (error.kind === "unauthorized" ||
           error.kind === "forbidden" ||
           error.kind === "device_disabled");
+      const retryAfter = retryAfterDelayMs(error);
+      if (retryAfter !== null) {
+        // Hadapi 429: hormati Retry-After dan jangan tandai item antrean gagal.
+        clearRetryTimer();
+        blockedUntil = Date.now() + retryAfter;
+      }
       if (!authStopped && !isReauthRequired() && !isDeviceDisabled()) {
-        scheduleRetry();
+        scheduleRetry(retryAfter ?? undefined);
       }
     } finally {
       inFlight = null;
@@ -793,8 +833,7 @@ async function runSyncCycle(): Promise<void> {
 export function triggerSync(): void {
   if (typeof window === "undefined" || !isOnline()) return;
   if (isReauthRequired() || isDeviceDisabled()) return;
-  clearRetryTimer();
-  void runSyncCycle();
+  requestSyncRun();
 }
 
 /**
@@ -806,7 +845,7 @@ export function resumeSyncAfterLogin(): void {
   backoffMs = INITIAL_BACKOFF_MS;
   clearRetryTimer();
   if (isOnline() && !isDeviceDisabled()) {
-    void runSyncCycle();
+    requestSyncRun();
   }
 }
 
@@ -834,7 +873,7 @@ export function startSyncEngine(): () => void {
   const handleOnline = () => {
     backoffMs = INITIAL_BACKOFF_MS;
     clearRetryTimer();
-    void runSyncCycle();
+    requestSyncRun();
   };
   const handleOffline = () => {
     clearRetryTimer();
@@ -865,5 +904,6 @@ export function startSyncEngine(): () => void {
       intervalTimer = null;
     }
     backoffMs = INITIAL_BACKOFF_MS;
+    blockedUntil = 0;
   };
 }

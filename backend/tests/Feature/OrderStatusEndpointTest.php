@@ -124,7 +124,7 @@ class OrderStatusEndpointTest extends TestCase
         $this->patchJson("/api/orders/{$order->id}/status", [
             'store_id' => (string) Str::uuid(),
             'status' => 'completed',
-        ])->assertForbidden();
+        ])->assertNotFound();
 
         $this->assertSame('new', $order->fresh()->status);
     }
@@ -135,7 +135,7 @@ class OrderStatusEndpointTest extends TestCase
 
         $this->patchJson("/api/orders/{$order->id}/status", [])
             ->assertStatus(422)
-            ->assertJsonValidationErrors(['store_id', 'status']);
+            ->assertJsonValidationErrors(['status']);
 
         $this->patchJson($this->url($order), ['status' => 'done'])
             ->assertStatus(422)

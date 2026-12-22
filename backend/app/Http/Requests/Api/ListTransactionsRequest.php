@@ -17,7 +17,7 @@ class ListTransactionsRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'store_id' => ['required', 'uuid'],
+            'store_id' => ['nullable', 'uuid'],
             'q' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', 'in:completed,open,voided'],
             'data_mode' => ['nullable', 'in:real,sample,all'],
@@ -34,7 +34,6 @@ class ListTransactionsRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'store_id.required' => 'Toko wajib dipilih.',
             'store_id.uuid' => 'ID toko tidak valid.',
             'q.max' => 'Kata kunci pencarian maksimal 100 karakter.',
             'status.in' => 'Status transaksi tidak dikenal.',

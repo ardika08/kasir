@@ -107,12 +107,13 @@ class ProductCrudEndpointTest extends TestCase
 
     public function test_it_validates_product_payload_and_scope(): void
     {
+        // store_id opsional: tanpa store_id produk masuk ke toko akun.
         $this->postJson('/api/products', [
             'name' => 'Tanpa Toko',
             'price' => 10_000,
         ])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['store_id']);
+            ->assertCreated()
+            ->assertJsonPath('data.store_id', $this->store->id);
 
         $this->postJson('/api/products', [
             'store_id' => $this->store->id,
@@ -194,11 +195,12 @@ class ProductCrudEndpointTest extends TestCase
             "/api/products/{$product->id}?".http_build_query([
                 'store_id' => (string) Str::uuid(),
             ]),
-        )->assertForbidden();
+        )->assertNotFound();
 
+        // store_id opsional: tanpa store_id memakai toko akun.
         $this->getJson("/api/products/{$product->id}")
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['store_id']);
+            ->assertOk()
+            ->assertJsonPath('data.id', $product->id);
     }
 
     public function test_it_updates_a_product_and_its_photo(): void

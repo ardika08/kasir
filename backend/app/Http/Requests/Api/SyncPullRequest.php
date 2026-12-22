@@ -19,7 +19,7 @@ class SyncPullRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'store_id' => ['required', 'uuid'],
+            'store_id' => ['nullable', 'uuid'],
             'since' => [
                 'nullable',
                 function (string $attribute, mixed $value, \Closure $fail): void {
@@ -62,7 +62,6 @@ class SyncPullRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'store_id.required' => 'Toko wajib dipilih.',
             'store_id.uuid' => 'ID toko tidak valid.',
             'since.date' => 'Cursor sinkronisasi tidak valid.',
             'limit.min' => 'Batas data minimal 1.',

@@ -25,7 +25,7 @@ class UpdateProductRequest extends FormRequest
                 return;
             }
 
-            $storeId = $this->user()?->store_id ?? $this->input('store_id');
+            $storeId = $this->user()?->store_id ?? app(\App\Support\StoreContext::class)->id();
             $unit = null;
 
             if ($this->exists('unit_id')) {
@@ -56,12 +56,12 @@ class UpdateProductRequest extends FormRequest
      */
     public function rules(): array
     {
-        $storeId = $this->user()?->store_id ?? $this->input('store_id');
+        $storeId = $this->user()?->store_id ?? app(\App\Support\StoreContext::class)->id();
         $product = $this->route('product');
         $productId = $product instanceof \App\Models\Product ? $product->id : $product;
 
         return [
-            'store_id' => ['required', 'uuid'],
+            'store_id' => ['nullable', 'uuid'],
             'name' => ['sometimes', 'required', 'string', 'max:160'],
             'sku' => [
                 'sometimes',
@@ -114,7 +114,6 @@ class UpdateProductRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'store_id.required' => 'Toko wajib dipilih.',
             'name.required' => 'Nama produk wajib diisi.',
             'sku.unique' => 'SKU sudah digunakan di toko ini.',
             'barcode.unique' => 'Barcode sudah digunakan di toko ini.',

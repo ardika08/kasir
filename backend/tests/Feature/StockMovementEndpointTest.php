@@ -131,11 +131,12 @@ class StockMovementEndpointTest extends TestCase
                 'type' => 'restock',
                 'quantity' => 1,
             ],
-        )->assertForbidden();
+        )->assertNotFound();
 
+        // store_id opsional: tanpa store_id memakai toko akun.
         $this->getJson(
             "/api/products/{$this->product->id}/stock-movements",
-        )->assertUnprocessable()->assertJsonValidationErrors(['store_id']);
+        )->assertOk();
 
         $this->getJson($this->url())
             ->assertOk()

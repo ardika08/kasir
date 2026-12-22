@@ -24,7 +24,7 @@ class StoreProductRequest extends FormRequest
                 return;
             }
 
-            $storeId = $this->user()?->store_id ?? $this->input('store_id');
+            $storeId = $this->user()?->store_id ?? app(\App\Support\StoreContext::class)->id();
             $unitId = $this->input('unit_id');
             $unit = is_string($unitId)
                 ? Unit::query()->where('store_id', $storeId)->whereKey($unitId)->value('abbreviation')
@@ -42,10 +42,10 @@ class StoreProductRequest extends FormRequest
      */
     public function rules(): array
     {
-        $storeId = $this->user()?->store_id ?? $this->input('store_id');
+        $storeId = $this->user()?->store_id ?? app(\App\Support\StoreContext::class)->id();
 
         return [
-            'store_id' => ['required', 'uuid'],
+            'store_id' => ['nullable', 'uuid'],
             'name' => ['required', 'string', 'max:160'],
             'sku' => [
                 'nullable',
@@ -95,7 +95,6 @@ class StoreProductRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'store_id.required' => 'Toko wajib dipilih.',
             'name.required' => 'Nama produk wajib diisi.',
             'name.max' => 'Nama produk maksimal 160 karakter.',
             'sku.unique' => 'SKU sudah digunakan di toko ini.',
