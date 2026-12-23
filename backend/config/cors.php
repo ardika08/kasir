@@ -1,6 +1,9 @@
 <?php
 
-$allowedOrigins = [
+// Production: frontend & /api satu origin (Nginx yang sama), jadi CORS tidak
+// dipakai browser. Origin dev localhost hanya diizinkan di luar production;
+// origin tambahan (mis. domain lain) lewat FRONTEND_URL dipisah koma.
+$allowedOrigins = env('APP_ENV') === 'production' ? [] : [
     'http://localhost:5199',
     'http://127.0.0.1:5199',
     'http://localhost:5173',

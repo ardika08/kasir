@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- KasirPro: lembar struk bertinta biru, ditutup garis dua (penutup kolom buku kas). -->
+  <rect width="512" height="512" rx="96" fill="#1f41bb"/>
+  <path d="M160 104H352V408l-24-16-24 16-24-16-24 16-24-16-24 16-24-16-24 16Z" fill="#fbfcfa"/>
+  <g stroke="#1f41bb" stroke-linecap="round" fill="none">
+    <path d="M196 164H252M284 164H316M196 208H236M284 208H316M196 252H260M284 252H316" stroke-width="18"/>
+    <path d="M196 298H316M196 318H316" stroke-width="9"/>
+    <path d="M260 358H316" stroke-width="20"/>
+  </g>
+</svg>

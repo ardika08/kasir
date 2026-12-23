@@ -549,6 +549,8 @@ export type RegisterInput = {
   password: string;
   passwordConfirmation: string;
   website?: string;
+  /** Token Cloudflare Turnstile; tidak dikirim bila kosong (site key tidak diatur). */
+  turnstileToken?: string | null;
 };
 
 export async function registerRequest(input: RegisterInput): Promise<LoginResponse> {
@@ -567,6 +569,7 @@ export async function registerRequest(input: RegisterInput): Promise<LoginRespon
       device_type: identity.type,
       device_os: identity.os,
       device_browser: identity.browser,
+      ...(input.turnstileToken ? { cf_turnstile_token: input.turnstileToken } : {}),
     },
     auth: false,
     timeoutMs: 15_000,
@@ -575,10 +578,13 @@ export async function registerRequest(input: RegisterInput): Promise<LoginRespon
 
 export type MessageResponse = { message: string };
 
-export function forgotPasswordRequest(email: string): Promise<MessageResponse> {
+export function forgotPasswordRequest(
+  email: string,
+  turnstileToken?: string | null,
+): Promise<MessageResponse> {
   return apiRequest<MessageResponse>("/auth/forgot-password", {
     method: "POST",
-    body: { email },
+    body: { email, ...(turnstileToken ? { cf_turnstile_token: turnstileToken } : {}) },
     auth: false,
     timeoutMs: 15_000,
   });

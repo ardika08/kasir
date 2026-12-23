@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api;
 
+use App\Rules\Turnstile;
 use Illuminate\Foundation\Http\FormRequest;
 
 class ForgotPasswordRequest extends FormRequest
@@ -25,6 +26,8 @@ class ForgotPasswordRequest extends FormRequest
     {
         return [
             'email' => ['required', 'string', 'email', 'max:255'],
+            // Cloudflare Turnstile; dilewati bila TURNSTILE_SECRET_KEY kosong.
+            'cf_turnstile_token' => [new Turnstile],
         ];
     }
 

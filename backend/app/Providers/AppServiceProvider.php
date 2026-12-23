@@ -6,6 +6,7 @@ use App\Support\StoreContext;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Sanctum\PersonalAccessToken;
 
@@ -24,6 +25,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Di balik Cloudflare/Nginx, semua URL yang dibangkitkan (tautan email,
+        // URL foto disk public, redirect) wajib https walau PHP-FPM menerima http.
+        if ($this->app->environment('production')) {
+            URL::forceScheme('https');
+        }
+
         RateLimiter::for('login', function (Request $request) {
             $email = strtolower(trim((string) $request->input('email')));
 

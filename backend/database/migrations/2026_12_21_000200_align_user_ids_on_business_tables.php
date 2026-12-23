@@ -16,7 +16,7 @@ return new class extends Migration
         });
 
         Schema::table('transactions', function (Blueprint $table) {
-            $table->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete()->index();
+            $table->foreignId('user_id')->nullable()->index()->constrained('users')->nullOnDelete();
         });
 
         Schema::table('open_bills', function (Blueprint $table) {
@@ -24,7 +24,7 @@ return new class extends Migration
         });
 
         Schema::table('open_bills', function (Blueprint $table) {
-            $table->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete()->index();
+            $table->foreignId('user_id')->nullable()->index()->constrained('users')->nullOnDelete();
         });
 
         Schema::table('stock_movements', function (Blueprint $table) {
@@ -32,7 +32,7 @@ return new class extends Migration
         });
 
         Schema::table('stock_movements', function (Blueprint $table) {
-            $table->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete()->index();
+            $table->foreignId('user_id')->nullable()->index()->constrained('users')->nullOnDelete();
         });
     }
 

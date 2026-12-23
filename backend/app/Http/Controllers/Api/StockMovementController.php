@@ -29,6 +29,9 @@ class StockMovementController extends Controller
             ->where('product_id', $product->id)
             ->orderByDesc('occurred_at')
             ->orderByDesc('created_at')
+            // Detik yang sama: id UUIDv7 buatan server berurutan waktu, jadi urutan tetap
+            // deterministik di SQLite maupun MySQL (tanpa ini MySQL bebas mengacak).
+            ->orderByDesc('id')
             ->paginate((int) ($data['per_page'] ?? 20));
 
         return response()->json([

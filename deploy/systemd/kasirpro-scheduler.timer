@@ -1,0 +1,16 @@
+# KasirPro — memicu kasirpro-scheduler.service setiap menit (pengganti cron
+# "* * * * * php artisan schedule:run").
+#
+# Cek: systemctl list-timers kasirpro-scheduler.timer
+
+[Unit]
+Description=Jalankan scheduler KasirPro setiap menit
+
+[Timer]
+OnCalendar=*-*-* *:*:00
+AccuracySec=1s
+Persistent=false
+Unit=kasirpro-scheduler.service
+
+[Install]
+WantedBy=timers.target

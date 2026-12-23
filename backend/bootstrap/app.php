@@ -20,6 +20,14 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Daftar proxy dibaca dari config/trustedproxy.php (env TRUSTED_PROXIES).
+        // Hanya X-Forwarded-For & -Proto yang dipercaya: Cloudflare meneruskan
+        // header lain (X-Forwarded-Host/-Port/-Prefix) apa adanya dari klien,
+        // sehingga mempercayainya membuka celah host-header poisoning.
+        $middleware->trustProxies(
+            headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO,
+        );
+
         $middleware->alias([
             'active' => EnsureActiveUser::class,
             'device' => EnsureActiveDevice::class,

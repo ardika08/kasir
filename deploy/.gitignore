@@ -1,0 +1,4 @@
+# Nilai build frontend milik server (berisi site key; tetap jangan di-commit).
+.env.frontend
+# Root .gitignore mengabaikan ".env.*"; contoh ini HARUS ikut di-commit.
+!.env.frontend.example

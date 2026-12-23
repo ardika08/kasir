@@ -1,5 +1,6 @@
 import { Navigate, Outlet, Route, Routes } from "react-router-dom";
 import AppShell from "./components/layout/AppShell";
+import AppUpdatePrompt from "./components/layout/AppUpdatePrompt";
 import RoleGuard from "./components/layout/RoleGuard";
 import { CurrentUserProvider, useCurrentUser } from "./context/CurrentUserContext";
 import CatalogUnavailable from "./components/catalog/CatalogUnavailable";
@@ -81,6 +82,7 @@ export default function App() {
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      <AppUpdatePrompt />
     </CurrentUserProvider>
   );
 }

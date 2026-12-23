@@ -6,10 +6,12 @@ import AuthPageLayout, {
   AuthFormAlert,
   authInputClass,
 } from "../components/auth/AuthPageLayout";
+import TurnstileField from "../components/auth/TurnstileField";
 import { useCurrentUser } from "../context/CurrentUserContext";
 import { ApiError } from "../lib/api";
 import { describeAuthError } from "../lib/auth-errors";
 import { roleLandingPath } from "../lib/role-access";
+import { TURNSTILE_FIELD, turnstileEnabled } from "../lib/turnstile";
 
 type FieldErrors = Partial<
   Record<"name" | "storeName" | "email" | "password" | "passwordConfirmation", string>
@@ -31,6 +33,13 @@ export default function DaftarPage() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileError, setTurnstileError] = useState<string | undefined>(undefined);
+  const [turnstileReset, setTurnstileReset] = useState(0);
+  const waitingForTurnstile = turnstileEnabled && !turnstileToken;
+
+  // Pesan 422 Turnstile tetap tampil sampai submit berikutnya, walau token baru sudah datang.
+  const handleTurnstileToken = (token: string | null) => setTurnstileToken(token);
 
   const clearFieldError = (field: keyof FieldErrors) => {
     if (fieldErrors[field]) {
@@ -79,7 +88,9 @@ export default function DaftarPage() {
 
     setFieldErrors(nextErrors);
     setFormError(null);
+    setTurnstileError(undefined);
     if (Object.keys(nextErrors).length > 0) return;
+    if (waitingForTurnstile) return;
 
     setSubmitting(true);
     try {
@@ -90,11 +101,19 @@ export default function DaftarPage() {
         password,
         passwordConfirmation,
         website,
+        turnstileToken,
       });
       navigate(roleLandingPath[nextSession.user.role], { replace: true });
     } catch (error) {
+      // Token Turnstile sekali pakai: minta yang baru untuk percobaan berikutnya.
+      if (turnstileEnabled) {
+        setTurnstileToken(null);
+        setTurnstileReset((value) => value + 1);
+      }
       if (error instanceof ApiError && error.kind === "validation") {
         const errors = error.errors;
+        const turnstileMessage = errors[TURNSTILE_FIELD]?.[0];
+        setTurnstileError(turnstileMessage);
         const next: FieldErrors = {};
         if (errors.name?.[0]) next.name = errors.name[0];
         if (errors.store_name?.[0]) next.storeName = errors.store_name[0];
@@ -107,6 +126,8 @@ export default function DaftarPage() {
           setFormError(errors.website[0]);
         } else if (Object.values(next).some(Boolean)) {
           setFieldErrors(next);
+        } else if (turnstileMessage) {
+          // Pesan sudah tampil di bawah widget verifikasi.
         } else {
           setFormError(error.message);
         }
@@ -282,10 +303,18 @@ export default function DaftarPage() {
           />
         </div>
 
+        <TurnstileField
+          id="daftar-turnstile"
+          onToken={handleTurnstileToken}
+          resetSignal={turnstileReset}
+          error={turnstileError}
+          hasToken={Boolean(turnstileToken)}
+        />
+
         <button
           type="submit"
-          disabled={submitting}
-          className="mt-1 inline-flex h-12 w-full items-center justify-center rounded-[6px] bg-brand px-4 text-[16px] font-semibold text-on-brand transition-colors hover:bg-brand-strong disabled:cursor-wait disabled:opacity-70"
+          disabled={submitting || waitingForTurnstile}
+          className={`mt-1 inline-flex h-12 w-full items-center justify-center rounded-[6px] bg-brand px-4 text-[16px] font-semibold text-on-brand transition-colors hover:bg-brand-strong disabled:opacity-70 disabled:hover:bg-brand ${submitting ? "disabled:cursor-wait" : "disabled:cursor-not-allowed"}`}
         >
           {submitting ? "Mendaftar..." : "Daftar & masuk"}
         </button>

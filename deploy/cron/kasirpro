@@ -1,0 +1,13 @@
+# /etc/cron.d/kasirpro — dipasang oleh deploy/scripts/install-config.sh.
+# Jam server = UTC. WIB = UTC+7.
+# Skrip yang dijalankan sebagai root disalin ke /usr/local/sbin (milik root),
+# BUKAN dijalankan langsung dari folder aplikasi yang bisa diubah user deploy.
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+# Backup database harian pukul 19:30 UTC (= 02:30 WIB, toko sudah tutup).
+30 19 * * * root /usr/local/sbin/kasirpro-backup-db >> /var/log/kasirpro-backup.log 2>&1
+
+# Perbarui daftar IP Cloudflare tiap Senin 20:00 UTC (= Selasa 03:00 WIB).
+# Firewall ufw ikut diperbarui otomatis bila /etc/kasirpro/cf-only-firewall ada.
+0 20 * * 1 root /usr/local/sbin/kasirpro-update-cloudflare-ips >> /var/log/kasirpro-cloudflare-ips.log 2>&1

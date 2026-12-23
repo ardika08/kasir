@@ -177,16 +177,21 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
     // Baru saja tervalidasi lewat /auth/me: jangan ulangi permintaan yang sama.
     if (Date.now() - lastRevalidateAtRef.current > 5_000) void refreshSession();
 
+    // Fokus/visibility bisa berganti sangat sering (pindah aplikasi, popup
+    // ekstensi); segarkan sesi paling sering sekali per menit dari pemicu ini.
+    let lastFocusRefreshAt = Date.now();
+    const refreshOnReturn = () => {
+      if (isReauthRequired() || isDeviceDisabled()) return;
+      if (Date.now() - lastFocusRefreshAt < 60_000) return;
+      lastFocusRefreshAt = Date.now();
+      void refreshSession();
+    };
     const handleOnline = () => {
       if (!isReauthRequired() && !isDeviceDisabled()) void refreshSession();
     };
-    const handleFocus = () => {
-      if (!isReauthRequired() && !isDeviceDisabled()) void refreshSession();
-    };
+    const handleFocus = () => refreshOnReturn();
     const handleVisibility = () => {
-      if (document.visibilityState === "visible" && !isReauthRequired() && !isDeviceDisabled()) {
-        void refreshSession();
-      }
+      if (document.visibilityState === "visible") refreshOnReturn();
     };
     window.addEventListener("online", handleOnline);
     window.addEventListener("focus", handleFocus);

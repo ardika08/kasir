@@ -117,7 +117,8 @@ class StoreIsolationTest extends TestCase
         $demo = $this->seedDemoStore();
         $new = $this->registerNewStore();
         $token = $new['token'];
-        $today = now()->toDateString();
+        // Laporan memakai tanggal lokal toko (Asia/Jakarta), bukan tanggal UTC.
+        $today = now('Asia/Jakarta')->toDateString();
 
         // Produk
         $this->withToken($token)->getJson('/api/products')
@@ -266,7 +267,8 @@ class StoreIsolationTest extends TestCase
         $demo = $this->seedDemoStore();
         $new = $this->registerNewStore();
         $tokenDemo = $demo['token'];
-        $today = now()->toDateString();
+        // Laporan memakai tanggal lokal toko (Asia/Jakarta), bukan tanggal UTC.
+        $today = now('Asia/Jakarta')->toDateString();
 
         // Siapkan data di toko baru.
         $created = $this->withToken($new['token'])->postJson('/api/products', [

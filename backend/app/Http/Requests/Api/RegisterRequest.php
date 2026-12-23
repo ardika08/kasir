@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Api;
 
 use App\Models\User;
+use App\Rules\Turnstile;
 use Illuminate\Foundation\Http\FormRequest;
 
 class RegisterRequest extends FormRequest
@@ -54,6 +55,8 @@ class RegisterRequest extends FormRequest
             'password_confirmation' => ['required', 'string', 'max:255'],
             // Honeypot: manusia tidak melihat kolom ini; bot yang mengisinya ditolak.
             'website' => ['prohibited'],
+            // Cloudflare Turnstile; dilewati bila TURNSTILE_SECRET_KEY kosong.
+            'cf_turnstile_token' => [new Turnstile],
             'device_name' => ['nullable', 'string', 'max:100'],
             'device_id' => ['nullable', 'string', 'max:100'],
             'device_type' => ['nullable', 'string', 'in:desktop,tablet,phone,printer'],

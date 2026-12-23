@@ -1,0 +1,9 @@
+# Skrip & konfigurasi server WAJIB berakhiran baris LF (Unix). Bila ter-checkout
+# dengan CRLF (Windows), bash di server akan gagal dengan error "$'\r'".
+*.sh       text eol=lf
+*.conf     text eol=lf
+*.service  text eol=lf
+*.timer    text eol=lf
+*.example  text eol=lf
+cron/*     text eol=lf
+logrotate/* text eol=lf

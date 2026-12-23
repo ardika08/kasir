@@ -1,0 +1,30 @@
+# KasirPro — worker antrean Laravel (QUEUE_CONNECTION=database).
+# Dipasang oleh deploy/scripts/install-config.sh ke /etc/systemd/system/.
+# deploy.sh memanggil "php artisan queue:restart": worker selesai dengan rapi
+# setelah job berjalan, lalu systemd menyalakannya lagi dengan kode terbaru.
+#
+# Cek status : sudo systemctl status kasirpro-queue
+# Lihat log  : sudo journalctl -u kasirpro-queue -n 100 --no-pager
+
+[Unit]
+Description=KasirPro Laravel queue worker
+After=network.target mysql.service mariadb.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/kasirpro/backend
+# --max-time=3600: worker diganti tiap jam (mencegah kebocoran memori).
+# --memory=128   : keluar bila memakai >128 MB, systemd menyalakan ulang.
+ExecStart=/usr/bin/php artisan queue:work database --sleep=3 --tries=3 --backoff=10 --max-time=3600 --memory=128
+Restart=always
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=60
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -22,6 +22,15 @@ return [
         'key' => env('RESEND_API_KEY'),
     ],
 
+    // Cloudflare Turnstile (anti-bot) di form daftar & lupa sandi.
+    // secret_key kosong = verifikasi dilewati (development/test).
+    // site_key hanya dipakai frontend (VITE_TURNSTILE_SITE_KEY); dicatat di sini sebagai referensi.
+    'turnstile' => [
+        'site_key' => env('TURNSTILE_SITE_KEY'),
+        'secret_key' => env('TURNSTILE_SECRET_KEY'),
+        'timeout' => (int) env('TURNSTILE_TIMEOUT', 5),
+    ],
+
     'ses' => [
         'key' => env('AWS_ACCESS_KEY_ID'),
         'secret' => env('AWS_SECRET_ACCESS_KEY'),

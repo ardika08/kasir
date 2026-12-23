@@ -16,7 +16,7 @@ return new class extends Migration
             $table->string('type', 20)->default('desktop');
             $table->string('os', 100)->nullable();
             $table->string('browser', 100)->nullable();
-            $table->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete()->index();
+            $table->foreignId('user_id')->nullable()->index()->constrained('users')->nullOnDelete();
             $table->string('status', 20)->default('active')->index();
             $table->timestamp('last_active_at')->nullable();
             $table->timestamps();

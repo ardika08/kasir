@@ -302,6 +302,12 @@ Dialog dan lembar mengunci scroll halaman hanya lewat `lockBodyScroll()` (`src/l
 ### Toast Urungkan
 Bar tinta hitam di bawah (di atas bar bayar HP). Toast biasa hilang setelah 3,2 detik; toast dengan **Urungkan** memberi jendela 8 detik dengan garis sisa waktu 3px di dasar toast yang memendek. Hitungan berhenti selama toast disorot, difokus, atau ditekan (sentuhan), jadi ketukan terlambat tidak jatuh tepat saat toast menghilang. Reduced motion: garis memendek per detik, bukan halus. Bila pemulihan sudah tidak sah, toast dan tombolnya hilang, bukan klik mati.
 
+### Pemberitahuan Versi Baru (PWA)
+Bar tinta hitam yang sama dengan Toast, tetapi menetap sampai ditindak: ikon `RefreshCw`, "Versi baru tersedia", tombol **Muat ulang** (latar `background/15`, 44px) dan ikon tutup 44px ("Nanti saja", muncul lagi setelah 1 jam). Posisi: HP di atas bar bayar seperti Toast; ≥768px di pojok kiri bawah area konten (sesudah sidebar) agar tidak menutup panel Pesanan. Tidak pernah memuat ulang sendiri, dan disembunyikan selama ada dialog/lembar terbuka (sheet Pembayaran, dll.) atau keranjang Kasir masih berisi; muncul sendiri begitu kasir senggang. "Siap dipakai tanpa internet" hanya tampil sekali per perangkat, 4 detik, tanpa tombol.
+
+### Verifikasi Keamanan (Turnstile)
+Hanya di Daftar dan Lupa sandi, tepat di atas tombol kirim, tanpa bingkai tambahan (widget Cloudflare `size: flexible`, `compact` bila wadah <300px; tema mengikuti kelas `dark`, bahasa `id`). Selama token belum ada, tombol kirim nonaktif (`cursor-not-allowed`, opasitas 70%) dan di bawah widget ada teks bantuan 13px tinta pudar, bukan galat ("Selesaikan verifikasi keamanan di atas untuk melanjutkan."). Galat 422 `cf_turnstile_token` dari server tampil inline 13px merah di bawah widget; widget di-reset setiap kali submit gagal. Bila skrip tidak bisa dimuat (offline/diblokir): kotak kuning waspada 13px dengan penjelasan dan tombol teks "Coba muat lagi" 44px. Site key kosong = tidak ada apa pun yang dirender.
+
 ### Struk Cetak
 `window.print` dengan CSS khusus: halaman 80mm (atau 58mm), margin 4mm, hitam di atas putih, 11px, pemisah garis putus-putus; semua selain `.print-receipt` disembunyikan.
 

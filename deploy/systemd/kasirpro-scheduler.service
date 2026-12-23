@@ -1,0 +1,19 @@
+# KasirPro — satu kali jalan "php artisan schedule:run" (dipicu kasirpro-scheduler.timer).
+# Jadwal didefinisikan di backend/routes/console.php (mis. pembersihan token
+# kedaluwarsa, token reset sandi, dan job gagal setiap malam, jam UTC).
+# Pengganti cron "* * * * * php artisan schedule:run" sebagai www-data.
+#
+# Log: sudo journalctl -u kasirpro-scheduler -n 50 --no-pager
+
+[Unit]
+Description=KasirPro Laravel scheduler (schedule:run)
+After=network.target mysql.service mariadb.service
+
+[Service]
+Type=oneshot
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/kasirpro/backend
+ExecStart=/usr/bin/php artisan schedule:run --no-interaction
+NoNewPrivileges=true
+PrivateTmp=true

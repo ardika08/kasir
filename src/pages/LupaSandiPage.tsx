@@ -7,8 +7,10 @@ import AuthPageLayout, {
   AuthNotice,
   authInputClass,
 } from "../components/auth/AuthPageLayout";
+import TurnstileField from "../components/auth/TurnstileField";
 import { ApiError, forgotPasswordRequest } from "../lib/api";
 import { describeAuthError } from "../lib/auth-errors";
+import { TURNSTILE_FIELD, turnstileEnabled } from "../lib/turnstile";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -18,6 +20,13 @@ export default function LupaSandiPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileError, setTurnstileError] = useState<string | undefined>(undefined);
+  const [turnstileReset, setTurnstileReset] = useState(0);
+  const waitingForTurnstile = turnstileEnabled && !turnstileToken;
+
+  // Pesan 422 Turnstile tetap tampil sampai submit berikutnya, walau token baru sudah datang.
+  const handleTurnstileToken = (token: string | null) => setTurnstileToken(token);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -33,15 +42,27 @@ export default function LupaSandiPage() {
 
     setFieldError(nextError);
     setFormError(null);
+    setTurnstileError(undefined);
     if (nextError) return;
+    if (waitingForTurnstile) return;
 
     setSubmitting(true);
     try {
-      const response = await forgotPasswordRequest(trimmedEmail);
+      const response = await forgotPasswordRequest(trimmedEmail, turnstileToken);
       setSuccessMessage(response.message);
     } catch (error) {
+      // Token Turnstile sekali pakai: minta yang baru untuk percobaan berikutnya.
+      if (turnstileEnabled) {
+        setTurnstileToken(null);
+        setTurnstileReset((value) => value + 1);
+      }
       if (error instanceof ApiError && error.kind === "validation") {
-        setFieldError(error.errors.email?.[0] ?? "Format email tidak valid.");
+        const turnstileMessage = error.errors[TURNSTILE_FIELD]?.[0];
+        setTurnstileError(turnstileMessage);
+        const emailMessage = error.errors.email?.[0];
+        if (emailMessage || !turnstileMessage) {
+          setFieldError(emailMessage ?? "Format email tidak valid.");
+        }
       } else {
         setFormError(
           describeAuthError(error, "Gagal meminta tautan atur ulang. Coba lagi.", "mengirim email"),
@@ -89,10 +110,18 @@ export default function LupaSandiPage() {
             <AuthFieldError id="lupa-email-error" message={fieldError} />
           </div>
 
+          <TurnstileField
+            id="lupa-turnstile"
+            onToken={handleTurnstileToken}
+            resetSignal={turnstileReset}
+            error={turnstileError}
+            hasToken={Boolean(turnstileToken)}
+          />
+
           <button
             type="submit"
-            disabled={submitting}
-            className="mt-1 inline-flex h-12 w-full items-center justify-center rounded-[6px] bg-brand px-4 text-[16px] font-semibold text-on-brand transition-colors hover:bg-brand-strong disabled:cursor-wait disabled:opacity-70"
+            disabled={submitting || waitingForTurnstile}
+            className={`mt-1 inline-flex h-12 w-full items-center justify-center rounded-[6px] bg-brand px-4 text-[16px] font-semibold text-on-brand transition-colors hover:bg-brand-strong disabled:opacity-70 disabled:hover:bg-brand ${submitting ? "disabled:cursor-wait" : "disabled:cursor-not-allowed"}`}
           >
             {submitting ? "Mengirim..." : "Kirim tautan atur ulang"}
           </button>
