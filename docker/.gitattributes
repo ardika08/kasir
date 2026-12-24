@@ -1,0 +1,4 @@
+# File di folder ini dijalankan/dibaca di dalam container Linux: WAJIB LF.
+# Bila ter-checkout CRLF (Windows), sh di container gagal dengan error "$'\r'".
+# (Dockerfile juga membuang \r sebagai jaring pengaman.)
+*        text eol=lf

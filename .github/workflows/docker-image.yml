@@ -1,0 +1,148 @@
+name: Docker image
+
+# Membangun Dockerfile (image yang dipakai Coolify) lalu menjalankannya dengan
+# env mirip produksi + MariaDB, kemudian smoke test lewat docker/ci-smoke-test.sh.
+# Tidak ada yang di-push ke registry: Coolify membangun image sendiri dari repo.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-image-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    name: Build & smoke test (Coolify image)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: root-ci
+          MARIADB_DATABASE: kasirpro
+          MARIADB_USER: kasirpro
+          MARIADB_PASSWORD: kasirpro-ci
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+
+    env:
+      IMAGE: kasirpro:ci
+      PHOTO_ORIGIN: https://foto.example.com
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          load: true
+          push: false
+          tags: ${{ env.IMAGE }}
+          build-args: |
+            VITE_API_URL=/api
+            VITE_TURNSTILE_SITE_KEY=
+            VITE_PHOTO_ORIGIN=${{ env.PHOTO_ORIGIN }}
+          cache-from: type=gha,scope=kasirpro-image
+          cache-to: type=gha,mode=max,scope=kasirpro-image
+
+      - name: Image size
+        run: docker image ls "$IMAGE"
+
+      - name: Start container (env mirip produksi)
+        env:
+          DB_NETWORK: ${{ job.services.mariadb.network }}
+        run: |
+          APP_KEY="base64:$(openssl rand -base64 32)"
+          docker run -d --name app \
+            --network "$DB_NETWORK" \
+            -p 8080:8080 \
+            --restart unless-stopped \
+            --memory 768m \
+            --health-interval 5s \
+            -e APP_NAME=KasirPro \
+            -e APP_ENV=production \
+            -e APP_DEBUG=false \
+            -e APP_KEY="$APP_KEY" \
+            -e APP_URL=http://127.0.0.1:8080 \
+            -e FRONTEND_URL=http://127.0.0.1:8080 \
+            -e APP_LOCALE=id \
+            -e LOG_CHANNEL=stderr \
+            -e LOG_LEVEL=info \
+            -e DB_CONNECTION=mysql \
+            -e DB_HOST=mariadb \
+            -e DB_PORT=3306 \
+            -e DB_DATABASE=kasirpro \
+            -e DB_USERNAME=kasirpro \
+            -e DB_PASSWORD=kasirpro-ci \
+            -e DB_TIMEZONE=+00:00 \
+            -e SESSION_DRIVER=database \
+            -e CACHE_STORE=database \
+            -e QUEUE_CONNECTION=database \
+            -e PRODUCT_PHOTO_DISK=public \
+            -e MAIL_MAILER=log \
+            -e TURNSTILE_SECRET_KEY= \
+            -e TRUSTED_PROXIES= \
+            -e PHOTO_ORIGIN="$PHOTO_ORIGIN" \
+            "$IMAGE"
+
+      - name: Smoke test
+        run: bash docker/ci-smoke-test.sh app http://127.0.0.1:8080 "$PHOTO_ORIGIN"
+
+      # Container kedua memakai DB yang sama, tanpa migrasi & scheduler, dengan
+      # CF_STRICT_ORIGIN=true: hanya permintaan yang entri terakhir
+      # X-Forwarded-For-nya IP Cloudflare (seperti ditambahkan Traefik) yang dilayani.
+      - name: CF_STRICT_ORIGIN guard
+        env:
+          DB_NETWORK: ${{ job.services.mariadb.network }}
+        run: |
+          set -euo pipefail
+          docker run -d --name app-strict \
+            --network "$DB_NETWORK" -p 8081:8080 --health-interval 5s \
+            -e APP_ENV=production -e APP_DEBUG=false \
+            -e APP_KEY="base64:$(openssl rand -base64 32)" \
+            -e APP_URL=http://127.0.0.1:8081 -e LOG_CHANNEL=stderr \
+            -e DB_CONNECTION=mysql -e DB_HOST=mariadb -e DB_PORT=3306 \
+            -e DB_DATABASE=kasirpro -e DB_USERNAME=kasirpro -e DB_PASSWORD=kasirpro-ci \
+            -e RUN_MIGRATIONS=false -e RUN_SCHEDULER=false -e CF_STRICT_ORIGIN=true \
+            "$IMAGE"
+          for _ in $(seq 1 60); do
+            s="$(docker inspect -f '{{.State.Health.Status}}' app-strict)"
+            [ "$s" = healthy ] && break
+            [ "$s" = unhealthy ] && { docker logs app-strict; exit 1; }
+            sleep 2
+          done
+          [ "$s" = healthy ] || { docker logs app-strict; echo "::error::app-strict tidak healthy"; exit 1; }
+          code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+          c="$(code -H 'CF-Connecting-IP: 203.0.113.5' http://127.0.0.1:8081/)"
+          [ "$c" = 403 ] || { echo "::error::tanpa X-Forwarded-For seharusnya 403, didapat $c"; exit 1; }
+          c="$(code -H 'CF-Connecting-IP: 203.0.113.5' -H 'X-Forwarded-For: 173.245.48.10' http://127.0.0.1:8081/)"
+          [ "$c" = 200 ] || { echo "::error::lewat IP Cloudflare seharusnya 200, didapat $c"; exit 1; }
+          c="$(code -H 'X-Forwarded-For: 173.245.48.10, 198.51.100.9' http://127.0.0.1:8081/up)"
+          [ "$c" = 403 ] || { echo "::error::hop terakhir non-Cloudflare seharusnya 403, didapat $c"; exit 1; }
+          echo "CF_STRICT_ORIGIN bekerja (403 non-Cloudflare, 200 via Cloudflare, healthcheck lokal lolos)"
+          docker rm -f app-strict >/dev/null
+
+      - name: Container logs (saat gagal)
+        if: failure()
+        run: |
+          docker ps -a || true
+          docker inspect app --format '{{json .State}}' || true
+          docker logs app 2>&1 | tail -n 400 || true
+          docker logs app-strict 2>&1 | tail -n 100 || true

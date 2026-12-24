@@ -1,0 +1,68 @@
+# Konteks build Docker (Coolify, build pack "Dockerfile").
+# Semua yang tidak perlu masuk image dikecualikan: lebih cepat, lebih kecil,
+# dan rahasia lokal (.env, database SQLite) tidak pernah ikut terbawa.
+
+# --- Git & editor/agen ---
+.git
+.github
+.gitignore
+.claude
+.codex
+.cursor
+.impeccable
+.ngodingpakeai
+.ngodingpakeaiignore
+.vscode
+.idea
+opencode.json
+AGENTS.md
+**/.DS_Store
+
+# --- Dokumen & berkas kerja (tidak dipakai saat runtime) ---
+*.md
+features
+screenshots
+**/screenshots
+*.log
+ls-backup-*.json
+
+# --- Frontend: hasil build & dependensi dibuat ulang di dalam image ---
+node_modules
+dist
+dist-ssr
+.vite
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+
+# --- Backend: dependensi, rahasia, data lokal ---
+backend/vendor
+backend/node_modules
+backend/.env
+backend/.env.*
+backend/.phpunit.result.cache
+backend/.phpunit.cache
+backend/database/*.sqlite
+backend/database/*.sqlite-*
+**/*.sqlite
+**/*.sqlite-journal
+backend/public/storage
+backend/public/hot
+backend/public/build
+backend/storage/logs/*
+backend/storage/framework/cache/data/*
+backend/storage/framework/sessions/*
+backend/storage/framework/views/*
+backend/storage/framework/testing/*
+backend/storage/app/public/*
+backend/storage/app/private/*
+backend/storage/*.key
+backend/bootstrap/cache/*.php
+!backend/storage/**/.gitignore
+!backend/bootstrap/cache/.gitignore
+backend/tests
+backend/phpunit.xml
+
+# --- Kit VPS biasa (tidak dipakai di image Coolify) ---
+deploy

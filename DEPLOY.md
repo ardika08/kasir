@@ -1,5 +1,9 @@
 # Panduan Deploy Produksi KasirPro
 
+> **Server sudah memakai Coolify? Ikuti [DEPLOY-COOLIFY.md](DEPLOY-COOLIFY.md).**
+> Jangan jalankan skrip `deploy/scripts/*` (setup-server, Nginx host, ufw) di server
+> Coolify — bisa bentrok dengan Coolify dan aplikasi lain.
+
 Panduan ini membawa KasirPro dari laptop Anda ke internet, langkah demi langkah.
 Ikuti **urut dari atas ke bawah** dan centang tiap kotak setelah selesai.
 Perkiraan waktu pertama kali: 2–4 jam (sebagian besar menunggu DNS & membaca).
@@ -20,16 +24,17 @@ Cloudflare (DNS + proxy oranye, SSL Full strict, Turnstile, R2 foto)
 Email: Resend (SMTP)       Foto produk: Cloudflare R2
 ```
 
-> ### Ganti `kasir.example.com` dengan domain Anda
-> Di seluruh panduan ini, **`kasir.example.com`** adalah contoh. Ganti dengan
-> domain/subdomain asli Anda (mis. `kasir.tokoku.id`) di:
-> 1. Perintah-perintah di panduan ini (saat Anda mengetiknya).
+> ### Domain: `kasirflow.web.id`
+> Aplikasi dibuka langsung di **`https://kasirflow.web.id`** (domain utama, tanpa
+> subdomain). Domain ini dipakai di:
+> 1. Perintah-perintah di panduan ini.
 > 2. `backend/.env` → `APP_URL`, `FRONTEND_URL`, `MAIL_FROM_ADDRESS`.
 > 3. Argumen pertama `install-config.sh` (skrip ini yang mengganti domain di
->    konfigurasi Nginx secara otomatis — **jangan** edit `deploy/nginx/kasirpro.conf` di repo).
+>    konfigurasi Nginx secara otomatis — **jangan** edit `deploy/nginx/kasirpro.conf` di repo;
+>    di template itu domainnya sengaja masih `kasir.example.com`).
 > 4. Pengaturan Turnstile (hostname), Resend (domain pengirim), CORS bucket R2.
 >
-> Begitu juga **`foto.kasir.example.com`** = alamat publik foto di R2 (langkah 4C).
+> **`foto.kasirflow.web.id`** = alamat publik foto di R2 (langkah 4C).
 
 Istilah singkat: **VPS** = komputer sewaan di internet. **SSH** = cara masuk ke
 VPS lewat terminal. **`.env`** = file berisi pengaturan & rahasia aplikasi
@@ -101,9 +106,11 @@ Isi folder `deploy/`:
 - [ ] Cloudflare → domain Anda → **DNS → Records → Add record**:
   | Type | Name | Content | Proxy status |
   | --- | --- | --- | --- |
-  | A | `kasir` (atau `@` untuk domain utama) | `IP-SERVER` | **Proxied** (awan oranye) |
-  | AAAA *(hanya bila VPS punya IPv6)* | `kasir` | IPv6 VPS | **Proxied** |
-- [ ] **SSL/TLS → Overview**: pilih **Full (strict)**.
+  | A | `@` (= `kasirflow.web.id`) | `IP-SERVER` | **Proxied** (awan oranye) |
+  | AAAA *(hanya bila VPS punya IPv6)* | `@` | IPv6 VPS | **Proxied** |
+- [ ] **SSL/TLS → Overview**: pilih **Full (strict)** — sebaiknya **setelah** sertifikat
+  origin terpasang dan Nginx jalan (langkah 7). Bila diaktifkan lebih dulu, situs
+  menampilkan Error 526 sampai sertifikat terpasang.
 - [ ] **SSL/TLS → Edge Certificates**: nyalakan **Always Use HTTPS**; Minimum TLS Version **1.2**.
 - [ ] Matikan fitur yang menyisipkan script dan bisa merusak aplikasi/CSP:
   - **Speed → Optimization → Rocket Loader**: **Off**.
@@ -120,7 +127,7 @@ Cloudflare (mode Full strict). Berlaku hingga 15 tahun.
 
 - [ ] Cloudflare → **SSL/TLS → Origin Server → Create Certificate**.
   - *Generate private key and CSR with Cloudflare*, key type **RSA (2048)**.
-  - Hostnames: `kasir.example.com` (boleh tambah `*.example.com`).
+  - Hostnames: `kasirflow.web.id` dan `*.kasirflow.web.id` (biasanya sudah terisi otomatis).
   - Validity: **15 years**. Format: **PEM**. Klik **Create**.
 - [ ] **Jangan tutup halaman itu dulu.** Private key hanya ditampilkan sekali.
   Simpan dua isi teks (Origin Certificate & Private Key) di password manager.
@@ -139,7 +146,7 @@ Catat semua nilai di bawah di password manager — semuanya akan dipakai di lang
 ### 4A. Resend (email verifikasi & lupa sandi)
 
 - [ ] Daftar di [resend.com](https://resend.com) (paket gratis cukup untuk awal).
-- [ ] **Domains → Add Domain** → isi domain Anda (mis. `kasir.example.com` atau domain utama).
+- [ ] **Domains → Add Domain** → isi `kasirflow.web.id`.
 - [ ] Resend menampilkan beberapa record DNS (MX & TXT untuk SPF di subdomain
   `send`, TXT DKIM `resend._domainkey`). Tambahkan **persis** di Cloudflare
   → DNS → Records (record TXT/MX memang tidak bisa di-proxy; biarkan *DNS only*).
@@ -153,7 +160,7 @@ Catat semua nilai di bawah di password manager — semuanya akan dipakai di lang
 
 - [ ] Cloudflare dashboard → **Turnstile → Add widget**.
   - Widget name: `KasirPro produksi`
-  - Hostname: `kasir.example.com`
+  - Hostname: `kasirflow.web.id`
   - Widget mode: **Managed**
 - [ ] Simpan **Site Key** (publik) dan **Secret Key** (rahasia).
   - Site Key → `TURNSTILE_SITE_KEY` (backend) **dan** `VITE_TURNSTILE_SITE_KEY` (frontend).
@@ -167,14 +174,14 @@ Catat semua nilai di bawah di password manager — semuanya akan dipakai di lang
   terdaftar meski pemakaian dalam batas gratis).
 - [ ] **Create bucket**: nama mis. `kasirpro-foto`, location *Automatic*.
 - [ ] Bucket → **Settings → Public access → Custom Domains → Connect Domain**:
-  `foto.kasir.example.com` (subdomain dari domain yang sama di Cloudflare). DNS-nya
-  dibuat otomatis. Ini **origin foto R2** Anda: `https://foto.kasir.example.com`.
+  `foto.kasirflow.web.id` (subdomain dari domain yang sama di Cloudflare). DNS-nya
+  dibuat otomatis. Ini **origin foto R2** Anda: `https://foto.kasirflow.web.id`.
   (Alternatif `r2.dev` hanya untuk uji coba — dibatasi kecepatannya, jangan untuk produksi.)
 - [ ] Bucket → **Settings → CORS Policy → Add CORS policy**, tempel:
   ```json
   [
     {
-      "AllowedOrigins": ["https://kasir.example.com"],
+      "AllowedOrigins": ["https://kasirflow.web.id"],
       "AllowedMethods": ["GET", "HEAD"],
       "AllowedHeaders": ["*"],
       "MaxAgeSeconds": 86400
@@ -267,7 +274,7 @@ Tabel ini menjelaskan **dari mana** setiap nilai didapat:
 | `APP_ENV` | `production` | Wajib. `deploy.sh` menolak nilai lain. Seeder demo diblokir di production. |
 | `APP_KEY` | (otomatis) | `php artisan key:generate`. **Jangan diganti** setelah aplikasi dipakai. |
 | `APP_DEBUG` | `false` | Wajib `false`. `deploy.sh` menolak `true`. |
-| `APP_URL` | `https://kasir.example.com` | Domain Anda, pakai `https://`, tanpa `/` di akhir. |
+| `APP_URL` | `https://kasirflow.web.id` | Domain Anda, pakai `https://`, tanpa `/` di akhir. |
 | `APP_LOCALE` | `id` | Bahasa pesan bawaan Laravel. |
 | `LOG_CHANNEL` / `LOG_DAILY_DAYS` | `daily` / `14` | Log harian `laravel-YYYY-MM-DD.log`, dihapus otomatis setelah 14 hari. |
 | `LOG_LEVEL` | `warning` | Cukup untuk produksi (pakai `debug` hanya sementara saat mencari masalah). |
@@ -277,7 +284,7 @@ Tabel ini menjelaskan **dari mana** setiap nilai didapat:
 | `DB_TIMEZONE` | `+00:00` | Biarkan (sesi database UTC, sama dengan aplikasi). |
 | `SESSION_SECURE_COOKIE` | `true` | Cookie hanya lewat HTTPS. |
 | `QUEUE_CONNECTION` / `CACHE_STORE` / `SESSION_DRIVER` | `database` | Biarkan (worker antrean sudah disiapkan). |
-| `FRONTEND_URL` | `https://kasir.example.com` | Sama dengan `APP_URL` (frontend & API satu domain). Dipakai untuk tautan email & CORS. |
+| `FRONTEND_URL` | `https://kasirflow.web.id` | Sama dengan `APP_URL` (frontend & API satu domain). Dipakai untuk tautan email & CORS. |
 | `API_PUBLIC_URL` | *(kosong)* | Kosongkan: `/api` dilayani dari domain yang sama. |
 | `MAIL_MAILER` | `smtp` | Resend lewat SMTP (tidak perlu paket PHP tambahan). |
 | `MAIL_SCHEME` | `smtps` | TLS langsung (port 465). |
@@ -285,14 +292,14 @@ Tabel ini menjelaskan **dari mana** setiap nilai didapat:
 | `MAIL_PORT` | `465` | Bila diblokir penyedia VPS, pakai `2465` (tetap `smtps`). |
 | `MAIL_USERNAME` | `resend` | Memang tulisan `resend`, bukan email Anda. |
 | `MAIL_PASSWORD` | `re_...` | API key Resend (langkah 4A). |
-| `MAIL_FROM_ADDRESS` | `no-reply@kasir.example.com` | **Harus** di domain yang sudah *Verified* di Resend. |
+| `MAIL_FROM_ADDRESS` | `no-reply@kasirflow.web.id` | **Harus** di domain yang sudah *Verified* di Resend. |
 | `MAIL_FROM_NAME` | `"${APP_NAME}"` | Biarkan. |
 | `MAIL_TIMEOUT` | `10` | Batas tunggu SMTP (detik). Biarkan. |
 | `PRODUCT_PHOTO_DISK` | `r2` | Foto produk ke Cloudflare R2. |
 | `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | … | Token R2 (langkah 4C). |
 | `R2_BUCKET` | `kasirpro-foto` | Nama bucket foto. |
 | `R2_ENDPOINT` | `https://<ACCOUNT_ID>.r2.cloudflarestorage.com` | Halaman token R2. |
-| `R2_URL` | `https://foto.kasir.example.com` | Origin publik bucket (custom domain). Tanpa `/` di akhir. |
+| `R2_URL` | `https://foto.kasirflow.web.id` | Origin publik bucket (custom domain). Tanpa `/` di akhir. |
 | `R2_REGION` / `R2_USE_PATH_STYLE_ENDPOINT` | `auto` / `true` | Biarkan. |
 | `TURNSTILE_SITE_KEY` | `0x4AAAA...` | Site Key Turnstile (langkah 4B). |
 | `TURNSTILE_SECRET_KEY` | `0x4AAAA...` | Secret Key Turnstile (rahasia). |
@@ -321,7 +328,7 @@ nano deploy/.env.frontend
 | --- | --- |
 | `VITE_API_URL` | `/api` (biarkan) |
 | `VITE_TURNSTILE_SITE_KEY` | Site Key Turnstile (sama dengan `TURNSTILE_SITE_KEY`). Wajib — bila kosong, server menolak semua pendaftaran & lupa sandi. |
-| `VITE_PHOTO_ORIGIN` | `https://foto.kasir.example.com` — sama dengan `R2_URL` (agar foto ter-cache untuk offline). |
+| `VITE_PHOTO_ORIGIN` | `https://foto.kasirflow.web.id` — sama dengan `R2_URL` (agar foto ter-cache untuk offline). |
 
 > Semua `VITE_*` ikut tertanam di JavaScript publik. **Jangan** taruh rahasia di file ini.
 
@@ -331,7 +338,7 @@ nano deploy/.env.frontend
   atau user dengan sudo; argumen kedua = origin foto R2 dari langkah 4C):
   ```bash
   ssh root@IP-SERVER
-  bash /var/www/kasirpro/deploy/scripts/install-config.sh kasir.example.com https://foto.kasir.example.com
+  bash /var/www/kasirpro/deploy/scripts/install-config.sh kasirflow.web.id https://foto.kasirflow.web.id
   ```
   Skrip memeriksa `nginx -t`; bila gagal, konfigurasi lama dikembalikan.
 - [ ] Deploy pertama, sebagai user deploy:
@@ -343,13 +350,13 @@ nano deploy/.env.frontend
   cache Laravel → migrasi database → tukar frontend → reload PHP-FPM & worker → cek `/up`.
   Build pertama bisa makan 3–8 menit di VPS 2 GB.
 - [ ] Output diakhiri `/up : OK` dan `halaman utama : OK`.
-- [ ] Buka `https://kasir.example.com` di browser → muncul halaman login KasirPro, gembok HTTPS valid.
+- [ ] Buka `https://kasirflow.web.id` di browser → muncul halaman login KasirPro, gembok HTTPS valid.
 
 ## 8. Buat toko pertama
 
 Seeder demo (`php artisan db:seed`) **sengaja ditolak** di production. Toko dibuat lewat aplikasi:
 
-- [ ] Buka `https://kasir.example.com/daftar`, isi data pemilik & toko, selesaikan Turnstile.
+- [ ] Buka `https://kasirflow.web.id/daftar`, isi data pemilik & toko, selesaikan Turnstile.
 - [ ] Buka email → klik tautan verifikasi → diarahkan ke halaman `/verifikasi-email`.
 - [ ] Login sebagai pemilik, lengkapi produk, lalu tambah kasir di **Pengaturan → Pengguna**.
 
@@ -366,7 +373,7 @@ Lakukan di perangkat yang benar-benar dipakai (tablet kasir + ponsel). Centang s
   dalam beberapa detik transaksi tersinkron (muncul di perangkat lain/riwayat server).
 - [ ] **Pemindai barcode kamera**: browser meminta izin kamera dan kamera menyala.
 - [ ] **Unggah foto produk** (≤ 2 MB, JPG/PNG/WEBP): foto tampil; klik kanan → *Open image in new tab* →
-  alamatnya diawali `https://foto.kasir.example.com/`.
+  alamatnya diawali `https://foto.kasirflow.web.id/`.
 - [ ] **Install PWA**: Chrome/Edge → ikon *Install* di address bar (Android: menu → *Add to Home screen*);
   aplikasi terbuka sebagai jendela sendiri. Tutup aplikasi, matikan internet, buka lagi → tetap terbuka.
 - [ ] **Katalog publik / WA Order**: buka tautan katalog toko dari perangkat lain, buat pesanan → masuk ke kasir.
@@ -393,7 +400,7 @@ Perintah berguna: `tail -f /var/www/kasirpro/backend/storage/logs/laravel-$(date
 **Monitor uptime (gratis)**
 
 - [ ] Daftar di UptimeRobot atau Better Stack → buat monitor **HTTP(s)**:
-  - URL: `https://kasir.example.com/up` — interval 5 menit
+  - URL: `https://kasirflow.web.id/up` — interval 5 menit
   - Notifikasi ke email/Telegram Anda.
   `/up` adalah health check bawaan Laravel: mengembalikan 200 bila aplikasi & konfigurasi sehat.
 
@@ -546,7 +553,7 @@ bash /var/www/kasirpro/deploy/scripts/deploy.sh
 | Foto tidak muncul | Konsol browser: diblokir CSP → origin foto di `install-config.sh` berbeda dengan `R2_URL`; jalankan ulang `install-config.sh` dengan origin yang benar. Upload gagal → cek `R2_*` di `.env`. |
 | Turnstile tidak muncul / error 110200 | Hostname widget tidak cocok dengan domain, atau `VITE_TURNSTILE_SITE_KEY` kosong saat build (isi lalu `deploy.sh`). |
 | Error `Content Security Policy` lain di konsol | Fitur Cloudflare yang menyisipkan script (Rocket Loader, Email Obfuscation, Web Analytics) — matikan (langkah 2). |
-| Pengguna tidak dapat versi baru | Pastikan `curl -sI https://kasir.example.com/sw.js` menunjukkan `Cache-Control: no-cache`. Tutup semua tab aplikasi lalu buka lagi. |
+| Pengguna tidak dapat versi baru | Pastikan `curl -sI https://kasirflow.web.id/sw.js` menunjukkan `Cache-Control: no-cache`. Tutup semua tab aplikasi lalu buka lagi. |
 | Build frontend gagal "Killed"/kehabisan memori | Swap belum aktif: `free -h`. Jalankan ulang `setup-server.sh`. |
 | `deploy.sh`: "Tidak bisa mengubah grup .env" | Logout lalu login lagi sebagai `kasirpro` (keanggotaan grup `www-data` baru aktif setelah login ulang). |
 | Semua permintaan tercatat dari IP Cloudflare | `/etc/nginx/snippets/cloudflare-realip.conf` hilang/usang: `sudo /usr/local/sbin/kasirpro-update-cloudflare-ips`. |
