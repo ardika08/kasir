@@ -10,7 +10,13 @@ import {
   translateSyncError,
   type SyncErrorSubject,
 } from "../../lib/sync-errors";
-import { removeSyncItem, updateSyncItem, type SyncQueueItem } from "../../lib/sync-queue";
+import {
+  failedModifierGroupIndex,
+  modifierGroupHoldFor,
+  removeSyncItem,
+  updateSyncItem,
+  type SyncQueueItem,
+} from "../../lib/sync-queue";
 import { triggerSync } from "../../lib/sync-engine";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import { lockBodyScroll } from "../../lib/scroll-lock";
@@ -138,7 +144,17 @@ function itemSubtitle(item: SyncQueueItem): string {
 }
 
 export default function SyncFailedDialog({ onClose }: SyncFailedDialogProps) {
-  const { failedItems } = useSyncQueue();
+  const { failedItems, pendingItems, items } = useSyncQueue();
+  // Transaksi/Open Bill yang ditahan karena memakai grup topping yang gagal disimpan.
+  const failedGroups = failedModifierGroupIndex(items);
+  const heldItems = pendingItems
+    .map((item) => ({ item, hold: modifierGroupHoldFor(item, failedGroups) }))
+    .filter((entry): entry is { item: SyncQueueItem; hold: NonNullable<typeof entry.hold> } => entry.hold !== null);
+  const heldCountForGroup = (item: SyncQueueItem): number => {
+    if (item.type !== "modifier_group_upsert") return 0;
+    const groupId = (item.payload?.group as { id?: unknown } | undefined)?.id;
+    return heldItems.filter((entry) => entry.hold.groupId === groupId).length;
+  };
   const dialogRef = useFocusTrap<HTMLDivElement>();
   const closeRef = useRef<HTMLButtonElement>(null);
   const [deleteTarget, setDeleteTarget] = useState<SyncQueueItem | null>(null);
@@ -262,6 +278,12 @@ export default function SyncFailedDialog({ onClose }: SyncFailedDialogProps) {
                       <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
                       <span>{translateSyncError(item.lastError, itemErrorSubject(item))}</span>
                     </p>
+                    {heldCountForGroup(item) > 0 && (
+                      <p className="mt-1 text-[13px] font-semibold leading-relaxed text-warning">
+                        {formatNumber(heldCountForGroup(item))} transaksi/Open Bill memakai grup ini dan ditahan
+                        sampai grup berhasil disimpan atau dihapus dari antrean.
+                      </p>
+                    )}
                     <div className="mt-3 flex flex-wrap items-center gap-2">
                       <button
                         type="button"
@@ -283,6 +305,33 @@ export default function SyncFailedDialog({ onClose }: SyncFailedDialogProps) {
                   </li>
                 ))}
               </ul>
+            )}
+
+            {heldItems.length > 0 && (
+              <section className="mt-5" aria-labelledby="sync-held-title">
+                <h3 id="sync-held-title" className="text-[14px] font-bold text-foreground">
+                  Ditahan, belum dikirim ({formatNumber(heldItems.length)})
+                </h3>
+                <ul className="mt-2 flex flex-col gap-2">
+                  {heldItems.map(({ item, hold }) => (
+                    <li key={item.id} className="rounded-[8px] border border-warning/55 bg-warning-soft p-3">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                        <p className="text-[14px] font-semibold text-foreground">{itemTitle(item)}</p>
+                        {hasAmount(item) && (
+                          <p className="tabular text-[14px] font-semibold text-foreground">
+                            {formatRupiah(payloadTotal(item))}
+                          </p>
+                        )}
+                      </div>
+                      <p className="mt-1 text-[13px] leading-relaxed text-warning">
+                        Transaksi ini memakai grup topping {hold.groupName} yang gagal disimpan
+                        {hold.reason ? `: ${translateSyncError(hold.reason, "grup pilihan")}` : "."} Kirim ulang
+                        atau hapus grup itu dari antrean; setelahnya transaksi terkirim otomatis.
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             )}
           </div>
         </div>

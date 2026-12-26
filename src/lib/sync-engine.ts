@@ -51,6 +51,9 @@ import {
 import {
   loadSyncQueue,
   markSyncItemFailed,
+  addFailedModifierGroup,
+  failedModifierGroupIndex,
+  modifierGroupHoldFor,
   removeSyncItem,
   type SyncQueueItem,
 } from "./sync-queue";
@@ -509,6 +512,14 @@ function toBackendModifierGroup(item: SyncQueueItem): SyncPushModifierGroup {
   const group = asRecord(payload.group ?? payload);
   const id = asString(group.id);
   if (!isUuid(id)) throw new Error("ID grup topping tidak valid.");
+  if (payload.orderOnly === true) {
+    // Upsert khusus urutan: field lain absen = server tidak mengubahnya.
+    return {
+      id,
+      name: asString(group.name).trim(),
+      sort_order: Math.max(0, Math.round(asNumber(group.sortOrder))),
+    };
+  }
   const maxSelect = Math.max(1, Math.round(asNumber(group.maxSelect) || 1));
   const rawOptions = Array.isArray(group.options) ? group.options : [];
   const body: SyncPushModifierGroup = {
@@ -525,7 +536,8 @@ function toBackendModifierGroup(item: SyncQueueItem): SyncPushModifierGroup {
         id: optionId,
         name: asString(option.name).trim(),
         price: Math.max(0, Math.round(asNumber(option.price))),
-        is_available: option.isAvailable !== false,
+        // Absen = server mempertahankan status opsi lama (opsi baru: tersedia).
+        ...(typeof option.isAvailable === "boolean" ? { is_available: option.isAvailable } : {}),
         sort_order: Math.max(0, Math.round(asNumber(option.sortOrder))) || index + 1,
       };
     }),
@@ -717,8 +729,13 @@ function collectPendingCatalogState(): PendingCatalogState {
         const group = asRecord(payload.group ?? payload);
         const id = asString(group.id);
         if (!id) break;
-        state.pendingModifierGroupUpserts.add(id);
         state.pendingModifierGroupDeletes.delete(id);
+        if (payload.orderOnly === true) {
+          // Urutan saja: opsi & keanggotaan tetap boleh diperbarui dari server.
+          state.pendingModifierGroupOrders.set(id, Math.max(0, Math.round(asNumber(group.sortOrder))));
+          break;
+        }
+        state.pendingModifierGroupUpserts.add(id);
         if (Array.isArray(group.productIds)) {
           state.pendingModifierMembership.set(
             id,
@@ -732,6 +749,7 @@ function collectPendingCatalogState(): PendingCatalogState {
         if (!id) break;
         state.pendingModifierGroupDeletes.add(id);
         state.pendingModifierGroupUpserts.delete(id);
+        state.pendingModifierGroupOrders.delete(id);
         state.pendingModifierMembership.delete(id);
         break;
       }
@@ -876,6 +894,7 @@ async function pullCatalog(): Promise<void> {
       [...deletedModifierGroups],
       {
         pendingGroupUpserts: state.pendingModifierGroupUpserts,
+        pendingGroupOrders: state.pendingModifierGroupOrders,
         pendingGroupDeletes: state.pendingModifierGroupDeletes,
       },
       { fullSnapshot: exhausted },
@@ -988,7 +1007,12 @@ function validationMessage(error: ApiError): string {
 async function pushQueue(): Promise<boolean> {
   let pushedAny = false;
   const sessionStoreId = getAuthStoreId();
-  const items = loadSyncQueue().filter((item) => item.status !== "failed");
+  const queue = loadSyncQueue();
+  const items = queue.filter((item) => item.status !== "failed");
+  // Upsert grup topping yang gagal: transaksi/open bill yang memakai opsinya ditahan.
+  // Antrean dikirim berurutan (FIFO), jadi upsert grup selalu terkirim lebih dulu
+  // daripada transaksi yang dibuat sesudahnya dalam siklus yang sama.
+  const failedGroups = failedModifierGroupIndex(queue);
 
   for (const item of items) {
     // Request tidak lagi membawa store_id: server memakai toko dari token. Bila akun
@@ -1002,11 +1026,17 @@ async function pushQueue(): Promise<boolean> {
       // Server belum menjalankan migrasi kategori: tunggu, jangan blokir antrean lain.
       continue;
     }
+    if (modifierGroupHoldFor(item, failedGroups)) {
+      // Tetap pending; SyncFailedDialog menjelaskan keterkaitannya.
+      continue;
+    }
     let request: SyncPushRequest;
     try {
       request = buildPushRequest(item);
     } catch (error) {
-      markSyncItemFailed(item.id, error instanceof Error ? error.message : "Payload tidak valid.");
+      const message = error instanceof Error ? error.message : "Payload tidak valid.";
+      markSyncItemFailed(item.id, message);
+      if (item.type === "modifier_group_upsert") addFailedModifierGroup(failedGroups, item, message);
       continue;
     }
 
@@ -1028,6 +1058,9 @@ async function pushQueue(): Promise<boolean> {
       assertSameStore(sessionStoreId);
       if (error instanceof ApiError && error.kind === "validation") {
         markSyncItemFailed(item.id, validationMessage(error));
+        if (item.type === "modifier_group_upsert") {
+          addFailedModifierGroup(failedGroups, item, validationMessage(error));
+        }
         continue;
       }
       // 401/403 bukan kesalahan validasi data: item tetap pending,

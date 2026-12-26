@@ -62,6 +62,8 @@ export type PendingCatalogState = {
   pendingCategoryUpserts: Set<string>;
   pendingCategoryDeletes: Set<string>;
   pendingModifierGroupUpserts: Set<string>;
+  /** Grup dengan upsert khusus urutan yang belum terkirim: id → sort_order lokal. */
+  pendingModifierGroupOrders: Map<string, number>;
   pendingModifierGroupDeletes: Set<string>;
   /**
    * Anggota grup pilihan yang masih menunggu di antrean (id grup → id produk
@@ -88,6 +90,7 @@ export function emptyPendingCatalogState(): PendingCatalogState {
     pendingCategoryUpserts: new Set(),
     pendingCategoryDeletes: new Set(),
     pendingModifierGroupUpserts: new Set(),
+    pendingModifierGroupOrders: new Map(),
     pendingModifierGroupDeletes: new Set(),
     pendingModifierMembership: new Map(),
   };

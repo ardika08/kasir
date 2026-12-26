@@ -42,6 +42,8 @@ type CartPanelProps = {
   onEditDiscount: (lineKey: string) => void;
   /** Buka panel Pilih Topping untuk mengubah pilihan baris. */
   onEditModifiers?: (lineKey: string, anchor: HTMLElement | null) => void;
+  /** Produk punya grup topping aktif: baris menampilkan tombol Ubah / Pilih topping. */
+  hasModifiers?: (product: CartLine["product"]) => boolean;
   onEditOrderDiscount: () => void;
   onSaveBill: () => void;
   onPay: () => void;
@@ -170,6 +172,7 @@ export default function CartPanel({
   onFractionRejected,
   onEditDiscount,
   onEditModifiers,
+  hasModifiers,
   onEditOrderDiscount,
   onSaveBill,
   onPay,
@@ -341,20 +344,32 @@ export default function CartPanel({
                   <div className="flex items-start justify-between gap-3 pr-2">
                     <div className="min-w-0">
                       <p className="text-[15px] font-semibold leading-snug">{product.name}</p>
-                      {toppingLabel !== "" &&
-                        (onEditModifiers ? (
-                          <button
-                            type="button"
-                            onClick={(event) => onEditModifiers(lineKey, event.currentTarget)}
-                            aria-label={`Ubah pilihan ${product.name}: ${toppingLabel}`}
-                            className="-mx-1 block rounded-[4px] px-1 text-left text-[13px] leading-snug text-foreground/85 hover:bg-surface-muted"
-                          >
-                            {toppingLabel}{" "}
-                            <span className="font-semibold text-brand underline underline-offset-2">Ubah</span>
-                          </button>
-                        ) : (
+                      {onEditModifiers && (toppingLabel !== "" || hasModifiers?.(product)) ? (
+                        // Seluruh baris topping jadi target sentuh ≥ 44px. Produk bergrup tanpa
+                        // pilihan (mis. hanya grup opsional) tetap bisa dipilih lewat "Pilih topping".
+                        <button
+                          type="button"
+                          onClick={(event) => onEditModifiers(lineKey, event.currentTarget)}
+                          aria-label={
+                            toppingLabel
+                              ? `Ubah pilihan ${product.name}: ${toppingLabel}`
+                              : `Pilih topping ${product.name}`
+                          }
+                          className="-mx-1 flex min-h-11 items-center rounded-[4px] px-1 text-left text-[13px] leading-snug text-foreground/85 hover:bg-surface-muted"
+                        >
+                          <span>
+                            {toppingLabel}
+                            {toppingLabel ? " " : ""}
+                            <span className="font-semibold text-brand underline underline-offset-2">
+                              {toppingLabel ? "Ubah" : "Pilih topping"}
+                            </span>
+                          </span>
+                        </button>
+                      ) : (
+                        toppingLabel !== "" && (
                           <p className="text-[13px] leading-snug text-foreground/85">{toppingLabel}</p>
-                        ))}
+                        )
+                      )}
                       <p className="text-[13px] text-muted tabular">
                         {formatRupiah(lineUnitPrice(line))} × {formatNumber(qty, 2)} {product.unit}
                       </p>

@@ -77,6 +77,10 @@ export default function ProductFormModal({
   // Id grup yang belum dikenal perangkat ini tetap disimpan (tidak dilepas diam-diam);
   // server melewati id grup milik toko yang sudah dihapus.
   const [modifierGroupIds, setModifierGroupIds] = useState<string[]>(() => product?.modifierGroupIds ?? []);
+  const [initialModifierGroupIds] = useState<string[]>(() => product?.modifierGroupIds ?? []);
+  const modifierGroupsChanged =
+    modifierGroupIds.length !== initialModifierGroupIds.length ||
+    modifierGroupIds.some((id, index) => id !== initialModifierGroupIds[index]);
   const knownGroupOrder = modifierGroupIds.filter((id) => modifierGroups.some((group) => group.id === id));
 
   const [name, setName] = useState(product?.name ?? "");
@@ -317,7 +321,9 @@ export default function ProductFormModal({
       supplierId: supplierId || null,
       supplierName: suppliers.find((supplier) => supplier.id === supplierId)?.name ?? null,
       stockMovement,
-      modifierGroupIds,
+      // Hanya bila grup diubah di form; absen = server tidak mengubah relasi grup
+      // (edit harga/stok tidak menimpa pivot dengan daftar basi perangkat ini).
+      ...(modifierGroupsChanged ? { modifierGroupIds } : {}),
     });
   };
 

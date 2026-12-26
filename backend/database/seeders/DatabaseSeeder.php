@@ -33,7 +33,7 @@ class DatabaseSeeder extends Seeder
             );
         }
 
-        Store::query()->updateOrCreate(
+        $store = Store::query()->updateOrCreate(
             ['id' => self::STORE_ID],
             [
                 'name' => 'Warung Sinar Jaya',
@@ -44,6 +44,14 @@ class DatabaseSeeder extends Seeder
                 'timezone' => 'Asia/Jakarta',
             ],
         );
+
+        // WithoutModelEvents mematikan hook `creating` Store yang biasanya mengisi slug;
+        // isi dengan pembuat slug yang sama. Idempoten: slug yang sudah ada dipertahankan.
+        if (blank($store->catalog_slug)) {
+            $store->forceFill([
+                'catalog_slug' => Store::uniqueCatalogSlug((string) $store->name, $store->id),
+            ])->save();
+        }
 
         $demoPassword = (string) env('KASIRPRO_SEED_PASSWORD', 'password');
 

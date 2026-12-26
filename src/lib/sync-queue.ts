@@ -155,3 +155,73 @@ export function subscribeSyncQueue(listener: () => void): () => void {
     window.removeEventListener("storage", handleStorage);
   };
 }
+
+/* ---------- ketergantungan transaksi ↔ grup topping ---------- */
+
+export type ModifierGroupFailure = { groupId: string; groupName: string; reason: string };
+
+function record(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+}
+
+/**
+ * Indeks id grup & id opsi dari upsert grup topping yang GAGAL (ditolak server).
+ * Upsert khusus urutan diabaikan: grupnya sudah ada di server, opsi tidak berubah.
+ */
+export function failedModifierGroupIndex(items: SyncQueueItem[]): Map<string, ModifierGroupFailure> {
+  const index = new Map<string, ModifierGroupFailure>();
+  for (const item of items) {
+    if (item.type !== "modifier_group_upsert" || item.status !== "failed") continue;
+    addFailedModifierGroup(index, item);
+  }
+  return index;
+}
+
+export function addFailedModifierGroup(
+  index: Map<string, ModifierGroupFailure>,
+  item: SyncQueueItem,
+  reason = item.lastError ?? "",
+): void {
+  const payload = record(item.payload);
+  if (payload.orderOnly === true) return;
+  const group = record(payload.group ?? payload);
+  const groupId = typeof group.id === "string" ? group.id : "";
+  if (!groupId) return;
+  const failure: ModifierGroupFailure = {
+    groupId,
+    groupName: typeof group.name === "string" && group.name.trim() ? group.name.trim() : "tanpa nama",
+    reason,
+  };
+  index.set(groupId, failure);
+  for (const option of Array.isArray(group.options) ? group.options : []) {
+    const id = record(option).id;
+    if (typeof id === "string" && id) index.set(id, failure);
+  }
+}
+
+/**
+ * Transaksi / Open Bill yang memakai opsi dari grup yang gagal disimpan. Item seperti
+ * ini DITAHAN (tidak dikirim) karena server akan menolak opsi yang belum pernah ada;
+ * dilepas otomatis setelah upsert grup terkirim atau dihapus dari antrean.
+ */
+export function modifierGroupHoldFor(
+  item: SyncQueueItem,
+  index: Map<string, ModifierGroupFailure>,
+): ModifierGroupFailure | null {
+  if (index.size === 0) return null;
+  if (item.type !== "transaction" && item.type !== "open_bill_upsert") return null;
+  const lines = record(item.payload).items;
+  for (const line of Array.isArray(lines) ? lines : []) {
+    const modifiers = record(line).modifiers;
+    for (const modifier of Array.isArray(modifiers) ? modifiers : []) {
+      const entry = record(modifier);
+      const optionId = entry.optionId ?? entry.option_id;
+      const groupId = entry.groupId ?? entry.group_id;
+      const hit =
+        (typeof optionId === "string" ? index.get(optionId) : undefined) ??
+        (typeof groupId === "string" ? index.get(groupId) : undefined);
+      if (hit) return hit;
+    }
+  }
+  return null;
+}

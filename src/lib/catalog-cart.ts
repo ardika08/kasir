@@ -1,6 +1,6 @@
 import type { ModifierGroup, SelectedModifier } from "../data/modifiers";
 import { normalizeQty, qtyDecreaseStep } from "./cart";
-import { lineKeyFor, modifiersTotal, sanitizeModifiers } from "./modifiers";
+import { lineKeyFor, modifierGroupFromApiShape, modifiersTotal, sanitizeModifiers } from "./modifiers";
 import {
   catalogLineSubtotal,
   catalogProductUnit,
@@ -55,29 +55,16 @@ export function catalogLineKey(line: { product: { id: string }; modifiers?: Sele
 }
 
 /** Grup pilihan katalog dalam bentuk yang dipakai panel pilihan. */
+/** Cek cepat untuk kartu katalog (tanpa memetakan grup). */
+export function catalogHasModifiers(product: PublicCatalogProduct): boolean {
+  return (product.modifier_groups ?? []).some((group) => Array.isArray(group?.options) && group.options.length > 0);
+}
+
 export function catalogProductGroups(product: PublicCatalogProduct): ModifierGroup[] {
   return [...(product.modifier_groups ?? [])]
     .filter((group) => group && Array.isArray(group.options) && group.options.length > 0)
     .sort((a, b) => a.sort_order - b.sort_order)
-    .map((group) => {
-      const maxSelect = Math.max(1, Math.round(Number(group.max_select) || 1));
-      return {
-        id: group.id,
-        name: group.name,
-        minSelect: Math.min(maxSelect, Math.max(0, Math.round(Number(group.min_select) || 0))),
-        maxSelect,
-        sortOrder: group.sort_order,
-        options: [...group.options]
-          .sort((a, b) => a.sort_order - b.sort_order)
-          .map((option) => ({
-            id: option.id,
-            name: option.name,
-            price: Math.max(0, Math.round(Number(option.price) || 0)),
-            isAvailable: option.is_available !== false,
-            sortOrder: option.sort_order,
-          })),
-      };
-    });
+    .map(modifierGroupFromApiShape);
 }
 
 export function catalogLineTotal(line: CatalogCartLine): number {

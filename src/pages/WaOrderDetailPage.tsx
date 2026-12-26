@@ -22,6 +22,7 @@ import { useSyncQueue } from "../hooks/useSyncQueue";
 import { ApiError } from "../lib/api";
 import type { CartLine } from "../lib/cart";
 import { modifiersInlineLabel, modifiersTotal, sanitizeModifiers } from "../lib/modifiers";
+import type { SelectedModifier } from "../data/modifiers";
 import { formatDateTime, formatNumber, formatQty, formatRupiah, getInitials } from "../lib/format";
 import {
   fetchOrder,
@@ -46,6 +47,16 @@ function orderItemCount(order: ApiOrder): number {
     return order.items.reduce((sum, item) => sum + item.qty, 0);
   }
   return order.item_count ?? 0;
+}
+
+/** Harga dasar item pesanan: `base_unit_price` server bila ada, selain itu harga − pilihan. */
+function waOrderBasePrice(
+  item: { price: number; base_unit_price?: number | null },
+  modifiers: SelectedModifier[],
+): number {
+  const base = Number(item.base_unit_price);
+  if (item.base_unit_price !== null && item.base_unit_price !== undefined && Number.isFinite(base)) return base;
+  return modifiers.length > 0 ? item.price - modifiersTotal(modifiers) : item.price;
 }
 
 export default function WaOrderDetailPage() {
@@ -163,8 +174,7 @@ export default function WaOrderDetailPage() {
     return order.items.map((item) => {
       const modifiers = sanitizeModifiers(item.modifiers);
       // Harga dasar + snapshot pilihan = harga efektif pesanan (struk menampilkan topping).
-      const basePrice =
-        modifiers.length > 0 ? item.price - modifiersTotal(modifiers) : item.price;
+      const basePrice = waOrderBasePrice(item, modifiers);
       return {
       product: {
         id: item.product_id ?? item.id ?? order.id,
@@ -308,7 +318,7 @@ export default function WaOrderDetailPage() {
           productId: item.product_id ?? item.id ?? detail.id,
           name: item.name,
           qty: item.qty,
-          price: modifiers.length > 0 ? item.price - modifiersTotal(modifiers) : item.price,
+          price: waOrderBasePrice(item, modifiers),
           unitName: item.unit ?? "pcs",
           discount: null,
           modifiers,

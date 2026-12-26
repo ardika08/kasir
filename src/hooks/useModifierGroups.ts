@@ -11,7 +11,16 @@ import {
 import { enqueueSyncItem } from "../lib/sync-queue";
 import { triggerSync } from "../lib/sync-engine";
 
-function enqueueGroupUpsert(group: ModifierGroup, productIds?: string[]): void {
+/**
+ * Upsert grup penuh dari pengelola grup. `availabilityChanged` = id opsi yang status
+ * habis/tersedianya memang diubah pengguna; opsi lama lainnya dikirim TANPA
+ * `isAvailable` agar server mempertahankan status terkini (mis. ditandai habis kasir lain).
+ */
+function enqueueGroupUpsert(
+  group: ModifierGroup,
+  productIds: string[] | undefined,
+  availabilityChanged: ReadonlySet<string>,
+): void {
   enqueueSyncItem("modifier_group_upsert", {
     group: {
       id: group.id,
@@ -23,11 +32,23 @@ function enqueueGroupUpsert(group: ModifierGroup, productIds?: string[]): void {
         id: option.id,
         name: option.name,
         price: option.price,
-        isAvailable: option.isAvailable,
+        ...(availabilityChanged.has(option.id) ? { isAvailable: option.isAvailable } : {}),
         sortOrder: option.sortOrder,
       })),
       ...(productIds ? { productIds } : {}),
     },
+  });
+}
+
+/**
+ * Upsert khusus urutan (naik/turun): hanya id, nama (wajib di sync push), dan
+ * sort_order. Tanpa `options`/`product_ids`/min/max → server tidak mengubahnya,
+ * jadi data opsi basi di perangkat ini tidak menimpa perubahan perangkat lain.
+ */
+function enqueueGroupOrder(group: ModifierGroup): void {
+  enqueueSyncItem("modifier_group_upsert", {
+    orderOnly: true,
+    group: { id: group.id, name: group.name, sortOrder: group.sortOrder },
   });
 }
 
@@ -61,7 +82,12 @@ export function useModifierGroups() {
    * Simpan grup (baru/ubah) beserta daftar produk yang memakainya. Produk yang
    * ditambahkan menaruh grup ini paling akhir; yang dilepas kehilangan grup ini.
    */
-  const saveGroup = (input: Omit<ModifierGroup, "sortOrder"> & { sortOrder?: number }, productIds: string[]) => {
+  const saveGroup = (
+    input: Omit<ModifierGroup, "sortOrder"> & { sortOrder?: number },
+    productIds: string[],
+    /** Id opsi yang status habis/tersedianya diubah pengguna (termasuk opsi baru). */
+    availabilityChanged: Iterable<string> = [],
+  ) => {
     const current = loadModifierGroups();
     const existing = current.find((group) => group.id === input.id);
     const maxOrder = current.reduce((max, group) => Math.max(max, group.sortOrder), 0);
@@ -100,7 +126,7 @@ export function useModifierGroups() {
     });
     if (productsChanged) saveInventoryProducts(nextProducts);
 
-    enqueueGroupUpsert(group, [...wanted]);
+    enqueueGroupUpsert(group, [...wanted], new Set(availabilityChanged));
     triggerSync();
     return group;
   };
@@ -122,8 +148,8 @@ export function useModifierGroups() {
     });
 
     saveModifierGroups(next);
-    // Tanpa productIds: urutan saja, keanggotaan produk tidak diubah.
-    for (const group of changed) enqueueGroupUpsert(group);
+    // Upsert khusus urutan: opsi & keanggotaan produk tidak ikut dikirim.
+    for (const group of changed) enqueueGroupOrder(group);
     triggerSync();
   };
 

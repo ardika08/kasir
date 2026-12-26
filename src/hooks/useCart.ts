@@ -162,7 +162,26 @@ export function useCart(products: Product[]) {
    * Ubah pilihan & qty satu baris. Bila hasilnya sama dengan baris lain, keduanya
    * digabung (qty dijumlah, diskon baris tujuan dipertahankan).
    */
-  const updateLineModifiers = (lineKey: string, modifiers: SelectedModifier[], qty: number) => {
+  /**
+   * Ubah pilihan & qty sebuah baris. Bila hasilnya sama dengan baris lain, qty digabung
+   * ke baris tujuan: diskon & harga baris tujuan dipertahankan, diskon baris yang diubah
+   * dilepas. Mengembalikan info penggabungan (dari isi keranjang saat dipanggil) agar
+   * pemanggil bisa memberi tahu kasir.
+   */
+  const updateLineModifiers = (
+    lineKey: string,
+    modifiers: SelectedModifier[],
+    qty: number,
+  ): { merged: boolean; droppedDiscount: boolean; priceChanged: boolean } => {
+    const source = lines.find((line) => cartLineKey(line) === lineKey);
+    const targetKey = source ? lineKeyFor(source.product.id, modifiers) : lineKey;
+    const target =
+      source && targetKey !== lineKey ? lines.find((line) => cartLineKey(line) === targetKey) : undefined;
+    const info = {
+      merged: Boolean(target),
+      droppedDiscount: Boolean(target && source?.discount),
+      priceChanged: Boolean(target && source && target.product.price !== source.product.price),
+    };
     setLines((current) => {
       const index = current.findIndex((line) => cartLineKey(line) === lineKey);
       if (index === -1) return current;
@@ -191,6 +210,7 @@ export function useCart(products: Product[]) {
       const next = clampLineDiscount(withModifiers({ ...line, qty: nextQty }, modifiers));
       return current.map((candidate, position) => (position === index ? next : candidate));
     });
+    return info;
   };
 
   /** Pulihkan seluruh isi keranjang (dipakai untuk undo kosongkan / hapus baris). */

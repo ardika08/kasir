@@ -87,6 +87,8 @@ export function availableOptions(group: ModifierGroup): ModifierOption[] {
 export type SelectionIssue = {
   groupId: string;
   message: string;
+  /** unavailable = opsi tersedia kurang dari minimal (server menolak item). */
+  kind: "unavailable" | "min" | "max";
 };
 
 /**
@@ -105,9 +107,11 @@ export function validateSelection(
     const min = Math.min(group.minSelect, max);
     const count = group.options.filter((option) => selected.has(option.id)).length;
 
-    if (min > 0 && availableOptions(group).length === 0 && count === 0) {
+    // Sama dengan server: opsi tersedia < min_select → item ditolak.
+    if (min > 0 && availableOptions(group).length < min && count < min) {
       issues.push({
         groupId: group.id,
+        kind: "unavailable",
         message: `Pilihan "${group.name}" untuk ${productName} sedang tidak tersedia.`,
       });
       continue;
@@ -115,11 +119,12 @@ export function validateSelection(
     if (count < min) {
       issues.push({
         groupId: group.id,
+        kind: "min",
         message:
           min === 1 ? `Pilih ${group.name} dulu.` : `Pilih minimal ${min} untuk "${group.name}".`,
       });
     } else if (count > max) {
-      issues.push({ groupId: group.id, message: `Maksimal ${max} pilihan untuk "${group.name}".` });
+      issues.push({ groupId: group.id, kind: "max", message: `Maksimal ${max} pilihan untuk "${group.name}".` });
     }
   }
 
@@ -162,6 +167,15 @@ export function buildSelection(groups: ModifierGroup[], selected: ReadonlySet<st
 }
 
 /** Bersihkan snapshot dari penyimpanan/API (camelCase atau snake_case). */
+/**
+ * Snapshot pilihan yang sah untuk dihitung & dikirim: punya id opsi DAN id grup.
+ * Satu filter untuk total lokal (`sanitizeModifiers`) dan payload (`toApiModifiers`)
+ * agar total di perangkat sama dengan yang dihitung server.
+ */
+export function isValidModifier(modifier: Pick<SelectedModifier, "optionId" | "groupId">): boolean {
+  return modifier.optionId !== "" && modifier.groupId !== "";
+}
+
 export function sanitizeModifiers(raw: unknown): SelectedModifier[] {
   if (!Array.isArray(raw)) return [];
   const result: SelectedModifier[] = [];
@@ -171,12 +185,13 @@ export function sanitizeModifiers(raw: unknown): SelectedModifier[] {
     if (!entry || typeof entry !== "object") continue;
     const record = entry as Record<string, unknown>;
     const optionId = String(record.optionId ?? record.option_id ?? "");
-    if (optionId === "" || seen.has(optionId)) continue;
+    const groupId = String(record.groupId ?? record.group_id ?? "");
+    if (!isValidModifier({ optionId, groupId }) || seen.has(optionId)) continue;
     seen.add(optionId);
     const price = Number(record.price);
     result.push({
       optionId,
-      groupId: String(record.groupId ?? record.group_id ?? ""),
+      groupId,
       groupName: String(record.groupName ?? record.group_name ?? ""),
       optionName: String(record.optionName ?? record.option_name ?? "Pilihan"),
       price: Number.isFinite(price) && price > 0 ? Math.round(price) : 0,
@@ -189,7 +204,7 @@ export function sanitizeModifiers(raw: unknown): SelectedModifier[] {
 /** Payload API item (`modifiers[]`) dengan snapshot lengkap untuk sinkron offline. */
 export function toApiModifiers(modifiers: SelectedModifier[] | undefined | null) {
   return (modifiers ?? [])
-    .filter((modifier) => modifier.optionId !== "" && modifier.groupId !== "")
+    .filter(isValidModifier)
     .map((modifier) => ({
       option_id: modifier.optionId,
       group_id: modifier.groupId,
@@ -197,6 +212,45 @@ export function toApiModifiers(modifiers: SelectedModifier[] | undefined | null)
       group_name: modifier.groupName.slice(0, 80),
       price: Math.max(0, modifier.price),
     }));
+}
+
+/** Bentuk grup dari API (admin, `/sync/pull`, atau katalog publik). */
+export type ApiModifierGroupShape = {
+  id: string;
+  name: string;
+  min_select: number | string | null | undefined;
+  max_select: number | string | null | undefined;
+  sort_order?: number | string | null;
+  options?: Array<{
+    id: string;
+    name: string;
+    price: number | string | null | undefined;
+    is_available?: boolean | null;
+    sort_order?: number | string | null;
+  }> | null;
+};
+
+/** Satu pemetaan grup API → bentuk aplikasi (dipakai kasir & katalog publik). */
+export function modifierGroupFromApiShape(api: ApiModifierGroupShape): ModifierGroup {
+  const maxSelect = Math.max(1, Math.round(Number(api.max_select) || 1));
+  return {
+    id: api.id,
+    name: api.name,
+    minSelect: Math.min(maxSelect, Math.max(0, Math.round(Number(api.min_select) || 0))),
+    maxSelect,
+    sortOrder: Number(api.sort_order) || 0,
+    options: sortModifierOptions(
+      (api.options ?? [])
+        .filter((option) => option && typeof option.id === "string")
+        .map((option, index) => ({
+          id: option.id,
+          name: option.name,
+          price: Math.max(0, Math.round(Number(option.price) || 0)),
+          isAvailable: option.is_available !== false,
+          sortOrder: Number.isFinite(Number(option.sort_order)) ? Number(option.sort_order) : index + 1,
+        })),
+    ),
+  };
 }
 
 /** Grup aktif milik produk, urut sesuai urutan di produk. Grup tanpa opsi dilewati. */

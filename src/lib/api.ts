@@ -130,14 +130,17 @@ export type ApiItemModifier = {
 export type SyncPushModifierGroup = {
   id: string;
   name: string;
-  min_select: number;
-  max_select: number;
+  /** Absen = tidak diubah (upsert khusus urutan tidak mengirimnya). */
+  min_select?: number;
+  max_select?: number;
   sort_order?: number;
+  /** Dikirim = sinkron penuh opsi; absen = opsi tidak diubah. */
   options?: Array<{
     id: string;
     name: string;
     price: number;
-    is_available: boolean;
+    /** Absen = server mempertahankan status opsi lama (opsi baru: tersedia). */
+    is_available?: boolean;
     sort_order: number;
   }>;
   product_ids?: string[];

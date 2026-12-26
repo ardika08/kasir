@@ -35,7 +35,15 @@ import Switch from "../ui/Switch";
 type ModifierGroupManagerModalProps = {
   groups: ModifierGroup[];
   products: InventoryProduct[];
-  onSave: (group: ModifierGroup, productIds: string[]) => void;
+  /**
+   * `sortOrder` undefined = grup baru (server/perangkat menaruhnya paling akhir).
+   * `availabilityChanged` = id opsi yang status habis/tersedianya diubah pengguna atau opsi baru.
+   */
+  onSave: (
+    group: Omit<ModifierGroup, "sortOrder"> & { sortOrder?: number },
+    productIds: string[],
+    availabilityChanged: string[],
+  ) => void;
   onMove: (groupId: string, direction: "up" | "down") => void;
   onDelete: (groupId: string) => void;
   onClose: () => void;
@@ -57,6 +65,8 @@ type Draft = {
   maxSelect: string;
   options: DraftOption[];
   productIds: string[];
+  /** Status tersedia tiap opsi saat editor dibuka (opsi baru tidak ada di sini). */
+  initialAvailability: Record<string, boolean>;
 };
 
 type DraftErrors = {
@@ -83,6 +93,7 @@ function draftFromGroup(group: ModifierGroup | null, products: InventoryProduct[
       maxSelect: "1",
       options: [newOption()],
       productIds: [],
+      initialAvailability: {},
     };
   }
   return {
@@ -101,6 +112,7 @@ function draftFromGroup(group: ModifierGroup | null, products: InventoryProduct[
     productIds: products
       .filter((product) => product.modifierGroupIds?.includes(group.id))
       .map((product) => product.id),
+    initialAvailability: Object.fromEntries(group.options.map((option) => [option.id, option.isAvailable])),
   };
 }
 
@@ -304,12 +316,13 @@ export default function ModifierGroupManagerModal({
     const max = parseIntField(draft.maxSelect);
     const min = draft.required ? parseIntField(draft.minSelect) : 0;
     const existing = groups.find((group) => group.id === draft.id);
-    const group: ModifierGroup = {
+    const group: Omit<ModifierGroup, "sortOrder"> & { sortOrder?: number } = {
       id: draft.id,
       name: draft.name.trim(),
       minSelect: min,
       maxSelect: max,
-      sortOrder: existing?.sortOrder ?? 0,
+      // Grup baru: undefined → urutan terakhir (maxOrder + 1).
+      sortOrder: existing?.sortOrder,
       options: draft.options.map((option, index) => ({
         id: option.id,
         name: option.name.trim(),
@@ -318,7 +331,12 @@ export default function ModifierGroupManagerModal({
         sortOrder: index + 1,
       })),
     };
-    onSave(group, draft.productIds);
+    // Hanya opsi baru atau yang statusnya diubah di editor yang mengirim is_available;
+    // opsi lain mempertahankan status terkini di server (mis. ditandai habis kasir lain).
+    const availabilityChanged = draft.options
+      .filter((option) => draft.initialAvailability[option.id] !== option.isAvailable)
+      .map((option) => option.id);
+    onSave(group, draft.productIds, availabilityChanged);
     setStatus(`Grup ${group.name} disimpan.`);
     setDraft(null);
     setErrors(null);

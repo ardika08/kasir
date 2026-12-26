@@ -6,6 +6,7 @@ import {
   type ModifierOption,
 } from "../data/modifiers";
 import type { ApiModifierGroup } from "./api";
+import { modifierGroupFromApiShape } from "./modifiers";
 import { readStorage, resolveStorageKey, usesSampleCatalogFallback, writeStorage } from "./storage";
 import { stableUuidFromString } from "./uuid";
 
@@ -121,30 +122,14 @@ export function patchModifierOption(optionId: string, patch: Partial<ModifierOpt
 }
 
 export function modifierGroupFromApi(api: ApiModifierGroup): ModifierGroup {
-  const maxSelect = Math.max(1, Math.round(Number(api.max_select) || 1));
-  return {
-    id: api.id,
-    name: api.name,
-    minSelect: Math.min(maxSelect, Math.max(0, Math.round(Number(api.min_select) || 0))),
-    maxSelect,
-    sortOrder: Number(api.sort_order) || 0,
-    options: sortModifierOptions(
-      (api.options ?? [])
-        .filter((option) => option && typeof option.id === "string")
-        .map((option, index) => ({
-          id: option.id,
-          name: option.name,
-          price: Math.max(0, Math.round(Number(option.price) || 0)),
-          isAvailable: option.is_available !== false,
-          sortOrder: Number.isFinite(Number(option.sort_order)) ? Number(option.sort_order) : index + 1,
-        })),
-    ),
-  };
+  return modifierGroupFromApiShape(api);
 }
 
 export type PendingModifierState = {
   pendingGroupUpserts: Set<string>;
   pendingGroupDeletes: Set<string>;
+  /** Upsert khusus urutan yang belum terkirim: urutan lokal menang, data lain dari server. */
+  pendingGroupOrders?: Map<string, number>;
 };
 
 /**
@@ -174,7 +159,9 @@ export function applyPulledModifierGroups(
       continue;
     }
     if (api.deleted_at || deleted.has(api.id)) continue;
-    output.set(api.id, modifierGroupFromApi(api));
+    const group = modifierGroupFromApi(api);
+    const localOrder = state.pendingGroupOrders?.get(api.id);
+    output.set(api.id, localOrder === undefined ? group : { ...group, sortOrder: localOrder });
   }
 
   for (const local of existing) {

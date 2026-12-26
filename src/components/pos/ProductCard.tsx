@@ -1,3 +1,4 @@
+import { memo } from "react";
 import type { Product } from "../../data/mock";
 import { productStockStatus } from "../../data/inventory";
 import { allowsDecimalQty } from "../../lib/cart";
@@ -15,7 +16,7 @@ type ProductCardProps = {
  * Satu sel produk di buku kas: nama, kode, harga bertinta biru. Sel dibatasi
  * garis rambut oleh grid induknya, tanpa kartu atau bayangan.
  */
-export default function ProductCard({ product, quantity, hasModifiers = false, onAdd }: ProductCardProps) {
+function ProductCard({ product, quantity, hasModifiers = false, onAdd }: ProductCardProps) {
   const soldOut = product.stock <= 0;
   const lowStock = productStockStatus(product) === "low";
   const decimalUnit = allowsDecimalQty(product.unit);
@@ -101,3 +102,6 @@ export default function ProductCard({ product, quantity, hasModifiers = false, o
     </button>
   );
 }
+
+/** Memo: kartu hanya dirender ulang bila produk, qty, status topping, atau onAdd berubah. */
+export default memo(ProductCard);

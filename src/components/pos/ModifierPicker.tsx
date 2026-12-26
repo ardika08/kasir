@@ -30,6 +30,7 @@ import {
   validateSelection,
 } from "../../lib/modifiers";
 import { lockBodyScroll } from "../../lib/scroll-lock";
+import { ApiError } from "../../lib/api";
 
 export type ModifierAvailabilityControl = {
   online: boolean;
@@ -58,6 +59,10 @@ type ModifierPickerProps = {
 };
 
 const DESKTOP_QUERY = "(min-width: 768px)";
+/** Jeda antar tombol (ms) di bawah ini = ketikan mesin (scanner barcode USB). */
+const BURST_GAP_MS = 40;
+/** Setelah burst terdeteksi, ketikan berikutnya diabaikan selama jendela ini. */
+const BURST_HOLD_MS = 150;
 const PANEL_WIDTH = 380;
 const VIEWPORT_MARGIN = 8;
 
@@ -120,7 +125,11 @@ export default function ModifierPicker({
   const safeMax = Math.max(0, maxQty);
   const [qty, setQty] = useState(() => normalizeQty(Math.min(Math.max(initialQty, 0), safeMax), unit) || Math.min(1, safeMax));
   const [qtyDraft, setQtyDraft] = useState(() => formatNumber(qty, decimal ? 2 : 0));
-  const [qtyNotice, setQtyNotice] = useState<string | null>(null);
+  // Qty pengali (mis. "24*kopi") dipotong stok: beri tahu kasir sejak panel dibuka.
+  const [qtyNotice, setQtyNotice] = useState<string | null>(() =>
+    initialQty > safeMax ? `Stok tersisa ${formatNumber(safeMax, 2)} ${unit}.` : null,
+  );
+  const [scanHint, setScanHint] = useState(false);
   const [showIssues, setShowIssues] = useState(false);
   const [manageMode, setManageMode] = useState(false);
   const [busyOption, setBusyOption] = useState<string | null>(null);
@@ -172,6 +181,20 @@ export default function ModifierPicker({
       const count = group.options.filter((option) => selected.has(option.id)).length + extra;
       return count < Math.min(group.minSelect, effectiveMax(group)) || count > effectiveMax(group);
     });
+    // Snapshot lama + pilihan baru melebihi batas grup (mis. grup pilih-1).
+    for (const group of groups) {
+      const extra = orphanCounts.get(group.id) ?? 0;
+      if (extra === 0 || base.some((issue) => issue.groupId === group.id)) continue;
+      const count = group.options.filter((option) => selected.has(option.id)).length + extra;
+      if (count > effectiveMax(group)) {
+        base.push({
+          groupId: group.id,
+          kind: "max",
+          message: `Pilihan "${group.name}" maksimal ${effectiveMax(group)}. Lepas pilihan sebelumnya.`,
+        });
+      }
+    }
+    return base;
   }, [groups, selected, productName, orphanCounts]);
 
   const selection = useMemo(() => [...buildSelection(groups, selected), ...orphans], [groups, selected, orphans]);
@@ -296,6 +319,11 @@ export default function ModifierPicker({
   /* ---------- aksi ---------- */
   const toggleOption = (group: ModifierGroup, optionId: string) => {
     setShowIssues(false);
+    const groupOrphans = orphanCounts.get(group.id) ?? 0;
+    if (isSingleChoice(group) && groupOrphans > 0 && !selected.has(optionId)) {
+      // Pilih-1: pilihan baru menggantikan snapshot lama di grup yang sama.
+      setOrphans((current) => current.filter((orphan) => orphan.groupId !== group.id));
+    }
     setSelected((current) => {
       const next = new Set(current);
       if (isSingleChoice(group)) {
@@ -309,7 +337,7 @@ export default function ModifierPicker({
         next.delete(optionId);
         return next;
       }
-      const count = group.options.filter((option) => next.has(option.id)).length;
+      const count = group.options.filter((option) => next.has(option.id)).length + groupOrphans;
       if (count >= effectiveMax(group)) return current;
       next.add(optionId);
       return next;
@@ -362,6 +390,54 @@ export default function ModifierPicker({
     onSubmit(selection, finalQty);
   };
 
+  /* ---------- scanner USB / ketikan beruntun ---------- */
+  const keyTiming = useRef({ last: 0, burstUntil: 0 });
+  const pendingDigit = useRef<number | null>(null);
+  const scanHintTimer = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (pendingDigit.current !== null) window.clearTimeout(pendingDigit.current);
+      if (scanHintTimer.current !== null) window.clearTimeout(scanHintTimer.current);
+    },
+    [],
+  );
+
+  /**
+   * Scanner barcode mengetik digit + Enter sangat cepat (< 40 ms per tombol). Saat panel
+   * terbuka, ketikan seperti itu tidak boleh mengubah pilihan atau menekan tombol utama
+   * (menambah barang yang salah); tampilkan petunjuk agar kasir menyelesaikan pilihan.
+   */
+  const handleKeyCapture = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key.length !== 1 && event.key !== "Enter") return;
+    const now = performance.now();
+    const timing = keyTiming.current;
+    const gap = now - timing.last;
+    timing.last = now;
+    if (gap < BURST_GAP_MS) {
+      timing.burstUntil = now + BURST_HOLD_MS;
+      if (pendingDigit.current !== null) {
+        window.clearTimeout(pendingDigit.current);
+        pendingDigit.current = null;
+      }
+      // Karakter pertama burst yang sempat masuk ke kolom qty dibatalkan.
+      setQtyDraft(formatNumber(qty, decimal ? 2 : 0));
+      setScanHint(true);
+      if (scanHintTimer.current !== null) window.clearTimeout(scanHintTimer.current);
+      scanHintTimer.current = window.setTimeout(() => setScanHint(false), 4000);
+    }
+    if (now < timing.burstUntil) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    // Tombol ditahan (auto-repeat) tidak memilih opsi berulang / menambah berkali-kali.
+    if (event.repeat && (/^[0-9]$/.test(event.key) || event.key === "Enter")) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
+
   const handlePanelKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement;
     if (event.key === "Enter" && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) {
@@ -382,10 +458,17 @@ export default function ModifierPicker({
       const option = group?.options[Number(event.key) - 1];
       if (group && option && (option.isAvailable || selected.has(option.id))) {
         event.preventDefault();
-        toggleOption(group, option.id);
-        container
-          ?.querySelector<HTMLInputElement>(`input[data-option="${option.id}"]`)
-          ?.focus();
+        // Ditunda sebentar: bila tombol berikutnya datang < 40 ms (scanner), dibatalkan.
+        const pressedAt = keyTiming.current.last;
+        if (pendingDigit.current !== null) window.clearTimeout(pendingDigit.current);
+        pendingDigit.current = window.setTimeout(() => {
+          pendingDigit.current = null;
+          if (keyTiming.current.last !== pressedAt) return;
+          toggleOption(group, option.id);
+          container
+            ?.querySelector<HTMLInputElement>(`input[data-option="${option.id}"]`)
+            ?.focus();
+        }, BURST_GAP_MS + 10);
       }
     }
   };
@@ -400,15 +483,20 @@ export default function ModifierPicker({
     setAvailabilityError(null);
     try {
       await availability.onToggle(optionId, next);
-    } catch {
-      setAvailabilityError("Gagal menyimpan. Periksa koneksi lalu coba lagi.");
+    } catch (error) {
+      setAvailabilityError(
+        error instanceof ApiError && error.kind !== "offline" && error.kind !== "network" && error.message
+          ? error.message
+          : "Gagal menyimpan. Periksa koneksi lalu coba lagi.",
+      );
     } finally {
       setBusyOption(null);
     }
   };
 
-  const visibleIssues = showIssues ? issues : issues.filter((issue) => issue.message.includes("tidak tersedia"));
-  const pendingRequired = issues.filter((issue) => !issue.message.includes("tidak tersedia"));
+  // Masalah "tidak tersedia" & kelebihan pilihan selalu tampil; "belum dipilih" setelah mencoba.
+  const visibleIssues = showIssues ? issues : issues.filter((issue) => issue.kind !== "min");
+  const pendingRequired = issues.filter((issue) => issue.kind === "min");
 
   const panelClass = desktop
     ? [
@@ -434,6 +522,7 @@ export default function ModifierPicker({
         aria-modal="true"
         aria-labelledby={titleId}
         style={desktop ? style : undefined}
+        onKeyDownCapture={handleKeyCapture}
         onKeyDown={handlePanelKeyDown}
         className={panelClass}
       >
@@ -723,6 +812,11 @@ export default function ModifierPicker({
                 </p>
               )}
 
+              {scanHint && (
+                <p className="mt-2 text-[13px] font-semibold text-warning" role="status">
+                  Selesaikan pilihan topping dulu. Hasil scan diabaikan.
+                </p>
+              )}
               <p className="mt-2 min-h-[1.25rem] text-[13px] leading-snug text-muted" aria-live="polite">
                 {pendingRequired.length > 0
                   ? `Belum dipilih: ${pendingRequired

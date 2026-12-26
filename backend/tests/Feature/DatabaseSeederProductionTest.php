@@ -37,4 +37,17 @@ class DatabaseSeederProductionTest extends TestCase
         $this->assertDatabaseCount('users', 4);
         $this->assertDatabaseCount('products', 12);
     }
+
+    public function test_demo_seeder_sets_catalog_slug_idempotently(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $slug = Store::query()->findOrFail(DatabaseSeeder::STORE_ID)->catalog_slug;
+        $this->assertSame('warung-sinar-jaya', $slug);
+        $this->getJson("/api/catalog/{$slug}")->assertOk();
+
+        // Seeder dijalankan ulang: slug tidak berubah (tidak jadi "-2").
+        $this->seed(DatabaseSeeder::class);
+        $this->assertSame($slug, Store::query()->findOrFail(DatabaseSeeder::STORE_ID)->catalog_slug);
+    }
 }
