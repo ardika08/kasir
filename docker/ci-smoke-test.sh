@@ -31,6 +31,30 @@ fail() {
 }
 ok() { echo "OK   $*"; }
 
+# wait_log <pesan-gagal> <pola-ERE> [opsi docker logs ...]
+# Membaca `docker logs` berulang (maks 10 detik, interval 1 detik) sampai pola
+# muncul. Output ditampung ke file lalu di-grep — JANGAN pipe `docker logs` ke
+# `grep -q`: dengan `set -o pipefail`, grep -q berhenti setelah menemukan pola,
+# docker logs menerima SIGPIPE (exit 141), dan pipeline dianggap gagal padahal
+# polanya ada di log.
+wait_log() {
+    local msg="$1" pattern="$2"
+    shift 2
+    local log="$TMP/wait.log" i
+    for i in $(seq 1 10); do
+        docker logs "$@" "$C" >"$log" 2>&1 || true
+        if grep -qiE -- "$pattern" "$log"; then
+            return 0
+        fi
+        if [ "$i" -lt 10 ]; then sleep 1; fi
+    done
+    echo "----- cuplikan log relevan (pola: $pattern) -----"
+    grep -iE -- "$pattern|migrat|error|entrypoint|\"(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) |client: " "$log" 2>/dev/null | tail -n 60 || true
+    echo "----- akhir docker logs (40 baris) -----"
+    tail -n 40 "$log" 2>/dev/null || true
+    fail "$msg"
+}
+
 # req <curl-args...> -> mencetak kode HTTP; header di $H, body di $B.
 req() { curl -sS -o "$B" -D "$H" -w '%{http_code}' --max-time 20 "$@"; }
 has_header() { grep -qiE "^$1" "$H"; }
@@ -58,7 +82,7 @@ restart_count() { docker inspect -f '{{.RestartCount}}' "$C"; }
 
 echo "== 1. Start & healthcheck"
 wait_healthy
-docker logs "$C" 2>&1 | grep -qi 'Running migrations' || fail "log start pertama tidak memuat 'Running migrations'"
+wait_log "log start pertama tidak memuat 'Running migrations'" 'Running migrations'
 ok "migrasi dijalankan saat start pertama"
 
 echo "== 2. Isi container"
@@ -197,7 +221,7 @@ auth_checks
 ok "/api/auth/me + /api/sync/pull 200 (terautentikasi)"
 
 echo "== 8. IP asli dari CF-Connecting-IP"
-docker logs "$C" 2>/dev/null | grep -q '^203\.0\.113\.77 ' || fail "access log tidak memakai IP dari CF-Connecting-IP"
+wait_log "access log tidak memakai IP dari CF-Connecting-IP" '^203\.0\.113\.77 '
 ok "Nginx memakai CF-Connecting-IP sebagai IP klien"
 
 echo "== 9. Restart bersih (migrasi tidak diulang, data tetap)"
@@ -205,7 +229,7 @@ since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 docker restart "$C" >/dev/null
 sleep 3
 wait_healthy
-docker logs --since "$since" "$C" 2>&1 | grep -qi 'Nothing to migrate' || fail "setelah restart, migrasi tidak melaporkan 'Nothing to migrate'"
+wait_log "setelah restart, migrasi tidak melaporkan 'Nothing to migrate'" 'Nothing to migrate' --since "$since"
 code="$(req "$BASE/up")"; expect_code "$code" 200 "/up setelah restart"
 auth_checks
 ok "restart bersih, token & data tetap"
