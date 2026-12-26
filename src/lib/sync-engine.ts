@@ -52,12 +52,13 @@ import {
   loadSyncQueue,
   markSyncItemFailed,
   addFailedModifierGroup,
+  computeQueueHolds,
   failedModifierGroupIndex,
-  modifierGroupHoldFor,
   modifierGroupIdOf,
   queueBillId,
   removeOlderFailedModifierGroupUpserts,
   removeSyncItem,
+  type QueueHold,
   type SyncQueueItem,
 } from "./sync-queue";
 import {
@@ -133,8 +134,38 @@ function requestSyncRun(): void {
   void runSyncCycle();
 }
 
+function isCategoryWaiting(item: SyncQueueItem): boolean {
+  return (
+    (item.type === "category_upsert" || item.type === "category_delete") &&
+    !isCategoryServerReady()
+  );
+}
+
+function queueHolds(queue: SyncQueueItem[]): Map<string, QueueHold> {
+  const pending = queue.filter((item) => item.status !== "failed");
+  return computeQueueHolds(pending, failedModifierGroupIndex(queue));
+}
+
+/**
+ * Masih ada item yang benar-benar bisa dikirim sekarang? Item yang tertahan
+ * (menunggu grup topping gagal / FIFO Open Bill / migrasi kategori) tidak
+ * memicu polling cepat; cukup dicoba lagi pada interval normal atau pemicu lain.
+ */
 function hasRetryablePending(): boolean {
-  return loadSyncQueue().some((item) => item.status !== "failed");
+  const queue = loadSyncQueue();
+  const pending = queue.filter((item) => item.status !== "failed");
+  if (pending.length === 0) return false;
+  const holds = queueHolds(queue);
+  return pending.some((item) => !holds.has(item.id) && !isCategoryWaiting(item));
+}
+
+/** Masih ada item yang tertahan (menunggu grup gagal, FIFO Open Bill, atau kategori)? */
+function hasHeldPending(): boolean {
+  const queue = loadSyncQueue();
+  const pending = queue.filter((item) => item.status !== "failed");
+  if (pending.length === 0) return false;
+  const holds = queueHolds(queue);
+  return pending.some((item) => holds.has(item.id) || isCategoryWaiting(item));
 }
 
 export { stableUuidFromString };
@@ -1017,11 +1048,25 @@ async function pushQueue(): Promise<boolean> {
   // Antrean dikirim berurutan (FIFO), jadi upsert grup selalu terkirim lebih dulu
   // daripada transaksi yang dibuat sesudahnya dalam siklus yang sama.
   let failedGroups = failedModifierGroupIndex(queue);
+  // Satu sumber penahanan (grup gagal + FIFO Open Bill); dihitung ulang setiap
+  // failedGroups berubah di dalam siklus ini.
+  let holds = computeQueueHolds(items, failedGroups);
   // Sekali satu item Open Bill ditahan, semua item sesudahnya untuk bill yang sama
   // ikut ditahan agar urutan upsert → delete/transaksi tidak terpecah.
   const heldBillIds = new Set<string>();
+  const refreshHolds = (fromIndex = 0) => {
+    const remaining = items.slice(fromIndex);
+    holds = computeQueueHolds(remaining, failedGroups);
+    for (const candidate of remaining) {
+      if (!holds.has(candidate.id)) continue;
+      const heldBillId = queueBillId(candidate);
+      if (heldBillId) heldBillIds.add(heldBillId);
+    }
+  };
+  refreshHolds();
 
-  for (const item of items) {
+  for (let index = 0; index < items.length; index += 1) {
+    const item = items[index];
     // Request tidak lagi membawa store_id: server memakai toko dari token. Bila akun
     // berganti (mis. daftar toko baru) di tengah siklus, berhenti sebelum antrean toko
     // lama terkirim dengan token toko baru.
@@ -1034,11 +1079,7 @@ async function pushQueue(): Promise<boolean> {
       continue;
     }
     const billId = queueBillId(item);
-    if (billId && heldBillIds.has(billId)) {
-      // Tetap pending; SyncFailedDialog menjelaskan keterkaitannya.
-      continue;
-    }
-    if (modifierGroupHoldFor(item, failedGroups)) {
+    if ((billId && heldBillIds.has(billId)) || holds.has(item.id)) {
       // Tetap pending; SyncFailedDialog menjelaskan keterkaitannya.
       if (billId) heldBillIds.add(billId);
       continue;
@@ -1049,7 +1090,10 @@ async function pushQueue(): Promise<boolean> {
     } catch (error) {
       const message = error instanceof Error ? error.message : "Payload tidak valid.";
       markSyncItemFailed(item.id, message);
-      if (item.type === "modifier_group_upsert") addFailedModifierGroup(failedGroups, item, message);
+      if (item.type === "modifier_group_upsert") {
+        addFailedModifierGroup(failedGroups, item, message);
+        refreshHolds(index + 1);
+      }
       continue;
     }
 
@@ -1072,6 +1116,7 @@ async function pushQueue(): Promise<boolean> {
         if (payload.orderOnly !== true && groupId) {
           if (removeOlderFailedModifierGroupUpserts(groupId, item)) {
             failedGroups = failedModifierGroupIndex(loadSyncQueue());
+            refreshHolds(index + 1);
           }
         }
         pushedAny = true;
@@ -1095,6 +1140,7 @@ async function pushQueue(): Promise<boolean> {
         markSyncItemFailed(item.id, validationMessage(error));
         if (item.type === "modifier_group_upsert") {
           addFailedModifierGroup(failedGroups, item, validationMessage(error));
+          refreshHolds(index + 1);
         }
         continue;
       }
@@ -1151,7 +1197,11 @@ async function runSyncCycle(): Promise<void> {
         throw pullError;
       }
 
-      backoffMs = INITIAL_BACKOFF_MS;
+      // Item tertahan tidak boleh memicu polling cepat: biarkan backoff apa adanya
+      // (dan interval normal 15 detik yang mencoba lagi) sampai ada yang terkirim.
+      if (pushed || !hasHeldPending()) {
+        backoffMs = INITIAL_BACKOFF_MS;
+      }
     } catch (error) {
       const authStopped =
         error instanceof ApiError &&

@@ -245,6 +245,8 @@ export function hasNewerModifierGroupUpsert(
   if (index === -1) return false;
   return items.slice(index + 1).some((candidate) => {
     if (candidate.type !== "modifier_group_upsert") return false;
+    // Versi baru yang juga gagal tidak akan terkirim otomatis: jangan janjikan itu.
+    if (candidate.status === "failed") return false;
     if (record(candidate.payload).orderOnly === true) return false;
     return modifierGroupIdOf(candidate) === groupId;
   });

@@ -1080,9 +1080,9 @@ class SyncService
     /**
      * Grup pilihan dari perangkat (tanpa product_ids; diterapkan setelah produk).
      *
-     * Payload hanya `id` + `sort_order` (tanpa name/options/min/max/product_ids) adalah
-     * upsert khusus urutan: hanya mengubah sort_order grup yang masih aktif. Grup yang
-     * tidak ada / sudah dihapus dibalas `missing` tanpa dibuat atau dipulihkan.
+     * Payload hanya `id` + `sort_order` (tanpa name/options/min/max/product_ids/is_sample)
+     * adalah upsert khusus urutan: hanya mengubah sort_order grup yang masih aktif. Grup
+     * yang tidak ada / sudah dihapus dibalas `missing` tanpa dibuat atau dipulihkan.
      *
      * @param  array<string, mixed>  $payload
      * @return array{0: array{id: string, status: string}, 1: ?ModifierGroup}
@@ -1102,7 +1102,8 @@ class SyncService
             && ! array_key_exists('options', $payload)
             && ! array_key_exists('min_select', $payload)
             && ! array_key_exists('max_select', $payload)
-            && ! array_key_exists('product_ids', $payload);
+            && ! array_key_exists('product_ids', $payload)
+            && ! array_key_exists('is_sample', $payload);
 
         if ($orderOnly) {
             if ($existing === null || $existing->trashed()) {

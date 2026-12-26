@@ -375,6 +375,22 @@ class SyncModifierTest extends TestCase
         $this->assertDatabaseMissing('modifier_groups', ['id' => $groupId]);
     }
 
+    public function test_payload_with_is_sample_is_full_upsert_and_requires_name(): void
+    {
+        $this->authenticate($this->storeId);
+        $groupId = (string) Str::uuid();
+
+        $this->postJson('/api/sync/push', [
+            'modifier_groups' => [[
+                'id' => $groupId,
+                'is_sample' => true,
+                'sort_order' => 2,
+            ]],
+        ])->assertUnprocessable()->assertJsonValidationErrors(['modifier_groups.0.name']);
+
+        $this->assertDatabaseMissing('modifier_groups', ['id' => $groupId]);
+    }
+
     public function test_full_sync_without_name_for_new_group_is_rejected(): void
     {
         $this->authenticate($this->storeId);

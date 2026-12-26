@@ -418,12 +418,13 @@ export default function ModifierPicker({
    * terbuka, ketikan seperti itu tidak boleh mengubah pilihan atau menekan tombol utama
    * (menambah barang yang salah); tampilkan petunjuk agar kasir menyelesaikan pilihan.
    * Kolom qty dikecualikan dari reset burst agar ketikan cepat manusia tetap terbaca;
-   * hanya rangkaian ≥ 6 karakter cepat yang diakhiri Enter (≤ 150 ms) yang dianggap scan.
+   * hanya rangkaian ≥ 6 karakter cepat yang diakhiri Enter/Tab (≤ 150 ms) yang dianggap scan.
    */
   const handleKeyCapture = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.key.length !== 1 && event.key !== "Enter") return;
     const isEnter = event.key === "Enter";
+    const isTab = event.key === "Tab";
+    if (event.key.length !== 1 && !isEnter && !isTab) return;
     // Tombol ditahan (auto-repeat) tidak memilih opsi berulang / menambah berkali-kali.
     if (event.repeat && (/^[0-9]$/.test(event.key) || isEnter)) {
       event.preventDefault();
@@ -436,7 +437,8 @@ export default function ModifierPicker({
     const timing = keyTiming.current;
     const gap = now - timing.last;
 
-    if (isEnter) {
+    if (isEnter || isTab) {
+      // Scanner barcode bisa diakhiri Enter atau Tab: perlakukan sama untuk deteksi burst.
       const scannerBurst = gap <= BURST_HOLD_MS && timing.fastRun >= 6;
       timing.last = now;
       timing.fastRun = 0;
@@ -447,6 +449,11 @@ export default function ModifierPicker({
         showScanHint();
         event.preventDefault();
         event.stopPropagation();
+        return;
+      }
+      if (isTab) {
+        // Tab biasa tetap berpindah fokus seperti semula.
+        timing.burstUntil = 0;
         return;
       }
       // Enter setelah digit opsi tertunda: eksekusi digitnya, jangan dibatalkan diam-diam.
@@ -469,7 +476,7 @@ export default function ModifierPicker({
     timing.last = now;
 
     if (inQty) {
-      // Kolom qty: ketikan cepat manusia tetap masuk; burst scanner baru dikenali saat Enter.
+      // Kolom qty: ketikan cepat manusia tetap masuk; burst scanner baru dikenali saat Enter/Tab.
       return;
     }
 
@@ -493,7 +500,13 @@ export default function ModifierPicker({
       if (target.tagName === "BUTTON" || target.tagName === "TEXTAREA" || target.tagName === "A") return;
       event.preventDefault();
       if (target.dataset.qtyInput !== undefined) {
-        submit(commitQtyDraft());
+        const parsed = parseQtyInput(qtyDraft, unit);
+        const overStock =
+          !isRejectedFraction(qtyDraft, unit) && Number.isFinite(parsed) && parsed > safeMax;
+        const nextQty = commitQtyDraft();
+        // Qty di atas stok dipotong dulu + beri pemberitahuan; Enter berikutnya baru submit.
+        if (overStock) return;
+        submit(nextQty);
         return;
       }
       submit();
