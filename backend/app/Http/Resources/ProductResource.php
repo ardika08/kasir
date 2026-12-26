@@ -37,6 +37,11 @@ class ProductResource extends JsonResource
             'image_url' => $this->image_url,
             'is_active' => $this->is_active,
             'is_sample' => $this->is_sample,
+            // Grup pilihan (topping) yang ditempel, urut sesuai urutan di produk.
+            'modifier_group_ids' => $this->whenLoaded(
+                'modifierGroups',
+                fn () => $this->modifierGroups->pluck('id')->values()->all(),
+            ),
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
             'deleted_at' => $this->deleted_at?->toIso8601String(),

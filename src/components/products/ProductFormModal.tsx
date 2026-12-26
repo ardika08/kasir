@@ -7,6 +7,9 @@ import Switch from "../ui/Switch";
 import type { InventoryProduct } from "../../data/inventory";
 import { LEGACY_CATEGORY_NAMES, NO_CATEGORY } from "../../data/categories";
 import { useCategories } from "../../hooks/useCategories";
+import { useModifierGroups } from "../../hooks/useModifierGroups";
+import { MAX_GROUPS_PER_PRODUCT } from "../../data/modifiers";
+import { isRequiredGroup, selectionRuleText } from "../../lib/modifiers";
 import type { ProductFormValues } from "../../hooks/useInventory";
 import { useUnits } from "../../hooks/useUnits";
 import { useSuppliers } from "../../hooks/useSuppliers";
@@ -25,7 +28,10 @@ type ProductFormModalProps = {
 };
 
 type FormErrors = Partial<
-  Record<"name" | "price" | "costPrice" | "stock" | "minStock" | "sku" | "barcode" | "movement", string>
+  Record<
+    "name" | "price" | "costPrice" | "stock" | "minStock" | "sku" | "barcode" | "movement" | "modifiers",
+    string
+  >
 >;
 type MovementMode = "" | "in" | "out" | "adjust";
 
@@ -65,7 +71,17 @@ export default function ProductFormModal({
   const { units } = useUnits();
   const { suppliers } = useSuppliers();
   const { categories } = useCategories();
+  const { groups: modifierGroups } = useModifierGroups();
   const online = useOnlineStatus();
+  // Urutan di produk = urutan grup di panel Pilih Topping kasir.
+  // Id grup yang belum dikenal perangkat ini tetap disimpan (tidak dilepas diam-diam);
+  // server melewati id grup milik toko yang sudah dihapus.
+  const [modifierGroupIds, setModifierGroupIds] = useState<string[]>(() => product?.modifierGroupIds ?? []);
+  const [initialModifierGroupIds] = useState<string[]>(() => product?.modifierGroupIds ?? []);
+  const modifierGroupsChanged =
+    modifierGroupIds.length !== initialModifierGroupIds.length ||
+    modifierGroupIds.some((id, index) => id !== initialModifierGroupIds[index]);
+  const knownGroupOrder = modifierGroupIds.filter((id) => modifierGroups.some((group) => group.id === id));
 
   const [name, setName] = useState(product?.name ?? "");
   const [sku, setSku] = useState(product?.sku ?? "");
@@ -238,6 +254,10 @@ export default function ProductFormModal({
       nextErrors.minStock = "Stok minimum harus berupa bilangan bulat 0 atau lebih.";
     }
 
+    if (modifierGroupIds.length > MAX_GROUPS_PER_PRODUCT) {
+      nextErrors.modifiers = `Satu produk maksimal memiliki ${MAX_GROUPS_PER_PRODUCT} grup topping.`;
+    }
+
     if (sku.trim().length > 64) nextErrors.sku = "SKU maksimal 64 karakter.";
     if (barcode.trim().length > 64) nextErrors.barcode = "Barcode maksimal 64 karakter.";
 
@@ -301,6 +321,9 @@ export default function ProductFormModal({
       supplierId: supplierId || null,
       supplierName: suppliers.find((supplier) => supplier.id === supplierId)?.name ?? null,
       stockMovement,
+      // Hanya bila grup diubah di form; absen = server tidak mengubah relasi grup
+      // (edit harga/stok tidak menimpa pivot dengan daftar basi perangkat ini).
+      ...(modifierGroupsChanged ? { modifierGroupIds } : {}),
     });
   };
 
@@ -670,6 +693,56 @@ export default function ProductFormModal({
               {fieldError(errors.barcode)}
             </label>
           </div>
+
+          <fieldset className="mt-4 rounded-[6px] border border-line p-3">
+            <legend className="px-1 text-[14px] font-semibold">Pilihan / topping (opsional)</legend>
+            <p className="text-[13px] leading-relaxed text-muted">
+              Kasir memilih topping saat produk ini ditambahkan. Urutan centang = urutan di layar Kasir.
+            </p>
+            {modifierGroups.length === 0 ? (
+              <p className="mt-2 text-[13px] text-muted">
+                Belum ada grup topping. Buat lewat tombol “Grup Topping” di halaman Produk.
+              </p>
+            ) : (
+              <ul className="mt-2 divide-y divide-line rounded-[6px] border border-line">
+                {modifierGroups.map((group) => {
+                  const position = knownGroupOrder.indexOf(group.id);
+                  const checked = position !== -1;
+                  return (
+                    <li key={group.id}>
+                      <label className="flex min-h-11 cursor-pointer items-center gap-3 px-3 py-1.5 hover:bg-surface-muted">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setModifierGroupIds((current) =>
+                              current.includes(group.id)
+                                ? current.filter((id) => id !== group.id)
+                                : [...current, group.id],
+                            )
+                          }
+                          className="size-[18px] shrink-0 accent-[var(--brand)]"
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[15px] font-semibold leading-snug">{group.name}</span>
+                          <span className="block text-[13px] text-muted">
+                            {isRequiredGroup(group) ? "Wajib · " : "Opsional · "}
+                            {selectionRuleText(group)} · {group.options.length} opsi
+                          </span>
+                        </span>
+                        {checked && (
+                          <span className="shrink-0 text-[13px] font-semibold text-brand tabular">
+                            #{position + 1}
+                          </span>
+                        )}
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {fieldError(errors.modifiers)}
+          </fieldset>
 
           <div
             className="mt-5 flex items-center gap-3 rounded-[6px] border border-line bg-surface-muted/60 px-3 py-2.5"

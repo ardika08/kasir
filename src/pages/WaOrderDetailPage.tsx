@@ -21,6 +21,8 @@ import { useCurrentUser } from "../context/CurrentUserContext";
 import { useSyncQueue } from "../hooks/useSyncQueue";
 import { ApiError } from "../lib/api";
 import type { CartLine } from "../lib/cart";
+import { modifiersInlineLabel, modifiersTotal, sanitizeModifiers } from "../lib/modifiers";
+import type { SelectedModifier } from "../data/modifiers";
 import { formatDateTime, formatNumber, formatQty, formatRupiah, getInitials } from "../lib/format";
 import {
   fetchOrder,
@@ -45,6 +47,16 @@ function orderItemCount(order: ApiOrder): number {
     return order.items.reduce((sum, item) => sum + item.qty, 0);
   }
   return order.item_count ?? 0;
+}
+
+/** Harga dasar item pesanan: `base_unit_price` server bila ada, selain itu harga − pilihan. */
+function waOrderBasePrice(
+  item: { price: number; base_unit_price?: number | null },
+  modifiers: SelectedModifier[],
+): number {
+  const base = Number(item.base_unit_price);
+  if (item.base_unit_price !== null && item.base_unit_price !== undefined && Number.isFinite(base)) return base;
+  return modifiers.length > 0 ? item.price - modifiersTotal(modifiers) : item.price;
 }
 
 export default function WaOrderDetailPage() {
@@ -159,13 +171,17 @@ export default function WaOrderDetailPage() {
   const paymentLines = useMemo<CartLine[]>(() => {
     if (!order) return [];
 
-    return order.items.map((item) => ({
+    return order.items.map((item) => {
+      const modifiers = sanitizeModifiers(item.modifiers);
+      // Harga dasar + snapshot pilihan = harga efektif pesanan (struk menampilkan topping).
+      const basePrice = waOrderBasePrice(item, modifiers);
+      return {
       product: {
         id: item.product_id ?? item.id ?? order.id,
         name: item.name,
         sku: item.sku ?? "",
         barcode: "",
-        price: item.price,
+        price: basePrice,
         stock: item.qty,
         unit: item.unit ?? "pcs",
         categoryId: "",
@@ -173,7 +189,9 @@ export default function WaOrderDetailPage() {
         tint: "",
       },
       qty: item.qty,
-    }));
+      ...(modifiers.length > 0 ? { modifiers } : {}),
+    };
+    });
   }, [order]);
 
   if (state.status === "loading") {
@@ -292,14 +310,20 @@ export default function WaOrderDetailPage() {
       paidAt: result.paidAt,
       orderId: detail.id,
       customerName: detail.buyer_name,
-      items: detail.items.map((item) => ({
-        productId: item.product_id ?? item.id ?? detail.id,
-        name: item.name,
-        qty: item.qty,
-        price: item.price,
-        unitName: item.unit ?? "pcs",
-        discount: null,
-      })),
+      // Server menyalin item & pilihan dari pesanan; antrean menyimpan harga dasar +
+      // snapshot pilihan agar tampilan lokal sama dengan kontrak transaksi.
+      items: detail.items.map((item) => {
+        const modifiers = sanitizeModifiers(item.modifiers);
+        return {
+          productId: item.product_id ?? item.id ?? detail.id,
+          name: item.name,
+          qty: item.qty,
+          price: waOrderBasePrice(item, modifiers),
+          unitName: item.unit ?? "pcs",
+          discount: null,
+          modifiers,
+        };
+      }),
     });
 
     setToast(`Pembayaran ${result.number} dicatat. Pesanan dikirim ke server.`);
@@ -456,6 +480,11 @@ export default function WaOrderDetailPage() {
                 >
                   <div className="min-w-0">
                     <p className="text-[15px] font-semibold leading-snug">{item.name}</p>
+                    {(item.modifiers ?? []).length > 0 && (
+                      <p className="text-[13px] leading-snug text-foreground/85">
+                        {modifiersInlineLabel(sanitizeModifiers(item.modifiers))}
+                      </p>
+                    )}
                     <p className="mt-0.5 text-[13px] text-muted tabular">
                       {formatQty(item.qty, item.unit)} · {formatRupiah(item.price)}
                     </p>

@@ -3,11 +3,13 @@ import {
   syncPull,
   syncPush,
   type ApiCategory,
+  type ApiModifierGroup,
   type ApiOpenBill,
   type ApiProduct,
   type ApiSupplier,
   type ApiUnit,
   type SyncPushCategory,
+  type SyncPushModifierGroup,
   type SyncPushOpenBill,
   type SyncPushProduct,
   type SyncPushRequest,
@@ -31,6 +33,8 @@ import {
   type PendingCatalogState,
 } from "./catalog";
 import { stableUuidFromString } from "./uuid";
+import { sanitizeModifiers, toApiModifiers } from "./modifiers";
+import { applyPulledModifierGroups } from "./modifier-storage";
 import { upgradeLegacyCategories } from "./category-upgrade";
 import {
   isCategoryServerReady,
@@ -47,7 +51,14 @@ import {
 import {
   loadSyncQueue,
   markSyncItemFailed,
+  addFailedModifierGroup,
+  computeQueueHolds,
+  failedModifierGroupIndex,
+  modifierGroupIdOf,
+  queueBillId,
+  removeOlderFailedModifierGroupUpserts,
   removeSyncItem,
+  type QueueHold,
   type SyncQueueItem,
 } from "./sync-queue";
 import {
@@ -123,8 +134,38 @@ function requestSyncRun(): void {
   void runSyncCycle();
 }
 
+function isCategoryWaiting(item: SyncQueueItem): boolean {
+  return (
+    (item.type === "category_upsert" || item.type === "category_delete") &&
+    !isCategoryServerReady()
+  );
+}
+
+function queueHolds(queue: SyncQueueItem[]): Map<string, QueueHold> {
+  const pending = queue.filter((item) => item.status !== "failed");
+  return computeQueueHolds(pending, failedModifierGroupIndex(queue));
+}
+
+/**
+ * Masih ada item yang benar-benar bisa dikirim sekarang? Item yang tertahan
+ * (menunggu grup topping gagal / FIFO Open Bill / migrasi kategori) tidak
+ * memicu polling cepat; cukup dicoba lagi pada interval normal atau pemicu lain.
+ */
 function hasRetryablePending(): boolean {
-  return loadSyncQueue().some((item) => item.status !== "failed");
+  const queue = loadSyncQueue();
+  const pending = queue.filter((item) => item.status !== "failed");
+  if (pending.length === 0) return false;
+  const holds = queueHolds(queue);
+  return pending.some((item) => !holds.has(item.id) && !isCategoryWaiting(item));
+}
+
+/** Masih ada item yang tertahan (menunggu grup gagal, FIFO Open Bill, atau kategori)? */
+function hasHeldPending(): boolean {
+  const queue = loadSyncQueue();
+  const pending = queue.filter((item) => item.status !== "failed");
+  if (pending.length === 0) return false;
+  const holds = queueHolds(queue);
+  return pending.some((item) => holds.has(item.id) || isCategoryWaiting(item));
 }
 
 export { stableUuidFromString };
@@ -145,9 +186,12 @@ function asRecord(value: unknown): Record<string, unknown> {
 type QueuedItem = {
   productId?: unknown;
   qty?: unknown;
+  /** Harga DASAR per unit (tanpa pilihan), sesuai kontrak `unit_price`. */
   price?: unknown;
   unitName?: unknown;
   discount?: { type?: unknown; value?: unknown } | null;
+  /** Snapshot pilihan [{groupId, groupName, optionId, optionName, price}]. */
+  modifiers?: unknown;
 };
 
 type QueuedPayload = {
@@ -242,12 +286,15 @@ function toBackendTransaction(item: SyncQueueItem): SyncPushTransaction {
     const unitName = typeof line.unitName === "string" && line.unitName.trim() !== ""
       ? line.unitName.trim().slice(0, 32)
       : undefined;
+    const modifiers = toApiModifiers(sanitizeModifiers(line.modifiers));
     return {
       product_id: resolveBackendProductId(String(line.productId ?? "")),
       qty: Number(line.qty ?? 0),
       unit_price: Number(line.price ?? 0),
       ...(unitName ? { unit_name: unitName } : {}),
       ...(discount ? { discount } : {}),
+      // Selalu kirim key `modifiers` ([] = tanpa pilihan); item tanpa key dianggap klien lama.
+      modifiers,
     };
   });
 
@@ -326,10 +373,20 @@ function toBackendOpenBill(item: SyncQueueItem): SyncPushOpenBill {
   const rawItems = Array.isArray(payload.items) ? (payload.items as QueuedItem[]) : [];
   const items = rawItems.map((line) => {
     const discount = normalizeDiscount(line.discount);
+    const modifiers = toApiModifiers(sanitizeModifiers(line.modifiers));
+    // Harga DASAR snapshot yang dipakai menghitung total bill di perangkat (bukan
+    // harga katalog terkini), agar total lokal = total server. Antrean lama tanpa
+    // `price` tidak mengirim unit_price (server memakai snapshot/harga produk).
+    const price = Number(line.price);
     return {
       product_id: resolveBackendProductId(String(line.productId ?? "")),
       qty: Number(line.qty ?? 0),
+      ...(Number.isFinite(price) && price >= 0 && line.price !== undefined && line.price !== null
+        ? { unit_price: price }
+        : {}),
       ...(discount ? { discount } : {}),
+      // Selalu kirim key `modifiers` ([] = tanpa pilihan); item tanpa key dianggap klien lama.
+      modifiers,
     };
   });
 
@@ -474,6 +531,59 @@ function toBackendProduct(item: SyncQueueItem) {
     body.stock = Math.max(0, asNumber(product.stock));
   }
 
+  // Antrean lama tanpa daftar grup: jangan ubah grup pilihan produk di server.
+  if (Array.isArray(product.modifierGroupIds)) {
+    body.modifier_group_ids = product.modifierGroupIds
+      .filter((id): id is string => typeof id === "string" && isUuid(id))
+      .slice(0, 20);
+  }
+
+  return body;
+}
+
+function toBackendModifierGroup(item: SyncQueueItem): SyncPushModifierGroup {
+  const payload = asRecord(item.payload);
+  const group = asRecord(payload.group ?? payload);
+  const id = asString(group.id);
+  if (!isUuid(id)) throw new Error("ID grup topping tidak valid.");
+  if (payload.orderOnly === true) {
+    // Upsert khusus urutan: hanya id + sort_order; server tidak menyentuh nama/opsi.
+    return {
+      id,
+      sort_order: Math.max(0, Math.round(asNumber(group.sortOrder))),
+    };
+  }
+  const maxSelect = Math.max(1, Math.round(asNumber(group.maxSelect) || 1));
+  const rawOptions = Array.isArray(group.options) ? group.options : [];
+  const body: SyncPushModifierGroup = {
+    id,
+    name: asString(group.name).trim(),
+    min_select: Math.min(maxSelect, Math.max(0, Math.round(asNumber(group.minSelect)))),
+    max_select: maxSelect,
+    sort_order: Math.max(0, Math.round(asNumber(group.sortOrder))),
+    options: rawOptions.map((raw, index) => {
+      const option = asRecord(raw);
+      const optionId = asString(option.id);
+      if (!isUuid(optionId)) throw new Error("ID opsi topping tidak valid.");
+      return {
+        id: optionId,
+        name: asString(option.name).trim(),
+        price: Math.max(0, Math.round(asNumber(option.price))),
+        // Absen = server mempertahankan status opsi lama (opsi baru: tersedia).
+        ...(typeof option.isAvailable === "boolean" ? { is_available: option.isAvailable } : {}),
+        sort_order: Math.max(0, Math.round(asNumber(option.sortOrder))) || index + 1,
+      };
+    }),
+  };
+  if (Array.isArray(group.productIds)) {
+    body.product_ids = [
+      ...new Set(
+        group.productIds
+          .filter((ref): ref is string => typeof ref === "string" && ref !== "")
+          .map((ref) => resolveBackendProductId(ref)),
+      ),
+    ];
+  }
   return body;
 }
 
@@ -553,6 +663,13 @@ function buildPushRequest(item: SyncQueueItem): SyncPushRequest {
     }
     case "stock_movement":
       return { stock_movements: [toBackendStockMovement(item)] };
+    case "modifier_group_upsert":
+      return { modifier_groups: [toBackendModifierGroup(item)] };
+    case "modifier_group_delete": {
+      const id = asString(payload.id);
+      if (!isUuid(id)) throw new Error("ID grup topping tidak valid.");
+      return { deleted_modifier_groups: [id] };
+    }
     default:
       return {
         transactions: [toBackendTransaction(item)],
@@ -641,6 +758,36 @@ function collectPendingCatalogState(): PendingCatalogState {
         if (sku) state.pendingProductDeletes.add(sku);
         break;
       }
+      case "modifier_group_upsert": {
+        const group = asRecord(payload.group ?? payload);
+        const id = asString(group.id);
+        if (!id) break;
+        state.pendingModifierGroupDeletes.delete(id);
+        if (payload.orderOnly === true) {
+          // Urutan gagal tidak ditahan: server boleh mengembalikan urutan resmi.
+          if (item.status === "failed") break;
+          // Urutan saja: opsi & keanggotaan tetap boleh diperbarui dari server.
+          state.pendingModifierGroupOrders.set(id, Math.max(0, Math.round(asNumber(group.sortOrder))));
+          break;
+        }
+        state.pendingModifierGroupUpserts.add(id);
+        if (Array.isArray(group.productIds)) {
+          state.pendingModifierMembership.set(
+            id,
+            new Set(group.productIds.filter((ref): ref is string => typeof ref === "string")),
+          );
+        }
+        break;
+      }
+      case "modifier_group_delete": {
+        const id = asString(payload.id);
+        if (!id) break;
+        state.pendingModifierGroupDeletes.add(id);
+        state.pendingModifierGroupUpserts.delete(id);
+        state.pendingModifierGroupOrders.delete(id);
+        state.pendingModifierMembership.delete(id);
+        break;
+      }
       case "stock_movement": {
         const productId = asString(payload.productId);
         if (!productId) break;
@@ -679,6 +826,9 @@ async function pullCatalog(): Promise<void> {
   const units = new Map<string, ApiUnit>();
   const suppliers = new Map<string, ApiSupplier>();
   const products = new Map<string, ApiProduct>();
+  const modifierGroups = new Map<string, ApiModifierGroup>();
+  const deletedModifierGroups = new Set<string>();
+  let modifiersSupported = false;
   const openBills = new Map<string, ApiOpenBill>();
   const pulledTransactions: Array<Record<string, unknown>> = [];
   let since: string | undefined;
@@ -726,6 +876,19 @@ async function pullCatalog(): Promise<void> {
       }
     }
 
+    // Server tanpa fitur grup pilihan tidak mengirim kunci "modifier_groups".
+    if (Array.isArray(response.data.modifier_groups)) {
+      modifiersSupported = true;
+      for (const group of response.data.modifier_groups) {
+        if (group?.id && !modifierGroups.has(group.id)) {
+          modifierGroups.set(group.id, group);
+        }
+      }
+    }
+    for (const id of response.data.deleted_modifier_groups ?? []) {
+      if (typeof id === "string") deletedModifierGroups.add(id);
+    }
+
     for (const bill of response.data.open_bills ?? []) {
       if (!bill || typeof bill.id !== "string") continue;
       const previous = openBills.get(bill.id);
@@ -760,6 +923,18 @@ async function pullCatalog(): Promise<void> {
   applyPulledSuppliers([...suppliers.values()], state, {
     fullSnapshot: exhausted && canManageCatalog,
   });
+  if (modifiersSupported) {
+    applyPulledModifierGroups(
+      [...modifierGroups.values()],
+      [...deletedModifierGroups],
+      {
+        pendingGroupUpserts: state.pendingModifierGroupUpserts,
+        pendingGroupOrders: state.pendingModifierGroupOrders,
+        pendingGroupDeletes: state.pendingModifierGroupDeletes,
+      },
+      { fullSnapshot: exhausted },
+    );
+  }
   applyPulledCatalog([...products.values()], state, { fullSnapshot: exhausted });
   applyPulledOpenBills([...openBills.values()]);
 
@@ -867,9 +1042,31 @@ function validationMessage(error: ApiError): string {
 async function pushQueue(): Promise<boolean> {
   let pushedAny = false;
   const sessionStoreId = getAuthStoreId();
-  const items = loadSyncQueue().filter((item) => item.status !== "failed");
+  const queue = loadSyncQueue();
+  const items = queue.filter((item) => item.status !== "failed");
+  // Upsert grup topping yang gagal: transaksi/open bill yang memakai opsinya ditahan.
+  // Antrean dikirim berurutan (FIFO), jadi upsert grup selalu terkirim lebih dulu
+  // daripada transaksi yang dibuat sesudahnya dalam siklus yang sama.
+  let failedGroups = failedModifierGroupIndex(queue);
+  // Satu sumber penahanan (grup gagal + FIFO Open Bill); dihitung ulang setiap
+  // failedGroups berubah di dalam siklus ini.
+  let holds = computeQueueHolds(items, failedGroups);
+  // Sekali satu item Open Bill ditahan, semua item sesudahnya untuk bill yang sama
+  // ikut ditahan agar urutan upsert → delete/transaksi tidak terpecah.
+  const heldBillIds = new Set<string>();
+  const refreshHolds = (fromIndex = 0) => {
+    const remaining = items.slice(fromIndex);
+    holds = computeQueueHolds(remaining, failedGroups);
+    for (const candidate of remaining) {
+      if (!holds.has(candidate.id)) continue;
+      const heldBillId = queueBillId(candidate);
+      if (heldBillId) heldBillIds.add(heldBillId);
+    }
+  };
+  refreshHolds();
 
-  for (const item of items) {
+  for (let index = 0; index < items.length; index += 1) {
+    const item = items[index];
     // Request tidak lagi membawa store_id: server memakai toko dari token. Bila akun
     // berganti (mis. daftar toko baru) di tengah siklus, berhenti sebelum antrean toko
     // lama terkirim dengan token toko baru.
@@ -881,17 +1078,51 @@ async function pushQueue(): Promise<boolean> {
       // Server belum menjalankan migrasi kategori: tunggu, jangan blokir antrean lain.
       continue;
     }
+    const billId = queueBillId(item);
+    if ((billId && heldBillIds.has(billId)) || holds.has(item.id)) {
+      // Tetap pending; SyncFailedDialog menjelaskan keterkaitannya.
+      if (billId) heldBillIds.add(billId);
+      continue;
+    }
     let request: SyncPushRequest;
     try {
       request = buildPushRequest(item);
     } catch (error) {
-      markSyncItemFailed(item.id, error instanceof Error ? error.message : "Payload tidak valid.");
+      const message = error instanceof Error ? error.message : "Payload tidak valid.";
+      markSyncItemFailed(item.id, message);
+      if (item.type === "modifier_group_upsert") {
+        addFailedModifierGroup(failedGroups, item, message);
+        refreshHolds(index + 1);
+      }
       continue;
     }
 
     try {
-      await syncPush(request);
+      const response = await syncPush(request);
       assertSameStore(sessionStoreId);
+      if (item.type === "modifier_group_upsert") {
+        const groupId = modifierGroupIdOf(item);
+        const result =
+          (response.data?.modifier_groups ?? []).find((entry) => entry?.id === groupId) ??
+          response.data?.modifier_groups?.[0];
+        if (result?.status === "missing") {
+          // Urutan untuk grup yang sudah dihapus/tidak ada: buang dari antrean dengan aman.
+          removeSyncItem(item.id);
+          pushedAny = true;
+          continue;
+        }
+        removeSyncItem(item.id);
+        const payload = (item.payload ?? {}) as Record<string, unknown>;
+        if (payload.orderOnly !== true && groupId) {
+          if (removeOlderFailedModifierGroupUpserts(groupId, item)) {
+            failedGroups = failedModifierGroupIndex(loadSyncQueue());
+            refreshHolds(index + 1);
+          }
+        }
+        pushedAny = true;
+        backoffMs = INITIAL_BACKOFF_MS;
+        continue;
+      }
       removeSyncItem(item.id);
       if (item.type === "open_bill_upsert") {
         const payload = (item.payload ?? {}) as QueuedPayload;
@@ -907,6 +1138,10 @@ async function pushQueue(): Promise<boolean> {
       assertSameStore(sessionStoreId);
       if (error instanceof ApiError && error.kind === "validation") {
         markSyncItemFailed(item.id, validationMessage(error));
+        if (item.type === "modifier_group_upsert") {
+          addFailedModifierGroup(failedGroups, item, validationMessage(error));
+          refreshHolds(index + 1);
+        }
         continue;
       }
       // 401/403 bukan kesalahan validasi data: item tetap pending,
@@ -962,7 +1197,11 @@ async function runSyncCycle(): Promise<void> {
         throw pullError;
       }
 
-      backoffMs = INITIAL_BACKOFF_MS;
+      // Item tertahan tidak boleh memicu polling cepat: biarkan backoff apa adanya
+      // (dan interval normal 15 detik yang mencoba lagi) sampai ada yang terkirim.
+      if (pushed || !hasHeldPending()) {
+        backoffMs = INITIAL_BACKOFF_MS;
+      }
     } catch (error) {
       const authStopped =
         error instanceof ApiError &&

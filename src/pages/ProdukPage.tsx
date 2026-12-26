@@ -13,15 +13,18 @@ import {
   Truck,
   WifiOff,
   X,
+  ListChecks,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import CategoryManagerModal from "../components/products/CategoryManagerModal";
+import ModifierGroupManagerModal from "../components/products/ModifierGroupManagerModal";
 import ProductFormModal from "../components/products/ProductFormModal";
 import ProductPhoto from "../components/products/ProductPhoto";
 import Toast from "../components/ui/Toast";
 import { categoryNameFor } from "../data/categories";
 import { productStockStatus, type InventoryProduct } from "../data/inventory";
 import { useCategories } from "../hooks/useCategories";
+import { useModifierGroups } from "../hooks/useModifierGroups";
 import { useInventory, type ProductFormValues } from "../hooks/useInventory";
 import { useSuppliers } from "../hooks/useSuppliers";
 import { useSyncQueue } from "../hooks/useSyncQueue";
@@ -65,6 +68,8 @@ export default function ProdukPage() {
   const { categories, saveCategory, moveCategory, deleteCategory } = useCategories();
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [categoriesOpen, setCategoriesOpen] = useState(false);
+  const { groups: modifierGroups, saveGroup, moveGroup, deleteGroup } = useModifierGroups();
+  const [modifierGroupsOpen, setModifierGroupsOpen] = useState(false);
   const [filter, setFilter] = useState<ActiveFilter>("all");
   const [query, setQuery] = useState("");
   const online = useOnlineStatus();
@@ -250,6 +255,18 @@ export default function ProdukPage() {
               <Truck className="size-4" />
               Supplier
             </Link>
+            <button
+              type="button"
+              onClick={() => setModifierGroupsOpen(true)}
+              aria-haspopup="dialog"
+              className="inline-flex h-11 items-center gap-1.5 rounded-[6px] border border-line bg-surface px-3.5 text-[15px] font-semibold text-foreground transition-colors hover:bg-surface-muted"
+            >
+              <ListChecks className="size-4" />
+              Grup Topping
+              {modifierGroups.length > 0 && (
+                <span className="text-[13px] font-medium text-muted tabular">{modifierGroups.length}</span>
+              )}
+            </button>
             <button
               type="button"
               onClick={() => setCategoriesOpen(true)}
@@ -631,6 +648,17 @@ export default function ProdukPage() {
           onMove={moveCategory}
           onDelete={deleteCategory}
           onClose={() => setCategoriesOpen(false)}
+        />
+      )}
+
+      {modifierGroupsOpen && canManage && (
+        <ModifierGroupManagerModal
+          groups={modifierGroups}
+          products={products}
+          onSave={saveGroup}
+          onMove={moveGroup}
+          onDelete={deleteGroup}
+          onClose={() => setModifierGroupsOpen(false)}
         />
       )}
 

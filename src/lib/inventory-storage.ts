@@ -56,6 +56,9 @@ export function loadInventoryProducts(): InventoryProduct[] {
       supplierId: product.supplierId ?? null,
       unitId: product.unitId ?? null,
       imageUrl: product.imageUrl,
+      modifierGroupIds: Array.isArray(product.modifierGroupIds)
+        ? product.modifierGroupIds.filter((id): id is string => typeof id === "string")
+        : undefined,
     }));
 }
 

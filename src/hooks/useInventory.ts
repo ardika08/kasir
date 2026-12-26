@@ -36,6 +36,8 @@ export type ProductFormValues = {
   supplierId?: string | null;
   supplierName?: string | null;
   stockMovement?: ProductStockMovementInput | null;
+  /** Grup pilihan (topping), urut sesuai urutan di produk. Absen = tidak diubah. */
+  modifierGroupIds?: string[];
 };
 
 function round3(value: number): number {
@@ -121,6 +123,7 @@ export function useInventory() {
       supplierName: values.supplierName ?? null,
       // Foto dikelola lewat endpoint foto; simpan produk tidak boleh menimpa URL foto terbaru.
       imageUrl: existing?.imageUrl,
+      modifierGroupIds: values.modifierGroupIds ?? existing?.modifierGroupIds,
     };
 
     const nextProducts = existing
@@ -146,6 +149,7 @@ export function useInventory() {
         minStock: product.minStock,
         isActive: product.isActive,
         imageUrl: product.imageUrl,
+        ...(values.modifierGroupIds ? { modifierGroupIds: values.modifierGroupIds } : {}),
       },
     });
 

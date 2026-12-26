@@ -3,6 +3,7 @@
 namespace App\Services\Catalog;
 
 use App\Models\Order;
+use App\Support\ModifierSnapshot;
 
 class OrderWhatsAppMessageService
 {
@@ -19,9 +20,17 @@ class OrderWhatsAppMessageService
             [$order->buyer_name, 'WhatsApp: '.$order->buyer_phone],
         ];
 
-        $itemLines = $order->items->map(
-            fn ($item) => '- '.$item->name.' x'.$item->quantity.' — '.$this->rupiah((float) $item->subtotal),
-        )->all();
+        $itemLines = [];
+
+        foreach ($order->items as $item) {
+            $itemLines[] = '- '.$item->name.' x'.$item->quantity.' — '.$this->rupiah((float) $item->subtotal);
+
+            // Pilihan produk (topping) di bawah item, mis. "   + Extra Shot (Rp3.000), Less Sugar".
+            $modifiers = ModifierSnapshot::label($item->modifiers);
+            if ($modifiers !== '') {
+                $itemLines[] = '   + '.$modifiers;
+            }
+        }
 
         $itemLines[] = '*Total: '.$this->rupiah((float) $order->total).'*';
         $blocks[] = $itemLines;

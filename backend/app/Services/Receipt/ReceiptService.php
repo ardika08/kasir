@@ -4,6 +4,7 @@ namespace App\Services\Receipt;
 
 use App\Models\Store;
 use App\Models\Transaction;
+use App\Support\ModifierSnapshot;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 class ReceiptService
@@ -36,6 +37,11 @@ class ReceiptService
             'discount_value' => $item->discount_value !== null ? (float) $item->discount_value : null,
             'discount_amount' => (float) $item->discount_amount,
             'subtotal' => (float) $item->subtotal,
+            // Pilihan produk: unit_price = base_unit_price + modifiers_total.
+            'base_unit_price' => $item->base_unit_price !== null ? (float) $item->base_unit_price : null,
+            'modifiers' => ModifierSnapshot::forResponse($item->modifiers),
+            'modifiers_total' => (float) ($item->modifiers_total ?? 0),
+            'modifiers_label' => ModifierSnapshot::label($item->modifiers),
         ])->values()->all();
 
         $payments = $transaction->payments->map(fn ($payment) => [
@@ -121,6 +127,10 @@ class ReceiptService
 
         foreach ($items as $item) {
             $lines[] = $item['product_name'];
+
+            if ($item['modifiers_label'] !== '') {
+                $lines[] = '  + '.$item['modifiers_label'];
+            }
             $lines[] = $item['qty'].' x '.$this->money($item['unit_price']).' = '.$this->money($item['subtotal']);
 
             if ($item['discount_amount'] > 0) {

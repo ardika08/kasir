@@ -18,6 +18,7 @@ import {
   formatQuantities,
   formatRupiah,
 } from "../lib/format";
+import { modifiersInlineLabel } from "../lib/modifiers";
 import { useOnlineStatus } from "../lib/hooks";
 import { translateSyncError } from "../lib/sync-errors";
 import {
@@ -433,6 +434,11 @@ export default function TransactionDetailPage() {
                   >
                     <div className="min-w-0">
                       <p className="text-[15px] font-semibold leading-snug">{item.name}</p>
+                      {(item.modifiers ?? []).length > 0 && (
+                        <p className="text-[13px] leading-snug text-foreground/85">
+                          {modifiersInlineLabel(item.modifiers)}
+                        </p>
+                      )}
                       <p className="mt-0.5 text-[13px] text-muted tabular">
                         {formatQty(item.qty, item.unit)} × {formatRupiah(item.unitPrice)}
                       </p>

@@ -20,6 +20,8 @@ const shortcuts: ShortcutItem[] = [
   { shortcut: "Esc", action: "Tutup dialog · kembali ke Tunai · bersihkan pencarian" },
   { shortcut: "↑ ↓ Enter", action: "Pilih hasil pencarian lalu tambah" },
   { shortcut: "24*kopi", action: "Tambah banyak sekaligus (jumlah di depan nama)" },
+  { shortcut: "1–9", action: "Panel Pilih Topping: pilih opsi ke-n di grup yang sedang difokus" },
+  { shortcut: "Enter", action: "Panel Pilih Topping: tambah ke pesanan bila pilihan wajib lengkap" },
 ];
 
 export default function ShortcutHelpDialog({ onClose }: { onClose: () => void }) {

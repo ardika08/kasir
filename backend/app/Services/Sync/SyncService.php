@@ -3,6 +3,7 @@
 namespace App\Services\Sync;
 
 use App\Models\Category;
+use App\Models\ModifierGroup;
 use App\Models\OpenBill;
 use App\Models\Order;
 use App\Models\Product;
@@ -12,12 +13,15 @@ use App\Models\Transaction;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Catalog\CategoryService;
+use App\Services\Catalog\ModifierGroupService;
 use App\Services\Catalog\OrderConversionService;
 use App\Services\Catalog\ProductPhotoService;
 use App\Services\Catalog\StockService;
 use App\Services\Checkout\CheckoutService;
+use App\Services\Checkout\ModifierResolver;
 use App\Services\OpenBill\OpenBillService;
 use App\Support\CategorySchema;
+use App\Support\ModifierSnapshot;
 use App\Support\Rbac;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -43,6 +47,8 @@ class SyncService
         'transactions' => 'transaksi',
         'open_bills' => 'open bill',
         'deleted_open_bills' => 'hapus open bill',
+        'modifier_groups' => 'grup pilihan',
+        'deleted_modifier_groups' => 'hapus grup pilihan',
     ];
 
     public function __construct(
@@ -52,6 +58,7 @@ class SyncService
         private readonly OrderConversionService $orderConversion,
         private readonly ProductPhotoService $photos,
         private readonly CategoryService $categories,
+        private readonly ModifierGroupService $modifierGroups,
     ) {
     }
 
@@ -74,6 +81,8 @@ class SyncService
         $deletedProducts = $data['deleted_products'] ?? [];
         $deletedSuppliers = $data['deleted_suppliers'] ?? [];
         $deletedOpenBills = $data['deleted_open_bills'] ?? [];
+        $modifierGroupPayloads = $data['modifier_groups'] ?? [];
+        $deletedModifierGroups = $data['deleted_modifier_groups'] ?? [];
 
         // Izin diperiksa per jenis data yang benar-benar dikirim.
         $payloadMap = [
@@ -89,6 +98,8 @@ class SyncService
             'deleted_products' => $deletedProducts,
             'deleted_suppliers' => $deletedSuppliers,
             'deleted_open_bills' => $deletedOpenBills,
+            'modifier_groups' => $modifierGroupPayloads,
+            'deleted_modifier_groups' => $deletedModifierGroups,
         ];
 
         foreach ($payloadMap as $type => $payloads) {
@@ -124,6 +135,8 @@ class SyncService
             && $deletedProducts === []
             && $deletedSuppliers === []
             && $deletedOpenBills === []
+            && $modifierGroupPayloads === []
+            && $deletedModifierGroups === []
         ) {
             throw ValidationException::withMessages([
                 'transactions' => 'Tidak ada perubahan untuk disinkronkan.',
@@ -143,6 +156,8 @@ class SyncService
             'deleted_products' => [],
             'deleted_suppliers' => [],
             'deleted_open_bills' => [],
+            'modifier_groups' => [],
+            'deleted_modifier_groups' => [],
         ];
 
         DB::transaction(function () use (
@@ -160,6 +175,8 @@ class SyncService
             $deletedProducts,
             $deletedSuppliers,
             $deletedOpenBills,
+            $modifierGroupPayloads,
+            $deletedModifierGroups,
             &$results,
         ) {
             foreach ($categoryPayloads as $index => $payload) {
@@ -186,6 +203,18 @@ class SyncService
                 }
             }
 
+            // Grup pilihan disimpan sebelum produk (produk bisa menunjuk grup baru);
+            // product_ids grup diterapkan setelah produk (grup bisa menunjuk produk baru).
+            $groupModels = [];
+            foreach ($modifierGroupPayloads as $index => $payload) {
+                try {
+                    [$result, $groupModels[$index]] = $this->pushModifierGroup($storeId, $payload);
+                    $results['modifier_groups'][$index] = $result;
+                } catch (ValidationException $exception) {
+                    throw $this->prefixErrors($exception, "modifier_groups.{$index}");
+                }
+            }
+
             foreach ($productPayloads as $index => $payload) {
                 try {
                     $results['products'][] = $this->pushProduct($storeId, $payload);
@@ -193,6 +222,26 @@ class SyncService
                     throw $this->prefixErrors($exception, "products.{$index}");
                 }
             }
+
+            foreach ($modifierGroupPayloads as $index => $payload) {
+                if (! is_array($payload['product_ids'] ?? null)) {
+                    continue;
+                }
+
+                try {
+                    if ($groupModels[$index] === null) {
+                        continue;
+                    }
+                    // Mode longgar: produk toko ini yang sudah dihapus dilewati agar antrean tidak macet.
+                    if ($this->modifierGroups->syncProductsForGroup($groupModels[$index], $payload['product_ids'], true)
+                        && $results['modifier_groups'][$index]['status'] === 'existing') {
+                        $results['modifier_groups'][$index]['status'] = 'updated';
+                    }
+                } catch (ValidationException $exception) {
+                    throw $this->prefixErrors($exception, "modifier_groups.{$index}");
+                }
+            }
+            $results['modifier_groups'] = array_values($results['modifier_groups']);
 
             foreach ($stockPayloads as $index => $payload) {
                 try {
@@ -217,7 +266,8 @@ class SyncService
                         ->first();
 
                     if ($existing === null) {
-                        $bill = $this->openBills->create($billData);
+                        // Data offline adalah sumber kebenaran untuk pilihan produk.
+                        $bill = $this->openBills->create($billData, ModifierResolver::MODE_OFFLINE);
                         $status = 'created';
                     } elseif ($existing->status === 'completed') {
                         $bill = $existing;
@@ -226,7 +276,7 @@ class SyncService
                         $bill = $existing;
                         $status = 'existing';
                     } else {
-                        $bill = $this->openBills->update($existing, $billData);
+                        $bill = $this->openBills->update($existing, $billData, ModifierResolver::MODE_OFFLINE);
                         $status = 'updated';
                     }
                 } catch (ValidationException $exception) {
@@ -290,7 +340,7 @@ class SyncService
                             ...$payload,
                             'user_id' => $user->id,
                             'cashier_name' => $cashierName,
-                        ]);
+                        ], ModifierResolver::MODE_OFFLINE);
                     }
                 } catch (ValidationException $exception) {
                     throw $this->prefixErrors($exception, "transactions.{$index}");
@@ -322,6 +372,10 @@ class SyncService
             foreach ($deletedOpenBills as $id) {
                 $results['deleted_open_bills'][] = $this->deleteOpenBill($storeId, (string) $id);
             }
+
+            foreach ($deletedModifierGroups as $id) {
+                $results['deleted_modifier_groups'][] = $this->deleteModifierGroup($storeId, (string) $id);
+            }
         });
 
         $statuses = collect($results)
@@ -345,6 +399,7 @@ class SyncService
      *     units: Collection<int, Unit>,
      *     suppliers: Collection<int, Supplier>,
      *     products: Collection<int, Product>,
+     *     modifier_groups: Collection<int, ModifierGroup>,
      *     stock_movements: Collection<int, StockMovement>,
      *     open_bills: Collection<int, OpenBill>,
      *     transactions: Collection<int, Transaction>,
@@ -378,6 +433,16 @@ class SyncService
             ? $this->pullQuery(Category::query(), $storeId, $since, $sinceId, $snapshot, $limit)->get()
             : collect();
         $units = $this->pullQuery(Unit::query(), $storeId, $since, $sinceId, $snapshot, $limit)->get();
+        // Grup pilihan dibaca semua peran (kasir butuh untuk transaksi offline);
+        // grup terhapus ikut terkirim dengan deleted_at agar perangkat ikut menghapus.
+        $modifierGroups = $this->pullQuery(
+            ModifierGroup::withTrashed()->with(ModifierGroupService::apiRelations()),
+            $storeId,
+            $since,
+            $sinceId,
+            $snapshot,
+            $limit,
+        )->get();
         $suppliers = $canCatalog
             ? $this->pullQuery(Supplier::withTrashed(), $storeId, $since, $sinceId, $snapshot, $limit)->get()
             : collect();
@@ -411,6 +476,7 @@ class SyncService
             ->merge($units->map(fn (Unit $unit) => $this->sortable('unit', $unit)))
             ->merge($suppliers->map(fn (Supplier $supplier) => $this->sortable('supplier', $supplier)))
             ->merge($products->map(fn (Product $product) => $this->sortable('product', $product)))
+            ->merge($modifierGroups->map(fn (ModifierGroup $group) => $this->sortable('modifier_group', $group)))
             ->merge($stockMovements->map(fn (StockMovement $movement) => $this->sortable('stock_movement', $movement)))
             ->merge($openBills->map(fn (OpenBill $bill) => $this->sortable('open_bill', $bill)))
             ->merge($transactions->map(fn (Transaction $transaction) => $this->sortable('transaction', $transaction)))
@@ -429,6 +495,7 @@ class SyncService
         $selectedUnits = $selected->where('type', 'unit')->pluck('model')->values();
         $selectedSuppliers = $selected->where('type', 'supplier')->pluck('model')->values();
         $selectedProducts = $selected->where('type', 'product')->pluck('model')->values();
+        $selectedGroups = $selected->where('type', 'modifier_group')->pluck('model')->values();
         $selectedStock = $selected->where('type', 'stock_movement')->pluck('model')->values();
         $selectedBills = $selected->where('type', 'open_bill')->pluck('model')->values();
         $selectedTransactions = $selected->where('type', 'transaction')->pluck('model')->values();
@@ -439,6 +506,7 @@ class SyncService
             'units' => $selectedUnits,
             'suppliers' => $selectedSuppliers,
             'products' => $selectedProducts,
+            'modifier_groups' => $selectedGroups,
             'stock_movements' => $selectedStock,
             'open_bills' => $selectedBills,
             'transactions' => $selectedTransactions,
@@ -453,6 +521,7 @@ class SyncService
                     'units' => $selectedUnits->count(),
                     'suppliers' => $selectedSuppliers->count(),
                     'products' => $selectedProducts->count(),
+                    'modifier_groups' => $selectedGroups->count(),
                     'stock_movements' => $selectedStock->count(),
                     'open_bills' => $selectedBills->count(),
                     'transactions' => $selectedTransactions->count(),
@@ -804,7 +873,13 @@ class SyncService
             $product->stock = is_numeric($payload['stock'] ?? null) ? round((float) $payload['stock'], 3) : 0;
         }
 
+        $groupIds = $this->offlineModifierGroupIds($storeId, $payload);
+
         $product->save();
+
+        if ($groupIds !== null) {
+            $this->modifierGroups->syncGroupsForProduct($product, $groupIds);
+        }
 
         if ($existing === null) {
             $this->stock->recordInitial($product);
@@ -902,8 +977,8 @@ class SyncService
         ];
 
         return $bill === null
-            ? $this->openBills->create($data)
-            : $this->openBills->update($bill, $data);
+            ? $this->openBills->create($data, ModifierResolver::MODE_OFFLINE)
+            : $this->openBills->update($bill, $data, ModifierResolver::MODE_OFFLINE);
     }
 
     /**
@@ -978,6 +1053,7 @@ class SyncService
                     'qty' => round((float) $item['qty'], 3),
                     'discount_type' => $type,
                     'discount_value' => $value,
+                    'modifiers' => ModifierSnapshot::optionIds($item['modifiers'] ?? null),
                 ];
             })
             ->sortBy(static fn (array $row): string => (string) json_encode($row))
@@ -992,12 +1068,133 @@ class SyncService
                 'discount_value' => $item->discount_value !== null
                     ? round((float) $item->discount_value, 2)
                     : null,
+                'modifiers' => ModifierSnapshot::optionIds($item->modifiers),
             ])
             ->sortBy(static fn (array $row): string => (string) json_encode($row))
             ->values()
             ->all();
 
         return $incomingItems === $existingItems;
+    }
+
+    /**
+     * Grup pilihan dari perangkat (tanpa product_ids; diterapkan setelah produk).
+     *
+     * Payload hanya `id` + `sort_order` (tanpa name/options/min/max/product_ids/is_sample)
+     * adalah upsert khusus urutan: hanya mengubah sort_order grup yang masih aktif. Grup
+     * yang tidak ada / sudah dihapus dibalas `missing` tanpa dibuat atau dipulihkan.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array{0: array{id: string, status: string}, 1: ?ModifierGroup}
+     */
+    private function pushModifierGroup(string $storeId, array $payload): array
+    {
+        $id = (string) $payload['id'];
+        $existing = ModifierGroup::withTrashed()->whereKey($id)->first();
+
+        if ($existing !== null && $existing->store_id !== $storeId) {
+            throw ValidationException::withMessages([
+                'id' => 'ID grup pilihan sudah digunakan.',
+            ]);
+        }
+
+        $orderOnly = ! array_key_exists('name', $payload)
+            && ! array_key_exists('options', $payload)
+            && ! array_key_exists('min_select', $payload)
+            && ! array_key_exists('max_select', $payload)
+            && ! array_key_exists('product_ids', $payload)
+            && ! array_key_exists('is_sample', $payload);
+
+        if ($orderOnly) {
+            if ($existing === null || $existing->trashed()) {
+                return [['id' => $id, 'status' => 'missing'], null];
+            }
+
+            $result = $this->modifierGroups->save($storeId, $existing, [
+                'sort_order' => $payload['sort_order'] ?? null,
+            ]);
+
+            return [[
+                'id' => $id,
+                'status' => $result['changed'] ? 'updated' : 'existing',
+            ], $result['group']];
+        }
+
+        // Nama tetap wajib saat membuat grup baru; untuk grup lama nama boleh absen.
+        if ($existing === null && ! array_key_exists('name', $payload)) {
+            throw ValidationException::withMessages([
+                'name' => 'Nama grup pilihan wajib diisi.',
+            ]);
+        }
+
+        $data = $payload;
+        unset($data['product_ids']);
+
+        $result = $this->modifierGroups->save($storeId, $existing, $data);
+        $status = $existing === null ? 'created' : ($result['changed'] ? 'updated' : 'existing');
+
+        return [['id' => $id, 'status' => $status], $result['group']];
+    }
+
+    /**
+     * @return array{id: string, status: string}
+     */
+    private function deleteModifierGroup(string $storeId, string $groupId): array
+    {
+        $group = ModifierGroup::withTrashed()
+            ->where('store_id', $storeId)
+            ->whereKey($groupId)
+            ->first();
+
+        if ($group === null) {
+            return ['id' => $groupId, 'status' => 'missing'];
+        }
+
+        if ($group->trashed()) {
+            return ['id' => $groupId, 'status' => 'existing'];
+        }
+
+        $this->modifierGroups->delete($group);
+
+        return ['id' => $groupId, 'status' => 'deleted'];
+    }
+
+    /**
+     * modifier_group_ids dari payload produk offline. Id harus milik toko ini;
+     * grup yang sudah dihapus di server dilewati (perangkat bisa tertinggal),
+     * bukan ditolak, agar antrean tidak macet.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return list<string>|null
+     */
+    private function offlineModifierGroupIds(string $storeId, array $payload): ?array
+    {
+        if (! array_key_exists('modifier_group_ids', $payload) || ! is_array($payload['modifier_group_ids'])) {
+            return null;
+        }
+
+        $ids = array_values(array_unique(array_map('strval', $payload['modifier_group_ids'])));
+
+        if ($ids === []) {
+            return [];
+        }
+
+        $groups = ModifierGroup::withTrashed()
+            ->where('store_id', $storeId)
+            ->whereIn('id', $ids)
+            ->get(['id', 'deleted_at'])
+            ->keyBy('id');
+
+        if ($groups->count() !== count($ids)) {
+            throw ValidationException::withMessages([
+                'modifier_group_ids' => 'Grup pilihan tidak ditemukan pada toko ini.',
+            ]);
+        }
+
+        return array_values(array_filter(
+            $ids,
+            fn (string $groupId) => ! $groups->get($groupId)->trashed(),
+        ));
     }
 
     /**
@@ -1109,11 +1306,11 @@ class SyncService
     }
 
     /**
-     * @return array{type: string, model: Category|Unit|Supplier|Product|StockMovement|OpenBill|Transaction, sort: string}
+     * @return array{type: string, model: Category|Unit|Supplier|Product|ModifierGroup|StockMovement|OpenBill|Transaction, sort: string}
      */
     private function sortable(
         string $type,
-        Category|Unit|Supplier|Product|StockMovement|OpenBill|Transaction $model,
+        Category|Unit|Supplier|Product|ModifierGroup|StockMovement|OpenBill|Transaction $model,
     ): array {
         return [
             'type' => $type,

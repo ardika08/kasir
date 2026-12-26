@@ -77,6 +77,7 @@ class StoreOpenBillRequest extends FormRequest
             'items.*.discount' => ['nullable', 'array'],
             'items.*.discount.type' => ['nullable', 'string'],
             'items.*.discount.value' => ['nullable', 'numeric', 'min:0'],
+            ...\App\Support\ModifierRules::itemRules('items.*'),
 
             'order_discount' => ['nullable', 'array'],
             'order_discount.type' => ['nullable', 'string'],
@@ -95,6 +96,7 @@ class StoreOpenBillRequest extends FormRequest
             'items.required' => 'Open Bill harus memiliki minimal satu item.',
             'items.min' => 'Open Bill harus memiliki minimal satu item.',
             'items.*.product_id.required' => 'Produk pada item wajib dipilih.',
+            ...\App\Support\ModifierRules::itemMessages('items.*'),
             'items.*.qty.numeric' => 'Jumlah item harus berupa angka.',
             'items.*.qty.gt' => 'Jumlah item minimal 0,001.',
         ];

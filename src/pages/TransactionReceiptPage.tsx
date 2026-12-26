@@ -10,6 +10,7 @@ import { useSyncQueue } from "../hooks/useSyncQueue";
 import { ApiError } from "../lib/api";
 import { copyToClipboard } from "../lib/clipboard";
 import { formatDateTime, formatNumber, formatQty, formatRupiah } from "../lib/format";
+import { modifierReceiptPrice, modifiersLabel } from "../lib/modifiers";
 import { translateSyncError } from "../lib/sync-errors";
 import {
   describeTransactionError,
@@ -59,6 +60,8 @@ function buildReceiptText(receipt: ReceiptData): string {
 
   transaction.items.forEach((item) => {
     lines.push(item.name);
+    const toppings = modifiersLabel(item.modifiers);
+    if (toppings) lines.push(`  + ${toppings}`);
     lines.push(
       `  ${formatQty(item.qty, item.unit)} × ${formatRupiah(item.unitPrice)} = ${formatRupiah(item.grossAmount)}`,
     );
@@ -475,6 +478,17 @@ export default function TransactionReceiptPage() {
           {transaction.items.map((item, index) => (
             <li key={`${item.name}-${index}`}>
               <p className="text-[13px] font-semibold text-black">{item.name}</p>
+              {(item.modifiers ?? []).map((modifier, modifierIndex) => (
+                <div
+                  key={`${modifier.optionId}-${modifierIndex}`}
+                  className="flex items-baseline justify-between gap-2 pl-2 text-[12px] text-black/70"
+                >
+                  <span className="min-w-0 break-words">+ {modifier.optionName}</span>
+                  {modifier.price > 0 && (
+                    <span className="shrink-0 tabular">{modifierReceiptPrice(modifier.price)}</span>
+                  )}
+                </div>
+              ))}
               <div className="mt-0.5 flex items-baseline justify-between gap-2 text-[12px] text-black/70">
                 <span className="tabular">
                   {formatQty(item.qty, item.unit)} × {formatRupiah(item.unitPrice)}

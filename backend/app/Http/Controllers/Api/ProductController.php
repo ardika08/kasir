@@ -11,12 +11,14 @@ use App\Http\Requests\Api\UpdateProductRequest;
 use App\Http\Resources\ProductResource;
 use App\Models\Product;
 use App\Services\Catalog\CategoryService;
+use App\Services\Catalog\ModifierGroupService;
 use App\Services\Catalog\ProductPhotoService;
 use App\Services\Catalog\StockService;
 use App\Support\CategorySchema;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class ProductController extends Controller
@@ -24,6 +26,7 @@ class ProductController extends Controller
     public function __construct(
         private readonly StockService $stock,
         private readonly CategoryService $categories,
+        private readonly ModifierGroupService $modifierGroups,
     ) {
     }
 
@@ -106,13 +109,23 @@ class ProductController extends Controller
             $product->sku = $this->generateSku($storeId);
         }
 
-        $product->save();
+        $groupIds = $this->requestedModifierGroupIds($storeId, $data);
 
+        // Produk + grup pilihan + stok awal atomik: gagal tempel grup = produk batal.
+        DB::transaction(function () use ($product, $groupIds, $user) {
+            $product->save();
+
+            if ($groupIds !== null) {
+                $this->modifierGroups->syncGroupsForProduct($product, $groupIds);
+            }
+
+            $this->stock->recordInitial($product, $user->id);
+        });
+
+        // Foto setelah commit agar file tidak tertinggal bila simpan produk gagal.
         if ($photo !== null) {
             $photos->replaceForProduct($product, $photo);
         }
-
-        $this->stock->recordInitial($product, $user->id);
 
         $product->load(Product::apiRelations());
 
@@ -141,64 +154,79 @@ class ProductController extends Controller
 
         $this->ensureStore($request, $product);
 
-        if (array_key_exists('category_id', $data) || array_key_exists('category', $data)) {
-            $product->category_id = $this->resolveCategoryId($storeId, $data);
-            $product->category = $this->legacyTextBeforeMigration($data);
-        }
+        $groupIds = $this->requestedModifierGroupIds($storeId, $data);
 
-        $optional = [
-            'unit_id',
-            'supplier_id',
-            'name',
-            'barcode',
-            'price',
-            'cost_price',
-            'min_stock',
-            'is_active',
-        ];
+        $product = DB::transaction(function () use ($product, $data, $storeId, $user, $groupIds) {
+            // Kunci baris produk: simpan produk + pivot grup tidak bertabrakan
+            // dengan penyimpanan lain untuk produk yang sama.
+            $product = Product::query()->whereKey($product->id)->lockForUpdate()->firstOrFail();
 
-        $requestedStock = array_key_exists('stock', $data) && $data['stock'] !== null
-            ? round((float) $data['stock'], 3)
-            : null;
-
-        foreach ($optional as $field) {
-            if (array_key_exists($field, $data)) {
-                $product->{$field} = $data[$field];
+            if (array_key_exists('category_id', $data) || array_key_exists('category', $data)) {
+                $product->category_id = $this->resolveCategoryId($storeId, $data);
+                $product->category = $this->legacyTextBeforeMigration($data);
             }
-        }
 
-        if (array_key_exists('sku', $data) && ! empty($data['sku'])) {
-            $product->sku = $data['sku'];
-        }
+            $optional = [
+                'unit_id',
+                'supplier_id',
+                'name',
+                'barcode',
+                'price',
+                'cost_price',
+                'min_stock',
+                'is_active',
+            ];
 
-        if (empty($product->sku)) {
-            $product->sku = $this->generateSku($storeId);
-        }
+            $requestedStock = array_key_exists('stock', $data) && $data['stock'] !== null
+                ? round((float) $data['stock'], 3)
+                : null;
 
+            foreach ($optional as $field) {
+                if (array_key_exists($field, $data)) {
+                    $product->{$field} = $data[$field];
+                }
+            }
+
+            if (array_key_exists('sku', $data) && ! empty($data['sku'])) {
+                $product->sku = $data['sku'];
+            }
+
+            if (empty($product->sku)) {
+                $product->sku = $this->generateSku($storeId);
+            }
+
+            $product->save();
+
+            if ($groupIds !== null) {
+                $this->modifierGroups->syncGroupsForProduct($product, $groupIds);
+            }
+
+            $currentStock = round((float) $product->stock, 3);
+
+            if ($requestedStock !== null && abs($requestedStock - $currentStock) > 0.0005) {
+                $this->stock->applyMovement(
+                    $storeId,
+                    $product->id,
+                    round($requestedStock - $currentStock, 3),
+                    StockService::TYPE_ADJUSTMENT,
+                    'product',
+                    $product->id,
+                    'Perubahan stok via edit produk',
+                    null,
+                    $user->id,
+                );
+
+                $product->refresh();
+            }
+
+            return $product;
+        });
+
+        // Foto setelah commit agar file tidak tertinggal bila simpan produk gagal.
         $photo = $request->file('photo');
 
         if ($photo !== null) {
             $photos->replaceForProduct($product, $photo);
-        } else {
-            $product->save();
-        }
-
-        $currentStock = round((float) $product->stock, 3);
-
-        if ($requestedStock !== null && abs($requestedStock - $currentStock) > 0.0005) {
-            $this->stock->applyMovement(
-                $storeId,
-                $product->id,
-                round($requestedStock - $currentStock, 3),
-                StockService::TYPE_ADJUSTMENT,
-                'product',
-                $product->id,
-                'Perubahan stok via edit produk',
-                null,
-                $user->id,
-            );
-
-            $product->refresh();
         }
 
         $product->load(Product::apiRelations());
@@ -287,6 +315,25 @@ class ProductController extends Controller
         $text = trim((string) ($data['category'] ?? ''));
 
         return $text === '' ? null : $text;
+    }
+
+    /**
+     * modifier_group_ids yang diminta (sudah dicek milik toko), atau null bila
+     * tidak dikirim/null (artinya grup produk tidak diubah).
+     *
+     * @param  array<string, mixed>  $data
+     * @return list<string>|null
+     */
+    private function requestedModifierGroupIds(string $storeId, array $data): ?array
+    {
+        if (! array_key_exists('modifier_group_ids', $data) || ! is_array($data['modifier_group_ids'])) {
+            return null;
+        }
+
+        $ids = array_values(array_map('strval', $data['modifier_group_ids']));
+        $this->modifierGroups->assertGroupsBelongToStore($storeId, $ids);
+
+        return $ids;
     }
 
     private function generateSku(string $storeId): string

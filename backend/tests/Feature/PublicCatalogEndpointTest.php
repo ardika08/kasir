@@ -253,6 +253,7 @@ class PublicCatalogEndpointTest extends TestCase
             'id',
             'image_url',
             'is_featured',
+            'modifier_groups',
             'name',
             'price',
             'sku',

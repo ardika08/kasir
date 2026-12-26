@@ -46,6 +46,8 @@ class Rbac
         'stock_movements',
         'deleted_products',
         'deleted_suppliers',
+        'modifier_groups',
+        'deleted_modifier_groups',
     ];
 
     public const SYNC_TRANSACTION_TYPES = [
@@ -97,10 +99,10 @@ class Rbac
         $types = [];
 
         if (self::canManageCatalog($user)) {
-            $types = [...$types, 'categories', 'units', 'suppliers', 'products', 'stock_movements'];
+            $types = [...$types, 'categories', 'units', 'suppliers', 'products', 'modifier_groups', 'stock_movements'];
         } else {
-            // Kasir tetap perlu katalog produk (dan kategorinya) untuk transaksi.
-            $types = [...$types, 'categories', 'units', 'products'];
+            // Kasir tetap perlu katalog produk (kategori dan grup pilihan) untuk transaksi.
+            $types = [...$types, 'categories', 'units', 'products', 'modifier_groups'];
         }
 
         if (self::canManageTransactions($user)) {

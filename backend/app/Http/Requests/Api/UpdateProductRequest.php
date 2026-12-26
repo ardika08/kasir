@@ -105,6 +105,7 @@ class UpdateProductRequest extends FormRequest
             'min_stock' => ['sometimes', 'nullable', 'integer', 'min:0'],
             'is_active' => ['sometimes', 'nullable', 'boolean'],
             'photo' => ['sometimes', 'nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            ...StoreProductRequest::modifierGroupRules(),
         ];
     }
 
@@ -122,6 +123,7 @@ class UpdateProductRequest extends FormRequest
             'photo.image' => 'Foto harus berupa gambar.',
             'photo.mimes' => 'Format foto harus JPG, PNG, atau WEBP.',
             'photo.max' => 'Ukuran foto maksimal 2 MB.',
+            ...StoreProductRequest::modifierGroupMessages(),
         ];
     }
 }

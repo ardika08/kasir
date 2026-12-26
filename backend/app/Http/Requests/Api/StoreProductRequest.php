@@ -86,6 +86,26 @@ class StoreProductRequest extends FormRequest
             'is_active' => ['nullable', 'boolean'],
             'is_sample' => ['nullable', 'boolean'],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            ...self::modifierGroupRules(),
+        ];
+    }
+
+    /**
+     * modifier_group_ids opsional: absen/null = tidak diubah, [] = lepas semua.
+     * Kepemilikan toko diperiksa di ModifierGroupService sebelum produk disimpan.
+     *
+     * @return array<string, array<int, mixed>>
+     */
+    public static function modifierGroupRules(): array
+    {
+        return [
+            'modifier_group_ids' => [
+                'sometimes',
+                'nullable',
+                'array',
+                'max:'.\App\Models\ModifierGroup::MAX_GROUPS_PER_PRODUCT,
+            ],
+            'modifier_group_ids.*' => ['uuid', 'distinct'],
         ];
     }
 
@@ -129,6 +149,20 @@ class StoreProductRequest extends FormRequest
             'photo.image' => 'Foto harus berupa gambar.',
             'photo.mimes' => 'Format foto harus JPG, PNG, atau WEBP.',
             'photo.max' => 'Ukuran foto maksimal 2 MB.',
+            ...self::modifierGroupMessages(),
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function modifierGroupMessages(): array
+    {
+        return [
+            'modifier_group_ids.array' => 'Daftar grup pilihan tidak valid.',
+            'modifier_group_ids.max' => 'Satu produk maksimal memiliki '.\App\Models\ModifierGroup::MAX_GROUPS_PER_PRODUCT.' grup pilihan.',
+            'modifier_group_ids.*.uuid' => 'ID grup pilihan tidak valid.',
+            'modifier_group_ids.*.distinct' => 'Grup pilihan tidak boleh dipilih lebih dari sekali.',
         ];
     }
 }

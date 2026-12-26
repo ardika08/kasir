@@ -4,16 +4,20 @@ import { Link } from "react-router-dom";
 import { useOpenBillCount } from "../../hooks/useOpenBillCount";
 import {
   allowsDecimalQty,
+  cartLineKey,
   isMinQty,
   isRejectedFraction,
   lineDiscountAmount,
   parseQtyInput,
   lineGross,
   lineNet,
+  lineUnitPrice,
+  productQtyInLines,
   type CartLine,
   type LineDiscount,
 } from "../../lib/cart";
 import { formatNumber, formatRupiah } from "../../lib/format";
+import { modifiersInlineLabel } from "../../lib/modifiers";
 
 type CartPanelProps = {
   lines: CartLine[];
@@ -29,19 +33,24 @@ type CartPanelProps = {
   updatingBill?: boolean;
   onLeaveBill?: () => void;
   onClear: () => void;
-  onIncrease: (productId: string) => void;
-  onDecrease: (productId: string) => void;
-  onSetQuantity: (productId: string, qty: number) => void;
+  /** Semua aksi baris memakai lineKey (produk + tanda tangan topping). */
+  onIncrease: (lineKey: string) => void;
+  onDecrease: (lineKey: string) => void;
+  onSetQuantity: (lineKey: string, qty: number) => void;
   onClamped?: (name: string, stock: number, unit: string) => void;
   onFractionRejected?: (name: string, unit: string) => void;
-  onEditDiscount: (productId: string) => void;
+  onEditDiscount: (lineKey: string) => void;
+  /** Buka panel Pilih Topping untuk mengubah pilihan baris. */
+  onEditModifiers?: (lineKey: string, anchor: HTMLElement | null) => void;
+  /** Produk punya grup topping aktif: baris menampilkan tombol Ubah / Pilih topping. */
+  hasModifiers?: (product: CartLine["product"]) => boolean;
   onEditOrderDiscount: () => void;
   onSaveBill: () => void;
   onPay: () => void;
   /** "panel" = kolom kanan tablet/desktop, "sheet" = lembar bawah di HP. */
   variant?: "panel" | "sheet";
   onCloseSheet?: () => void;
-  onLineRemoved?: (productId: string) => void;
+  onLineRemoved?: (lineKey: string) => void;
 };
 
 /**
@@ -162,6 +171,8 @@ export default function CartPanel({
   onClamped,
   onFractionRejected,
   onEditDiscount,
+  onEditModifiers,
+  hasModifiers,
   onEditOrderDiscount,
   onSaveBill,
   onPay,
@@ -171,7 +182,7 @@ export default function CartPanel({
 }: CartPanelProps) {
   const qtyRefs = useRef(new Map<string, HTMLInputElement>());
   const rowRefs = useRef(new Map<string, HTMLLIElement>());
-  const previousQuantities = useRef(new Map(lines.map((line) => [line.product.id, line.qty])));
+  const previousQuantities = useRef(new Map(lines.map((line) => [cartLineKey(line), line.qty])));
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const highlightTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(highlightTimer.current), []);
@@ -192,14 +203,15 @@ export default function CartPanel({
   };
 
   useEffect(() => {
-    const changed = lines.find((line) => previousQuantities.current.get(line.product.id) !== line.qty);
-    previousQuantities.current = new Map(lines.map((line) => [line.product.id, line.qty]));
+    const changed = lines.find((line) => previousQuantities.current.get(cartLineKey(line)) !== line.qty);
+    previousQuantities.current = new Map(lines.map((line) => [cartLineKey(line), line.qty]));
     if (!changed) return;
-    const row = rowRefs.current.get(changed.product.id);
+    const changedKey = cartLineKey(changed);
+    const row = rowRefs.current.get(changedKey);
     // Panel desktop tetap terpasang di HP, tetapi tidak boleh menggulir halaman.
     if (!row || row.getClientRects().length === 0) return;
     row.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
-    setHighlightedId(changed.product.id);
+    setHighlightedId(changedKey);
     window.clearTimeout(highlightTimer.current);
     highlightTimer.current = window.setTimeout(() => setHighlightedId(null), 600);
   }, [lines]);
@@ -210,13 +222,13 @@ export default function CartPanel({
   const hasDiscount = discountTotal > 0 || orderDiscountAmount > 0;
   const orderDiscountLabel = `${orderDiscount?.type === "percent" ? `${formatNumber(orderDiscount.value, 2)}% · ` : ""}−${formatRupiah(orderDiscountAmount)}`;
 
-  const removeLine = (productId: string) => {
-    const index = lines.findIndex((line) => line.product.id === productId);
-    onDecrease(productId);
+  const removeLine = (lineKey: string) => {
+    const index = lines.findIndex((line) => cartLineKey(line) === lineKey);
+    onDecrease(lineKey);
     window.setTimeout(() => {
       const next = lines[index + 1] ?? lines[index - 1];
-      if (next) qtyRefs.current.get(next.product.id)?.focus();
-      else onLineRemoved?.(productId);
+      if (next) qtyRefs.current.get(cartLineKey(next))?.focus();
+      else onLineRemoved?.(lineKey);
     }, 0);
   };
 
@@ -307,29 +319,59 @@ export default function CartPanel({
           <ul className="divide-y divide-line">
             {lines.map((line) => {
               const { product, qty, discount } = line;
-              const atStockLimit = qty >= product.stock;
+              const lineKey = cartLineKey(line);
+              // Stok dibagi dengan baris lain produk yang sama (beda topping).
+              const maxQty = product.stock - productQtyInLines(lines, product.id, lineKey);
+              const atStockLimit = qty >= maxQty;
+              const toppingLabel = modifiersInlineLabel(line.modifiers);
               const gross = lineGross(line);
               const itemDiscount = lineDiscountAmount(line);
               const net = lineNet(line);
               // Satuan pecahan baru dihapus saat di langkah terkecil (mis. 0,5 kg).
               const lastOne = isMinQty(qty, product.unit);
-              const fractionInvalid = fractionNotice?.productId === product.id;
-              const fractionErrorId = `qty-fraction-${product.id}`;
+              const fractionInvalid = fractionNotice?.productId === lineKey;
+              const fractionErrorId = `qty-fraction-${lineKey.replace(/[^a-zA-Z0-9-]/g, "-")}`;
 
               return (
                 <li
-                  key={product.id}
+                  key={lineKey}
                   ref={(node) => {
-                    if (node) rowRefs.current.set(product.id, node);
-                    else rowRefs.current.delete(product.id);
+                    if (node) rowRefs.current.set(lineKey, node);
+                    else rowRefs.current.delete(lineKey);
                   }}
-                  className={`py-2.5 pl-4 pr-2 motion-reduce:transition-none ${highlightedId === product.id ? "bg-brand-soft" : "transition-colors duration-600"}`}
+                  className={`py-2.5 pl-4 pr-2 motion-reduce:transition-none ${highlightedId === lineKey ? "bg-brand-soft" : "transition-colors duration-600"}`}
                 >
                   <div className="flex items-start justify-between gap-3 pr-2">
                     <div className="min-w-0">
                       <p className="text-[15px] font-semibold leading-snug">{product.name}</p>
+                      {onEditModifiers && (toppingLabel !== "" || hasModifiers?.(product)) ? (
+                        // Seluruh baris topping jadi target sentuh ≥ 44px. Produk bergrup tanpa
+                        // pilihan (mis. hanya grup opsional) tetap bisa dipilih lewat "Pilih topping".
+                        <button
+                          type="button"
+                          onClick={(event) => onEditModifiers(lineKey, event.currentTarget)}
+                          aria-label={
+                            toppingLabel
+                              ? `Ubah pilihan ${product.name}: ${toppingLabel}`
+                              : `Pilih topping ${product.name}`
+                          }
+                          className="-mx-1 flex min-h-11 items-center rounded-[4px] px-1 text-left text-[13px] leading-snug text-foreground/85 hover:bg-surface-muted"
+                        >
+                          <span>
+                            {toppingLabel}
+                            {toppingLabel ? " " : ""}
+                            <span className="font-semibold text-brand underline underline-offset-2">
+                              {toppingLabel ? "Ubah" : "Pilih topping"}
+                            </span>
+                          </span>
+                        </button>
+                      ) : (
+                        toppingLabel !== "" && (
+                          <p className="text-[13px] leading-snug text-foreground/85">{toppingLabel}</p>
+                        )
+                      )}
                       <p className="text-[13px] text-muted tabular">
-                        {formatRupiah(product.price)} × {formatNumber(qty, 2)} {product.unit}
+                        {formatRupiah(lineUnitPrice(line))} × {formatNumber(qty, 2)} {product.unit}
                       </p>
                       {itemDiscount > 0 && (
                         <p className="text-[13px] font-semibold text-success tabular">
@@ -354,7 +396,7 @@ export default function CartPanel({
                       <div className="inline-flex items-center rounded-[6px] border border-line">
                         <button
                           type="button"
-                          onClick={() => (lastOne ? removeLine(product.id) : onDecrease(product.id))}
+                          onClick={() => (lastOne ? removeLine(lineKey) : onDecrease(lineKey))}
                           className={[
                             iconButton,
                             lastOne ? "hover:bg-danger-soft hover:text-danger" : "",
@@ -373,25 +415,25 @@ export default function CartPanel({
                         <QtyInput
                           qty={qty}
                           unit={product.unit}
-                          max={product.stock}
+                          max={Math.max(qty, maxQty)}
                           label={product.name}
                           invalid={fractionInvalid}
                           describedBy={fractionInvalid ? fractionErrorId : undefined}
-                          onEdit={() => dismissFractionNotice(product.id)}
-                          onCommit={(value) => onSetQuantity(product.id, value)}
+                          onEdit={() => dismissFractionNotice(lineKey)}
+                          onCommit={(value) => onSetQuantity(lineKey, value)}
                           onClamped={() => onClamped?.(product.name, product.stock, product.unit)}
                           onRejectFraction={() => {
-                            showFractionNotice(product.id, product.unit);
+                            showFractionNotice(lineKey, product.unit);
                             onFractionRejected?.(product.name, product.unit);
                           }}
                           inputRef={(node) => {
-                            if (node) qtyRefs.current.set(product.id, node);
-                            else qtyRefs.current.delete(product.id);
+                            if (node) qtyRefs.current.set(lineKey, node);
+                            else qtyRefs.current.delete(lineKey);
                           }}
                         />
                         <button
                           type="button"
-                          onClick={() => onIncrease(product.id)}
+                          onClick={() => onIncrease(lineKey)}
                           disabled={atStockLimit}
                           className={iconButton}
                           aria-label={`Tambah jumlah ${product.name}`}
@@ -416,7 +458,7 @@ export default function CartPanel({
 
                     <button
                       type="button"
-                      onClick={() => onEditDiscount(product.id)}
+                      onClick={() => onEditDiscount(lineKey)}
                       className={[
                         "inline-flex h-11 items-center gap-1.5 rounded-[6px] px-2.5 text-[14px] font-semibold transition-colors",
                         itemDiscount > 0

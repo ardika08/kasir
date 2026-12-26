@@ -26,6 +26,9 @@ class TransactionItem extends Model
         'discount_value',
         'discount_amount',
         'subtotal',
+        'base_unit_price',
+        'modifiers',
+        'modifiers_total',
     ];
 
     protected function casts(): array
@@ -37,6 +40,10 @@ class TransactionItem extends Model
             'discount_value' => 'decimal:2',
             'discount_amount' => 'decimal:2',
             'subtotal' => 'decimal:2',
+            'base_unit_price' => 'decimal:2',
+            // Snapshot pilihan produk: [{group_id, group_name, option_id, option_name, price}].
+            'modifiers' => 'array',
+            'modifiers_total' => 'decimal:2',
         ];
     }
 

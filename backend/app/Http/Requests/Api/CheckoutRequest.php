@@ -82,6 +82,7 @@ class CheckoutRequest extends FormRequest
             'items.*.discount' => ['nullable', 'array'],
             'items.*.discount.type' => ['nullable', 'string'],
             'items.*.discount.value' => ['nullable', 'numeric', 'min:0'],
+            ...\App\Support\ModifierRules::itemRules('items.*'),
 
             'order_discount' => ['nullable', 'array'],
             'order_discount.type' => ['nullable', 'string'],
@@ -107,6 +108,7 @@ class CheckoutRequest extends FormRequest
             'items.required' => 'Transaksi harus memiliki minimal satu item.',
             'items.min' => 'Transaksi harus memiliki minimal satu item.',
             'items.*.product_id.required' => 'Produk pada item wajib dipilih.',
+            ...\App\Support\ModifierRules::itemMessages('items.*'),
             'items.*.product_id.uuid' => 'ID produk tidak valid.',
             'items.*.qty.required' => 'Jumlah item wajib diisi.',
             'items.*.qty.numeric' => 'Jumlah item harus berupa angka.',

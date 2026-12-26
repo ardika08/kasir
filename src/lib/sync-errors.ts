@@ -12,7 +12,8 @@ export type SyncErrorSubject =
   | "kategori"
   | "satuan"
   | "supplier"
-  | "stok";
+  | "stok"
+  | "grup pilihan";
 
 const SUBJECT_BY_TYPE: Record<SyncQueueItemType, SyncErrorSubject> = {
   transaction: "transaksi",
@@ -27,6 +28,8 @@ const SUBJECT_BY_TYPE: Record<SyncQueueItemType, SyncErrorSubject> = {
   product_upsert: "produk",
   product_delete: "produk",
   stock_movement: "stok",
+  modifier_group_upsert: "grup pilihan",
+  modifier_group_delete: "grup pilihan",
 };
 
 const LABEL_BY_SUBJECT: Record<SyncErrorSubject, string> = {
@@ -37,6 +40,7 @@ const LABEL_BY_SUBJECT: Record<SyncErrorSubject, string> = {
   satuan: "Satuan",
   supplier: "Supplier",
   stok: "Stok",
+  "grup pilihan": "Grup Topping",
 };
 
 const SUBJECT_ORDER: SyncErrorSubject[] = [
@@ -47,6 +51,7 @@ const SUBJECT_ORDER: SyncErrorSubject[] = [
   "satuan",
   "supplier",
   "stok",
+  "grup pilihan",
 ];
 
 export function syncSubjectForItemType(type: SyncQueueItemType): SyncErrorSubject {
@@ -76,6 +81,7 @@ const SUBJECT_FALLBACK: Record<SyncErrorSubject, string> = {
   satuan: "Satuan ditolak server. Periksa kembali data satuan.",
   supplier: "Supplier ditolak server. Periksa kembali data supplier.",
   stok: "Pergerakan stok ditolak server. Periksa kembali jumlah stok.",
+  "grup pilihan": "Grup topping ditolak server. Periksa kembali nama grup dan opsinya.",
 };
 
 const SUBJECT_INVALID_FALLBACK: Record<SyncErrorSubject, string> = {
@@ -86,6 +92,7 @@ const SUBJECT_INVALID_FALLBACK: Record<SyncErrorSubject, string> = {
   satuan: "Data satuan ditolak server. Periksa kembali nama dan singkatannya.",
   supplier: "Data supplier ditolak server. Periksa kembali data supplier.",
   stok: "Pergerakan stok ditolak server. Periksa kembali jumlah stok.",
+  "grup pilihan": "Data grup topping ditolak server. Periksa kembali nama grup dan opsinya.",
 };
 
 const SUBJECT_INCOMPLETE_FALLBACK: Record<SyncErrorSubject, string> = {
@@ -96,6 +103,7 @@ const SUBJECT_INCOMPLETE_FALLBACK: Record<SyncErrorSubject, string> = {
   satuan: "Data satuan belum lengkap atau formatnya tidak sesuai.",
   supplier: "Data supplier belum lengkap atau formatnya tidak sesuai.",
   stok: "Data pergerakan stok belum lengkap atau formatnya tidak sesuai.",
+  "grup pilihan": "Data grup topping belum lengkap atau formatnya tidak sesuai.",
 };
 
 export function translateSyncError(

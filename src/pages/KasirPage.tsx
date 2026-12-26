@@ -11,11 +11,13 @@ import OrderDiscountModal from "../components/pos/OrderDiscountModal";
 import PaymentModal, { type PaymentResult } from "../components/pos/PaymentModal";
 import SaveOpenBillModal from "../components/pos/SaveOpenBillModal";
 import ShortcutHelpDialog from "../components/pos/ShortcutHelpDialog";
+import ModifierPicker from "../components/pos/ModifierPicker";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import Toast, { type ToastAction } from "../components/ui/Toast";
 import { type InventoryProduct } from "../data/inventory";
 import { useCart } from "../hooks/useCart";
 import { useCategories } from "../hooks/useCategories";
+import { useModifierPickerFlow } from "../hooks/useModifierPickerFlow";
 import {
   addOpenBill,
   createOpenBillId,
@@ -35,7 +37,15 @@ import {
 } from "../lib/inventory-storage";
 import { createTransactionId } from "../lib/transaction-utils";
 import { compareProductsByName, matchesKeyword, normalizeKeyword } from "../lib/search";
-import { allowsDecimalQty, isMinQty, normalizeQty, type CartLine, type LineDiscount } from "../lib/cart";
+import {
+  allowsDecimalQty,
+  cartLineKey,
+  isMinQty,
+  normalizeQty,
+  productQtyInLines,
+  type CartLine,
+  type LineDiscount,
+} from "../lib/cart";
 import { RESUME_NOTICE_KEY } from "./OpenBillPage";
 import { useCurrentUser } from "../context/CurrentUserContext";
 import { lockBodyScroll } from "../lib/scroll-lock";
@@ -59,22 +69,22 @@ function discountEquals(a: LineDiscount | null, b: LineDiscount | null): boolean
 
 /**
  * Gabung barang yang ditambah setelah "Kosongkan" ke snapshot lama saat Urungkan.
- * Produk sama: qty dijumlah (clamp ke stok, dinormalisasi per satuan); produk baru
- * ditambahkan sebagai baris baru. Diskon baris lama dipertahankan.
+ * Baris sama (produk + topping sama): qty dijumlah; baris baru ditambahkan. Total
+ * qty per produk tetap dibatasi stok. Diskon baris lama dipertahankan.
  */
 function mergeCartLines(snapshotLines: CartLine[], currentLines: CartLine[]): CartLine[] {
   const merged = snapshotLines.map((line) => ({ ...line }));
   for (const added of currentLines) {
-    const index = merged.findIndex((line) => line.product.id === added.product.id);
+    const key = cartLineKey(added);
+    const index = merged.findIndex((line) => cartLineKey(line) === key);
+    const room = added.product.stock - productQtyInLines(merged, added.product.id);
+    if (room <= 0) continue;
     if (index >= 0) {
       const existing = merged[index];
-      const qty = Math.min(
-        normalizeQty(existing.qty + added.qty, existing.product.unit),
-        existing.product.stock,
-      );
+      const qty = normalizeQty(existing.qty + Math.min(added.qty, room), existing.product.unit);
       merged[index] = { ...existing, qty };
     } else {
-      merged.push({ ...added });
+      merged.push({ ...added, qty: normalizeQty(Math.min(added.qty, room), added.product.unit) });
     }
   }
   return merged;
@@ -88,7 +98,7 @@ function orderEquals(a: UndoSnapshot, b: UndoSnapshot): boolean {
     a.lines.every((line, index) => {
       const other = b.lines[index];
       return (
-        line.product.id === other.product.id &&
+        cartLineKey(line) === cartLineKey(other) &&
         line.qty === other.qty &&
         discountEquals(line.discount ?? null, other.discount ?? null)
       );
@@ -147,10 +157,12 @@ export default function KasirPage() {
   const {
     lines,
     getQuantity,
+    getLine,
     addProduct,
     increaseQuantity,
     decreaseQuantity,
     setQuantity,
+    updateLineModifiers,
     restoreCart,
     setLineDiscount,
     clearCart,
@@ -228,6 +240,8 @@ export default function KasirPage() {
         productId: line.product.id,
         qty: line.qty,
         ...(line.discount ? { discount: line.discount } : {}),
+        modifiers: line.modifiers ?? [],
+        price: line.product.price,
       })),
     [lines],
   );
@@ -331,7 +345,9 @@ export default function KasirPage() {
 
   const handleClearCart = () => {
     const snapshotLines = lines.map((line) => {
-      const product = products.find((p) => p.id === line.product.id) ?? line.product;
+      const fresh = products.find((p) => p.id === line.product.id) ?? line.product;
+      // Harga snapshot Open Bill tetap dipakai; stok dari data terkini.
+      const product = line.priceLocked ? { ...fresh, price: line.product.price } : fresh;
       return { ...line, product, qty: Math.min(line.qty, product.stock) };
     });
     showUndoToast(
@@ -344,8 +360,8 @@ export default function KasirPage() {
     focusSearchAfterBill();
   };
 
-  const handleDecrease = (productId: string) => {
-    const line = lines.find((l) => l.product.id === productId);
+  const handleDecrease = (lineKey: string) => {
+    const line = getLine(lineKey);
     // "−" saat qty di langkah terkecil (1 bulat / 0,5 pecahan) menghapus baris
     // → beri kesempatan undo juga.
     if (line && isMinQty(line.qty, line.product.unit)) {
@@ -355,7 +371,7 @@ export default function KasirPage() {
       );
       setToastTone("neutral");
     }
-    decreaseQuantity(productId);
+    decreaseQuantity(lineKey);
   };
 
   const dismissToast = useCallback(() => {
@@ -429,8 +445,36 @@ export default function KasirPage() {
     return () => window.removeEventListener("keydown", handleUndo);
   }, [toastAction]);
 
-  /** Tambah dari grid/scan/cari; jelaskan bila tidak bisa (stok habis / sudah maks). */
-  const handleAdd = (product: InventoryProduct | CartLine["product"], amount = 1) => {
+  // Panel Pilih Topping: tambah baru (kartu/cari/scan) atau ubah baris keranjang.
+  const modifierFlow = useModifierPickerFlow({
+    products,
+    sellableProducts,
+    lines,
+    addProduct,
+    updateLineModifiers,
+    onCloseWithoutAnchor: () => setSearchFocusSignal((signal) => signal + 1),
+    onMerged: (info, name) => {
+      const notes = [
+        info.droppedDiscount ? "diskon baris yang diubah dilepas" : "",
+        info.priceChanged ? "harga mengikuti baris tujuan" : "",
+      ].filter(Boolean);
+      notify(
+        `${name} digabung dengan baris yang pilihannya sama${notes.length ? `; ${notes.join(", ")}` : ""}.`,
+        notes.length ? "warning" : "neutral",
+      );
+    },
+  });
+  const productHasModifiers = modifierFlow.hasModifiers;
+
+  /**
+   * Tambah dari grid/scan/cari; jelaskan bila tidak bisa (stok habis / sudah maks).
+   * Produk bertopping membuka panel Pilih Topping (qty dari pengali pencarian).
+   */
+  const handleAdd = (
+    product: InventoryProduct | CartLine["product"],
+    amount = 1,
+    anchor: HTMLElement | null = null,
+  ) => {
     if (!allowsDecimalQty(product.unit) && !Number.isInteger(amount)) {
       notify(`${product.name} bersatuan ${product.unit}, jumlah tidak bisa pecahan.`, "warning");
       return false;
@@ -444,6 +488,10 @@ export default function KasirPage() {
       return false;
     }
     const remaining = product.stock - getQuantity(product.id);
+    if (productHasModifiers(product)) {
+      modifierFlow.openAdd(product.id, amount, anchor);
+      return true;
+    }
     addProduct(product, amount);
     if (amount > remaining) {
       notify(
@@ -453,6 +501,15 @@ export default function KasirPage() {
     }
     return true;
   };
+
+  // Referensi stabil untuk grid (ProductCard di-memo): selalu memanggil handleAdd terbaru.
+  const handleAddRef = useRef(handleAdd);
+  handleAddRef.current = handleAdd;
+  const handleAddStable = useCallback(
+    (product: InventoryProduct | CartLine["product"], amount?: number, anchor?: HTMLElement | null) =>
+      handleAddRef.current(product, amount, anchor ?? null),
+    [],
+  );
 
   // F12: OpenBillPage menandai barang yang tidak ikut saat bill dilanjutkan
   // (stok sudah habis) — sampaikan ke kasir, jangan hilang diam-diam.
@@ -478,9 +535,7 @@ export default function KasirPage() {
     }
   }, [notify, focusSearchAfterBill]);
 
-  const discountLine = discountTargetId
-    ? lines.find((line) => line.product.id === discountTargetId)
-    : undefined;
+  const discountLine = discountTargetId ? getLine(discountTargetId) : undefined;
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
@@ -622,12 +677,15 @@ export default function KasirPage() {
       ...(activeBillId
         ? { openBillId: activeBillId, customerName: activeBill?.customerName ?? "" }
         : {}),
+      // `price` = harga DASAR; topping dikirim sebagai snapshot `modifiers` (kontrak unit_price).
       items: lines.map((line) => ({
         productId: line.product.id,
+        name: line.product.name,
         qty: line.qty,
         price: line.product.price,
         unitName: line.product.unit,
         discount: line.discount ?? null,
+        modifiers: line.modifiers ?? [],
       })),
       orderDiscount: orderDiscount ?? null,
     });
@@ -662,8 +720,8 @@ export default function KasirPage() {
     updatingBill: activeBillId !== null,
     onLeaveBill: handleDetachRequest,
     onClear: handleClearCart,
-    onIncrease: (productId: string) => {
-      const clamped = increaseQuantity(productId);
+    onIncrease: (lineKey: string) => {
+      const clamped = increaseQuantity(lineKey);
       if (clamped) {
         notify(
           `Stok ${clamped.name} tinggal ${formatNumber(clamped.stock, 2)} ${clamped.unit}; jumlah diatur ke batas stok.`,
@@ -681,6 +739,8 @@ export default function KasirPage() {
     onFractionRejected: (name: string, unit: string) =>
       notify(`${name} bersatuan ${unit}, jumlah tidak bisa pecahan.`, "warning"),
     onEditDiscount: setDiscountTargetId,
+    onEditModifiers: modifierFlow.openEdit,
+    hasModifiers: productHasModifiers,
     onEditOrderDiscount: () => setOrderDiscountOpen(true),
     onSaveBill: () => setSaveBillOpen(true),
     onLineRemoved: () => setSearchFocusSignal((current) => current + 1),
@@ -707,7 +767,8 @@ export default function KasirPage() {
             activeCategory={effectiveCategory}
             onCategoryChange={setActiveCategory}
             getQuantity={getQuantity}
-            onAdd={handleAdd}
+            onAdd={handleAddStable}
+            hasModifiers={productHasModifiers}
             onScan={() => setScannerOpen(true)}
             searchFocusSignal={searchFocusSignal}
             onShortcutHelp={() => setShortcutHelpOpen(true)}
@@ -768,7 +829,15 @@ export default function KasirPage() {
         <BarcodeScanner
           products={sellableProducts}
           getQuantity={getQuantity}
-          onAdd={addProduct}
+          onAdd={(product) => {
+            if (productHasModifiers(product)) {
+              // Scan produk bertopping: tutup scanner, pilih topping di panel yang sama.
+              setScannerOpen(false);
+              modifierFlow.openAdd(product.id, 1, null);
+              return "picker";
+            }
+            addProduct(product);
+          }}
           onClose={closeScanner}
         />
       )}
@@ -778,7 +847,7 @@ export default function KasirPage() {
           line={discountLine}
           onClose={() => setDiscountTargetId(null)}
           onSave={(discount) => {
-            setLineDiscount(discountLine.product.id, discount);
+            setLineDiscount(cartLineKey(discountLine), discount);
             setDiscountTargetId(null);
           }}
         />
@@ -857,6 +926,8 @@ export default function KasirPage() {
         />
       )}
 
+      {modifierFlow.pickerProps && <ModifierPicker key={modifierFlow.pickerKey} {...modifierFlow.pickerProps} />}
+
       {shortcutHelpOpen && <ShortcutHelpDialog onClose={() => setShortcutHelpOpen(false)} />}
 
       <Toast
@@ -871,7 +942,8 @@ export default function KasirPage() {
           paymentOpen ||
           saveBillOpen ||
           detachConfirmOpen ||
-          shortcutHelpOpen
+          shortcutHelpOpen ||
+          modifierFlow.isOpen
         }
         position="column"
         duration={UNDO_TOAST_MS}

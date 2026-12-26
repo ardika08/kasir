@@ -1,5 +1,7 @@
 import { ApiError, apiRequest } from "./api";
 import { calculateDiscountAmount } from "./cart";
+import type { SelectedModifier } from "../data/modifiers";
+import { modifiersTotal, sanitizeModifiers } from "./modifiers";
 import type { InventoryProduct } from "../data/inventory";
 import { loadInventoryProducts } from "./inventory-storage";
 import { readStorage, writeStorage } from "./storage";
@@ -34,6 +36,8 @@ export type TransactionLine = {
   discountValue: number | null;
   discountAmount: number;
   subtotal: number;
+  /** Snapshot pilihan (topping); kosong untuk item tanpa pilihan/data lama. */
+  modifiers: SelectedModifier[];
 };
 
 export type TransactionQuantity = {
@@ -214,6 +218,9 @@ type ApiTransactionItem = {
   discount_value: number | null;
   discount_amount: number;
   subtotal: number;
+  base_unit_price?: number | null;
+  modifiers?: unknown;
+  modifiers_total?: number;
 };
 
 type ApiPayment = {
@@ -352,6 +359,7 @@ function mapLine(item: ApiTransactionItem): TransactionLine {
         : null,
     discountAmount: finiteNumber(item.discount_amount),
     subtotal: finiteNumber(item.subtotal, grossAmount),
+    modifiers: sanitizeModifiers(item.modifiers),
   };
 }
 
@@ -555,6 +563,7 @@ type QueuedLine = {
   price?: unknown;
   unitName?: unknown;
   discount?: unknown;
+  modifiers?: unknown;
 };
 
 type QueuedPayload = {
@@ -591,7 +600,10 @@ export function mapQueuedTransaction(
         ? line.unitName.trim()
         : product?.unit ?? null;
     const qty = Math.max(0, finiteNumber(line.qty));
-    const unitPrice = Math.max(0, finiteNumber(line.price, product?.price ?? 0));
+    // `price` di antrean = harga dasar; harga efektif = dasar + pilihan (seperti server).
+    const modifiers = sanitizeModifiers(line.modifiers);
+    const unitPrice =
+      Math.max(0, finiteNumber(line.price, product?.price ?? 0)) + modifiersTotal(modifiers);
     const grossAmount = Math.round(qty * unitPrice);
     const discount = normalizeDiscount(line.discount);
     const discountAmount = discount
@@ -612,6 +624,7 @@ export function mapQueuedTransaction(
       discountValue: discount?.value ?? null,
       discountAmount,
       subtotal: Math.max(0, grossAmount - discountAmount),
+      modifiers,
     };
   });
 
@@ -977,9 +990,14 @@ function normalizeCachedDetail(detail: TransactionDetail | undefined): Transacti
   const itemDiscountTotal =
     detail.itemDiscountTotal ??
     Math.max(0, (detail.discountTotal ?? 0) - (detail.orderDiscountAmount ?? 0));
-  const items = Array.isArray(detail.items) ? detail.items : [];
+  // Cache lama (sebelum fitur topping) tidak punya `modifiers` per item.
+  const items = (Array.isArray(detail.items) ? detail.items : []).map((item) => ({
+    ...item,
+    modifiers: sanitizeModifiers(item.modifiers),
+  }));
   return {
     ...detail,
+    items,
     itemDiscountTotal,
     productCount:
       typeof detail.productCount === "number" && Number.isFinite(detail.productCount)

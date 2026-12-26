@@ -21,7 +21,8 @@ class ProductSearchController extends Controller
 
         $query = Product::query()
             ->where('store_id', $storeId)
-            ->where('is_active', true);
+            ->where('is_active', true)
+            ->with('modifierGroups:id');
 
         if ($barcode !== '') {
             $query->where('barcode', $barcode);

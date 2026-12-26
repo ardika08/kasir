@@ -18,7 +18,9 @@ export type SyncQueueItemType =
   | "supplier_delete"
   | "product_upsert"
   | "product_delete"
-  | "stock_movement";
+  | "stock_movement"
+  | "modifier_group_upsert"
+  | "modifier_group_delete";
 
 export type SyncQueueItem = {
   id: string;
@@ -44,6 +46,8 @@ const SUPPORTED_QUEUE_TYPES: SyncQueueItemType[] = [
   "product_upsert",
   "product_delete",
   "stock_movement",
+  "modifier_group_upsert",
+  "modifier_group_delete",
 ];
 
 function isSupportedQueueType(value: unknown): value is SyncQueueItemType {
@@ -150,4 +154,203 @@ export function subscribeSyncQueue(listener: () => void): () => void {
     window.removeEventListener(SYNC_QUEUE_EVENT, handleLocalChange);
     window.removeEventListener("storage", handleStorage);
   };
+}
+
+/* ---------- ketergantungan transaksi ↔ grup topping ---------- */
+
+export type ModifierGroupFailure = { groupId: string; groupName: string; reason: string };
+
+function record(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+}
+
+/**
+ * Indeks id grup & id opsi dari upsert grup topping yang GAGAL (ditolak server).
+ * Upsert khusus urutan diabaikan: grupnya sudah ada di server, opsi tidak berubah.
+ */
+export function failedModifierGroupIndex(items: SyncQueueItem[]): Map<string, ModifierGroupFailure> {
+  const index = new Map<string, ModifierGroupFailure>();
+  for (const item of items) {
+    if (item.type !== "modifier_group_upsert" || item.status !== "failed") continue;
+    addFailedModifierGroup(index, item);
+  }
+  return index;
+}
+
+export function modifierGroupIdOf(item: SyncQueueItem): string {
+  if (item.type !== "modifier_group_upsert") return "";
+  const payload = record(item.payload);
+  const group = record(payload.group ?? payload);
+  return typeof group.id === "string" ? group.id : "";
+}
+
+export function addFailedModifierGroup(
+  index: Map<string, ModifierGroupFailure>,
+  item: SyncQueueItem,
+  reason = item.lastError ?? "",
+): void {
+  const payload = record(item.payload);
+  if (payload.orderOnly === true) return;
+  const group = record(payload.group ?? payload);
+  const groupId = typeof group.id === "string" ? group.id : "";
+  if (!groupId) return;
+  const failure: ModifierGroupFailure = {
+    groupId,
+    groupName: typeof group.name === "string" && group.name.trim() ? group.name.trim() : "tanpa nama",
+    reason,
+  };
+  index.set(groupId, failure);
+  for (const option of Array.isArray(group.options) ? group.options : []) {
+    const id = record(option).id;
+    if (typeof id === "string" && id) index.set(id, failure);
+  }
+}
+
+/**
+ * Hapus item gagal `modifier_group_upsert` yang lebih lama untuk grup yang sama
+ * setelah upsert PENUH yang lebih baru berhasil terkirim, agar transaksi yang
+ * tertahan karena versi lama langsung dilepas.
+ */
+export function removeOlderFailedModifierGroupUpserts(
+  groupId: string,
+  newerItem: SyncQueueItem,
+): boolean {
+  if (!groupId) return false;
+  const queue = loadSyncQueue();
+  const newerIndex = queue.findIndex((item) => item.id === newerItem.id);
+  let removed = false;
+  const next = queue.filter((candidate, index) => {
+    if (candidate.type !== "modifier_group_upsert" || candidate.status !== "failed") return true;
+    if (record(candidate.payload).orderOnly === true) return true;
+    if (modifierGroupIdOf(candidate) !== groupId) return true;
+    const older =
+      newerIndex !== -1 ? index < newerIndex : candidate.createdAt <= newerItem.createdAt;
+    if (!older) return true;
+    removed = true;
+    return false;
+  });
+  if (removed) saveSyncQueue(next);
+  return removed;
+}
+
+/** Ada upsert PENUH grup yang lebih baru di antrean (mis. versi perbaikan)? */
+export function hasNewerModifierGroupUpsert(
+  items: SyncQueueItem[],
+  item: SyncQueueItem,
+): boolean {
+  if (item.type !== "modifier_group_upsert") return false;
+  const groupId = modifierGroupIdOf(item);
+  if (!groupId) return false;
+  const index = items.findIndex((candidate) => candidate.id === item.id);
+  if (index === -1) return false;
+  return items.slice(index + 1).some((candidate) => {
+    if (candidate.type !== "modifier_group_upsert") return false;
+    // Versi baru yang juga gagal tidak akan terkirim otomatis: jangan janjikan itu.
+    if (candidate.status === "failed") return false;
+    if (record(candidate.payload).orderOnly === true) return false;
+    return modifierGroupIdOf(candidate) === groupId;
+  });
+}
+
+/**
+ * Transaksi / Open Bill yang memakai opsi dari grup yang gagal disimpan. Item seperti
+ * ini DITAHAN (tidak dikirim) karena server akan menolak opsi yang belum pernah ada;
+ * dilepas otomatis setelah upsert grup terkirim atau dihapus dari antrean.
+ */
+export function modifierGroupHoldFor(
+  item: SyncQueueItem,
+  index: Map<string, ModifierGroupFailure>,
+): ModifierGroupFailure | null {
+  if (index.size === 0) return null;
+  if (item.type !== "transaction" && item.type !== "open_bill_upsert") return null;
+  const lines = record(item.payload).items;
+  for (const line of Array.isArray(lines) ? lines : []) {
+    const modifiers = record(line).modifiers;
+    for (const modifier of Array.isArray(modifiers) ? modifiers : []) {
+      const entry = record(modifier);
+      const optionId = entry.optionId ?? entry.option_id;
+      const groupId = entry.groupId ?? entry.group_id;
+      const hit =
+        (typeof optionId === "string" ? index.get(optionId) : undefined) ??
+        (typeof groupId === "string" ? index.get(groupId) : undefined);
+      if (hit) return hit;
+    }
+  }
+  return null;
+}
+
+/* ---------- penahanan FIFO per Open Bill ---------- */
+
+/** Id Open Bill yang disentuh item antrean (upsert/delete bill atau transaksi pembayar). */
+export function queueBillId(item: SyncQueueItem): string {
+  const payload = record(item.payload);
+  if (item.type === "open_bill_upsert" || item.type === "open_bill_delete") {
+    return typeof payload.id === "string" ? payload.id : "";
+  }
+  if (item.type === "transaction") {
+    return typeof payload.openBillId === "string" ? payload.openBillId : "";
+  }
+  return "";
+}
+
+function billCustomerName(item: SyncQueueItem): string {
+  const name = record(item.payload).customerName;
+  return typeof name === "string" ? name.trim() : "";
+}
+
+export type QueueHold =
+  | { kind: "group"; failure: ModifierGroupFailure }
+  | {
+      kind: "bill";
+      billId: string;
+      billLabel: string;
+      failure: ModifierGroupFailure | null;
+    };
+
+/**
+ * Simulasikan penahanan antrean secara FIFO: transaksi/Open Bill yang memakai
+ * grup gagal ditahan, lalu semua item SESUDAHNYA untuk Open Bill yang sama ikut
+ * ditahan (dan sebaliknya bila transaksi pembayar bill ditahan).
+ */
+export function computeQueueHolds(
+  items: SyncQueueItem[],
+  failedGroups: Map<string, ModifierGroupFailure>,
+): Map<string, QueueHold> {
+  const holds = new Map<string, QueueHold>();
+  const billLabels = new Map<string, string>();
+  const heldBills = new Map<string, { billLabel: string; failure: ModifierGroupFailure | null }>();
+
+  for (const item of items) {
+    if (item.status === "failed") continue;
+    const billId = queueBillId(item);
+    if (billId) {
+      const customer = billCustomerName(item);
+      if (customer) billLabels.set(billId, customer);
+      else if (!billLabels.has(billId)) billLabels.set(billId, `#${billId.slice(0, 8)}`);
+    }
+
+    const billHold = billId ? heldBills.get(billId) : undefined;
+    if (billHold) {
+      holds.set(item.id, {
+        kind: "bill",
+        billId,
+        billLabel: billHold.billLabel,
+        failure: billHold.failure,
+      });
+      continue;
+    }
+
+    const failure = modifierGroupHoldFor(item, failedGroups);
+    if (failure) {
+      holds.set(item.id, { kind: "group", failure });
+      if (billId) {
+        heldBills.set(billId, {
+          billLabel: billLabels.get(billId) ?? `#${billId.slice(0, 8)}`,
+          failure,
+        });
+      }
+    }
+  }
+
+  return holds;
 }

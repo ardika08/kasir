@@ -1,4 +1,5 @@
 import { formatRupiah } from "../lib/format";
+import { SAMPLE_GROUP_IDS } from "./modifiers";
 
 export type Product = {
   id: string;
@@ -12,6 +13,8 @@ export type Product = {
   categoryId: string;
   emoji: string;
   tint: string;
+  /** Grup pilihan (topping) yang tertempel, urut sesuai urutan di produk. */
+  modifierGroupIds?: string[];
 };
 
 export type StorePlan = "free" | "premium";
@@ -48,6 +51,7 @@ export const mockProducts: Product[] = [
     categoryId: "minuman",
     emoji: "🥤",
     tint: "from-amber-100 to-orange-50 dark:from-amber-500/15 dark:to-orange-500/5",
+    modifierGroupIds: [SAMPLE_GROUP_IDS.levelGula, SAMPLE_GROUP_IDS.extra],
   },
   {
     id: "prd-002",
@@ -84,6 +88,7 @@ export const mockProducts: Product[] = [
     categoryId: "makanan",
     emoji: "🍗",
     tint: "from-red-100 to-rose-50 dark:from-red-500/15 dark:to-rose-500/5",
+    modifierGroupIds: [SAMPLE_GROUP_IDS.levelPedas],
   },
   {
     id: "prd-005",

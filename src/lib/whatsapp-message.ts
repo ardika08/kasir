@@ -5,7 +5,16 @@ export type WhatsAppOrderItem = {
   name: string;
   qty: number;
   subtotal: number;
+  /** Pilihan (topping) satu baris, format server: "Less Sugar, Extra Shot (Rp5.000)". */
+  modifiersLabel?: string;
 };
+
+/** Baris item WA, sama dengan `OrderWhatsAppMessageService` (baris pilihan "   + …"). */
+function itemMessageLines(item: WhatsAppOrderItem): string[] {
+  const lines = [`- ${item.name} x${item.qty} — ${formatRupiah(item.subtotal)}`];
+  if (item.modifiersLabel?.trim()) lines.push(`   + ${item.modifiersLabel.trim()}`);
+  return lines;
+}
 
 export type WhatsAppOrderInput = {
   storeName: string;
@@ -39,9 +48,7 @@ export function buildWhatsAppOrderMessage(input: WhatsAppOrderInput): string {
   }
   blocks.push(buyerBlock);
 
-  const itemLines = input.items.map(
-    (item) => `- ${item.name} x${item.qty} — ${formatRupiah(item.subtotal)}`,
-  );
+  const itemLines = input.items.flatMap(itemMessageLines);
   itemLines.push(`*Total: ${formatRupiah(input.total)}*`);
   blocks.push(itemLines);
 
@@ -97,9 +104,7 @@ function renderOrderPart(
       : [input.buyerName],
   ];
 
-  const itemLines = items.map(
-    (item) => `- ${item.name} x${item.qty} — ${formatRupiah(item.subtotal)}`,
-  );
+  const itemLines = items.flatMap(itemMessageLines);
 
   if (isFinal) {
     itemLines.push(`*Total: ${formatRupiah(input.total)}*`);

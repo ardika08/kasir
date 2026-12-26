@@ -3,11 +3,13 @@
 namespace Database\Seeders;
 
 use App\Models\Category;
+use App\Models\ModifierGroup;
 use App\Models\Product;
 use App\Models\Store;
 use App\Models\Supplier;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\Catalog\ModifierGroupService;
 use App\Services\Catalog\StockService;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
@@ -31,7 +33,7 @@ class DatabaseSeeder extends Seeder
             );
         }
 
-        Store::query()->updateOrCreate(
+        $store = Store::query()->updateOrCreate(
             ['id' => self::STORE_ID],
             [
                 'name' => 'Warung Sinar Jaya',
@@ -42,6 +44,14 @@ class DatabaseSeeder extends Seeder
                 'timezone' => 'Asia/Jakarta',
             ],
         );
+
+        // WithoutModelEvents mematikan hook `creating` Store yang biasanya mengisi slug;
+        // isi dengan pembuat slug yang sama. Idempoten: slug yang sudah ada dipertahankan.
+        if (blank($store->catalog_slug)) {
+            $store->forceFill([
+                'catalog_slug' => Store::uniqueCatalogSlug((string) $store->name, $store->id),
+            ])->save();
+        }
 
         $demoPassword = (string) env('KASIRPRO_SEED_PASSWORD', 'password');
 
@@ -150,6 +160,50 @@ class DatabaseSeeder extends Seeder
             if ($isNew) {
                 $stock->recordInitial($product);
             }
+        }
+
+        $this->seedModifierGroups();
+    }
+
+    /**
+     * Contoh grup pilihan (topping) untuk dev lokal. Id tetap agar idempoten.
+     */
+    private function seedModifierGroups(): void
+    {
+        $service = app(ModifierGroupService::class);
+        $kopiSusu = sprintf('c0000000-0000-4000-8000-%012d', 1);
+        $ayamGeprek = sprintf('c0000000-0000-4000-8000-%012d', 4);
+        $optionSeq = 0;
+
+        $groups = [
+            [1, 'Level Gula', 1, 1, [['Normal', 0], ['Less Sugar', 0]], [$kopiSusu]],
+            [2, 'Extra', 0, 2, [['Extra Shot', 5000], ['Boba', 4000]], [$kopiSusu]],
+            [3, 'Level Pedas', 1, 1, [['Level 1', 0], ['Level 2', 0], ['Level 3', 0]], [$ayamGeprek]],
+        ];
+
+        foreach ($groups as [$seq, $name, $min, $max, $options, $productIds]) {
+            $id = sprintf('d0000000-0000-4000-8000-%012d', $seq);
+            $existing = ModifierGroup::withTrashed()->find($id);
+
+            $service->save(self::STORE_ID, $existing, [
+                'id' => $id,
+                'name' => $name,
+                'min_select' => $min,
+                'max_select' => $max,
+                'sort_order' => $seq,
+                'options' => array_map(function (array $option, int $position) use (&$optionSeq) {
+                    $optionSeq++;
+
+                    return [
+                        'id' => sprintf('e0000000-0000-4000-8000-%012d', $optionSeq),
+                        'name' => $option[0],
+                        'price' => $option[1],
+                        'is_available' => true,
+                        'sort_order' => $position + 1,
+                    ];
+                }, $options, array_keys($options)),
+                'product_ids' => $productIds,
+            ]);
         }
     }
 }
