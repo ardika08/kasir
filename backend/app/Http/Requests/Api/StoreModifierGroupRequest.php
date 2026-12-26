@@ -46,6 +46,19 @@ class StoreModifierGroupRequest extends FormRequest
 
             if (is_numeric($min) && is_numeric($max) && (int) $min > (int) $max) {
                 $validator->errors()->add('min_select', 'Minimal pilihan tidak boleh lebih dari maksimal pilihan.');
+
+                return;
+            }
+
+            // Grup wajib pilih N tidak boleh disimpan dengan opsi kurang dari N,
+            // karena produknya tidak akan pernah bisa dijual. Hanya REST; sinkron
+            // offline tidak menolak agar antrean tidak macet.
+            $options = $this->input('options');
+            if (is_array($options) && is_numeric($min) && (int) $min > count($options)) {
+                $validator->errors()->add(
+                    'min_select',
+                    'Minimal pilihan ('.(int) $min.') tidak boleh lebih dari jumlah opsi ('.count($options).').',
+                );
             }
         });
     }

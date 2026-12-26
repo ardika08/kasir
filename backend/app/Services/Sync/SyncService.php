@@ -229,7 +229,8 @@ class SyncService
                 }
 
                 try {
-                    if ($this->modifierGroups->syncProductsForGroup($groupModels[$index], $payload['product_ids'])
+                    // Mode longgar: produk toko ini yang sudah dihapus dilewati agar antrean tidak macet.
+                    if ($this->modifierGroups->syncProductsForGroup($groupModels[$index], $payload['product_ids'], true)
                         && $results['modifier_groups'][$index]['status'] === 'existing') {
                         $results['modifier_groups'][$index]['status'] = 'updated';
                     }
@@ -254,8 +255,6 @@ class SyncService
                         ...$payload,
                         // Pembuat open bill selalu pengguna dari token.
                         'user_id' => $user->id,
-                        // Data offline adalah sumber kebenaran untuk pilihan produk.
-                        'modifier_mode' => ModifierResolver::MODE_OFFLINE,
                     ];
                     $existing = OpenBill::withTrashed()
                         ->with('items')
@@ -264,7 +263,8 @@ class SyncService
                         ->first();
 
                     if ($existing === null) {
-                        $bill = $this->openBills->create($billData);
+                        // Data offline adalah sumber kebenaran untuk pilihan produk.
+                        $bill = $this->openBills->create($billData, ModifierResolver::MODE_OFFLINE);
                         $status = 'created';
                     } elseif ($existing->status === 'completed') {
                         $bill = $existing;
@@ -273,7 +273,7 @@ class SyncService
                         $bill = $existing;
                         $status = 'existing';
                     } else {
-                        $bill = $this->openBills->update($existing, $billData);
+                        $bill = $this->openBills->update($existing, $billData, ModifierResolver::MODE_OFFLINE);
                         $status = 'updated';
                     }
                 } catch (ValidationException $exception) {
@@ -337,8 +337,7 @@ class SyncService
                             ...$payload,
                             'user_id' => $user->id,
                             'cashier_name' => $cashierName,
-                            'modifier_mode' => ModifierResolver::MODE_OFFLINE,
-                        ]);
+                        ], ModifierResolver::MODE_OFFLINE);
                     }
                 } catch (ValidationException $exception) {
                     throw $this->prefixErrors($exception, "transactions.{$index}");
@@ -972,12 +971,11 @@ class SyncService
             'customer_name' => $payload['customer_name'] ?? $bill?->customer_name,
             'items' => $payload['items'],
             'order_discount' => $payload['order_discount'] ?? null,
-            'modifier_mode' => ModifierResolver::MODE_OFFLINE,
         ];
 
         return $bill === null
-            ? $this->openBills->create($data)
-            : $this->openBills->update($bill, $data);
+            ? $this->openBills->create($data, ModifierResolver::MODE_OFFLINE)
+            : $this->openBills->update($bill, $data, ModifierResolver::MODE_OFFLINE);
     }
 
     /**

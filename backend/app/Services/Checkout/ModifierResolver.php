@@ -36,7 +36,7 @@ class ModifierResolver
     {
         return $mode === self::MODE_OFFLINE
             ? $this->resolveOffline($storeId, $items)
-            : $this->resolveStrict($items, $products);
+            : $this->resolveStrict($storeId, $items, $products);
     }
 
     /**
@@ -44,8 +44,12 @@ class ModifierResolver
      * @param  Collection<string, Product>  $products
      * @return array<int, array{modifiers: list<array<string, mixed>>|null, modifiers_total: float}>
      */
-    private function resolveStrict(array $items, Collection $products): array
+    private function resolveStrict(string $storeId, array $items, Collection $products): array
     {
+        if ($items === []) {
+            return [];
+        }
+
         // Grup + opsi aktif yang tertempel ke produk di keranjang (satu kueri).
         $productIds = $products->keys()->all();
         $links = \Illuminate\Support\Facades\DB::table('product_modifier_groups')
@@ -53,9 +57,12 @@ class ModifierResolver
             ->orderBy('sort_order')
             ->get(['product_id', 'modifier_group_id']);
 
+        // Selalu dibatasi toko: pivot yang (karena bug/data lama) menunjuk grup
+        // toko lain tidak boleh membuat opsi toko lain bisa dipilih.
         $groups = ModifierGroup::query()
+            ->where('store_id', $storeId)
             ->whereIn('id', $links->pluck('modifier_group_id')->unique()->all())
-            ->with('options')
+            ->with(['options' => fn ($query) => $query->where('store_id', $storeId)])
             ->get()
             ->keyBy('id');
 

@@ -19,16 +19,26 @@ class CheckoutLineBuilder
      * opsi). Harga efektif = harga dasar + jumlah harga opsi; inilah yang
      * dipakai kalkulator (gross, diskon) dan disimpan sebagai unit_price item.
      *
+     * Baris di $preserved (indeks => snapshot lama) tidak divalidasi ulang oleh
+     * resolver: snapshot pilihannya dipakai apa adanya. Dipakai saat mengedit
+     * Open Bill agar baris lama yang tidak berubah tetap diterima walau opsinya
+     * kini habis, berubah harga, atau grupnya sudah dilepas dari produk.
+     *
      * @param  array<int, array<string, mixed>>  $items
      * @param  string  $modifierMode  ModifierResolver::MODE_STRICT (online) atau MODE_OFFLINE (sinkron)
+     * @param  array<int, array{base_unit_price: float|null, modifiers: list<array<string, mixed>>|null, modifiers_total: float}>  $preserved
      * @return array{
      *     products: Collection<string, Product>,
      *     calculator_items: array<int, array<string, mixed>>,
      *     item_extras: array<int, array{base_unit_price: float, modifiers: list<array<string, mixed>>|null, modifiers_total: float}>
      * }
      */
-    public function build(string $storeId, array $items, string $modifierMode = ModifierResolver::MODE_STRICT): array
-    {
+    public function build(
+        string $storeId,
+        array $items,
+        string $modifierMode = ModifierResolver::MODE_STRICT,
+        array $preserved = [],
+    ): array {
         $productIds = collect($items)->pluck('product_id')->unique()->values();
 
         $products = Product::query()
@@ -54,16 +64,25 @@ class CheckoutLineBuilder
             }
         }
 
-        $resolved = $this->modifiers->resolve($storeId, $items, $products, $modifierMode);
+        $resolved = $this->modifiers->resolve(
+            $storeId,
+            array_diff_key($items, $preserved),
+            $products,
+            $modifierMode,
+        ) + $preserved;
 
         $calculatorItems = [];
         $extras = [];
 
         foreach ($items as $index => $item) {
             $product = $products->get($item['product_id']);
-            $baseUnitPrice = array_key_exists('unit_price', $item) && $item['unit_price'] !== null
-                ? (float) $item['unit_price']
-                : (float) $product->price;
+            // Harga dasar: dari klien bila dikirim; baris lama Open Bill memakai
+            // harga dasar snapshot-nya; selain itu harga produk saat ini.
+            $baseUnitPrice = match (true) {
+                array_key_exists('unit_price', $item) && $item['unit_price'] !== null => (float) $item['unit_price'],
+                isset($preserved[$index]['base_unit_price']) => (float) $preserved[$index]['base_unit_price'],
+                default => (float) $product->price,
+            };
             $modifiersTotal = $resolved[$index]['modifiers_total'] ?? 0.0;
 
             $calculatorItems[$index] = [

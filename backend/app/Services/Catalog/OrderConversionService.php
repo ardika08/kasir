@@ -71,6 +71,9 @@ class OrderConversionService
                 ->keyBy('id');
 
             $total = 0.0;
+            // Stok dicek atas total qty per produk: satu produk bisa muncul di
+            // beberapa baris (pilihan berbeda), sama seperti saat pesanan dibuat.
+            $qtyByProduct = [];
 
             foreach ($items as $item) {
                 $product = $item->product_id ? $products->get($item->product_id) : null;
@@ -81,7 +84,9 @@ class OrderConversionService
                     ]);
                 }
 
-                if ((float) $product->stock + 0.0005 < (float) $item->quantity) {
+                $qtyByProduct[$product->id] = round(($qtyByProduct[$product->id] ?? 0) + (float) $item->quantity, 3);
+
+                if ((float) $product->stock + 0.0005 < $qtyByProduct[$product->id]) {
                     throw ValidationException::withMessages([
                         'items' => "Stok {$item->name} tidak mencukupi.",
                     ]);

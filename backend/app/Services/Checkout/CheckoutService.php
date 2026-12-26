@@ -21,8 +21,11 @@ class CheckoutService
 
     /**
      * @param  array<string, mixed>  $data
+     * @param  string  $modifierMode  ModifierResolver::MODE_STRICT (online) atau MODE_OFFLINE (sinkron).
+     *                                Sengaja parameter terpisah, bukan key di $data, agar payload
+     *                                klien tidak pernah bisa memilih mode longgar.
      */
-    public function checkout(array $data): Transaction
+    public function checkout(array $data, string $modifierMode = ModifierResolver::MODE_STRICT): Transaction
     {
         $storeId = (string) $data['store_id'];
 
@@ -38,11 +41,7 @@ class CheckoutService
             }
         }
 
-        $lines = $this->lineBuilder->build(
-            $storeId,
-            $data['items'],
-            $data['modifier_mode'] ?? ModifierResolver::MODE_STRICT,
-        );
+        $lines = $this->lineBuilder->build($storeId, $data['items'], $modifierMode);
         $totals = $this->calculator->calculate($lines['calculator_items'], $data['order_discount'] ?? null);
         $paymentRows = $this->paymentBuilder->build($data['payments'], $totals['total']);
 

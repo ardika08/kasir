@@ -5,6 +5,7 @@ namespace App\Services\Catalog;
 use App\Models\ModifierGroup;
 use App\Models\ModifierOption;
 use App\Models\Product;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -83,17 +84,20 @@ class ModifierGroupService
                 $group->restore();
             }
 
-            if (array_key_exists('name', $data)) {
-                $name = trim((string) $data['name']);
+            $name = array_key_exists('name', $data)
+                ? trim((string) $data['name'])
+                : (string) $group->name;
 
-                if ($this->nameTaken($storeId, $name, $group->id)) {
-                    throw ValidationException::withMessages([
-                        'name' => 'Nama grup pilihan sudah digunakan.',
-                    ]);
-                }
-
-                $group->name = $name;
+            if ($this->nameTaken($storeId, $name, $group->id)) {
+                throw ValidationException::withMessages([
+                    'name' => 'Nama grup pilihan sudah digunakan.',
+                ]);
             }
+
+            // Selalu hitung ulang normalized_name dari nama (termasuk saat restore,
+            // karena hapus grup mengosongkannya) agar indeks unik tetap berlaku.
+            $group->name = $name;
+            $group->normalized_name = ModifierGroup::normalize($name);
 
             foreach (['min_select', 'max_select', 'sort_order'] as $field) {
                 if (array_key_exists($field, $data) && $data[$field] !== null) {
@@ -114,7 +118,15 @@ class ModifierGroupService
             $this->assertSelectRange((int) $group->min_select, (int) $group->max_select);
 
             $changed = $isNew || $group->isDirty();
-            $group->save();
+
+            try {
+                $group->save();
+            } catch (UniqueConstraintViolationException) {
+                // Balapan dua simpan dengan nama sama: indeks unik yang menjaga.
+                throw ValidationException::withMessages([
+                    'name' => 'Nama grup pilihan sudah digunakan.',
+                ]);
+            }
 
             if (array_key_exists('options', $data) && is_array($data['options'])) {
                 $changed = $this->syncOptions($group, $data['options']) || $changed;
@@ -184,6 +196,10 @@ class ModifierGroupService
 
         $this->assertGroupsBelongToStore((string) $product->store_id, $groupIds, $field);
 
+        // Kunci baris produk agar dua penyimpanan bersamaan tidak saling menimpa
+        // pivot (hapus + sisip) lalu bentrok primary key.
+        Product::withTrashed()->whereKey($product->id)->lockForUpdate()->value('id');
+
         $current = DB::table('product_modifier_groups')
             ->where('product_id', $product->id)
             ->orderBy('sort_order')
@@ -198,14 +214,14 @@ class ModifierGroupService
         $now = now();
         DB::table('product_modifier_groups')->where('product_id', $product->id)->delete();
 
-        foreach ($groupIds as $position => $groupId) {
-            DB::table('product_modifier_groups')->insert([
+        if ($groupIds !== []) {
+            DB::table('product_modifier_groups')->insert(array_map(fn (string $groupId, int $position) => [
                 'product_id' => $product->id,
                 'modifier_group_id' => $groupId,
                 'sort_order' => $position + 1,
                 'created_at' => $now,
                 'updated_at' => $now,
-            ]);
+            ], $groupIds, array_keys($groupIds)));
         }
 
         // Grup yang berubah daftar produknya ikut dikirim ulang lewat /sync/pull.
@@ -348,23 +364,37 @@ class ModifierGroupService
      * Samakan daftar produk yang memakai grup ini. Produk baru ditaruh di urutan
      * terakhir pada produknya; urutan grup lain tidak berubah.
      *
+     * $lenient (jalur /sync/push): produk milik toko ini yang sudah dihapus
+     * dilewati diam-diam (perangkat bisa tertinggal) dan pivot lamanya tidak
+     * disentuh. Id yang bukan milik toko tetap ditolak. REST selalu ketat.
+     *
      * @param  array<int, mixed>  $productIds
      */
-    public function syncProductsForGroup(ModifierGroup $group, array $productIds): bool
+    public function syncProductsForGroup(ModifierGroup $group, array $productIds, bool $lenient = false): bool
     {
         $productIds = array_values(array_unique(array_map('strval', $productIds)));
+        $skipped = [];
 
         if ($productIds !== []) {
             $found = Product::query()
+                ->when($lenient, fn ($query) => $query->withTrashed())
                 ->where('store_id', $group->store_id)
                 ->whereIn('id', $productIds)
-                ->count();
+                ->lockForUpdate()
+                ->get(['id', 'deleted_at']);
 
-            if ($found !== count($productIds)) {
+            if ($found->count() !== count($productIds)) {
                 throw ValidationException::withMessages([
                     'product_ids' => 'Produk tidak ditemukan pada toko ini.',
                 ]);
             }
+
+            $skipped = $found
+                ->filter(fn (Product $product) => $product->trashed())
+                ->pluck('id')
+                ->map(fn ($id) => (string) $id)
+                ->all();
+            $productIds = array_values(array_diff($productIds, $skipped));
         }
 
         $current = DB::table('product_modifier_groups')
@@ -374,7 +404,7 @@ class ModifierGroupService
             ->all();
 
         $toAttach = array_values(array_diff($productIds, $current));
-        $toDetach = array_values(array_diff($current, $productIds));
+        $toDetach = array_values(array_diff($current, $productIds, $skipped));
 
         if ($toAttach === [] && $toDetach === []) {
             return false;
@@ -389,27 +419,42 @@ class ModifierGroupService
                 ->delete();
         }
 
-        foreach ($toAttach as $productId) {
-            $count = DB::table('product_modifier_groups')->where('product_id', $productId)->count();
+        if ($toAttach !== []) {
+            // Satu kueri agregat untuk jumlah & urutan terakhir per produk.
+            $stats = DB::table('product_modifier_groups')
+                ->whereIn('product_id', $toAttach)
+                ->groupBy('product_id')
+                ->selectRaw('product_id, COUNT(*) as total, MAX(sort_order) as max_order')
+                ->get()
+                ->keyBy(fn ($row) => (string) $row->product_id);
 
-            if ($count >= ModifierGroup::MAX_GROUPS_PER_PRODUCT) {
-                throw ValidationException::withMessages([
-                    'product_ids' => 'Satu produk maksimal memiliki '.ModifierGroup::MAX_GROUPS_PER_PRODUCT.' grup pilihan.',
-                ]);
+            $rows = [];
+
+            foreach ($toAttach as $productId) {
+                $row = $stats->get($productId);
+
+                if ($row !== null && (int) $row->total >= ModifierGroup::MAX_GROUPS_PER_PRODUCT) {
+                    throw ValidationException::withMessages([
+                        'product_ids' => 'Satu produk maksimal memiliki '.ModifierGroup::MAX_GROUPS_PER_PRODUCT.' grup pilihan.',
+                    ]);
+                }
+
+                $rows[] = [
+                    'product_id' => $productId,
+                    'modifier_group_id' => $group->id,
+                    'sort_order' => ((int) ($row->max_order ?? 0)) + 1,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
             }
 
-            $maxOrder = (int) DB::table('product_modifier_groups')->where('product_id', $productId)->max('sort_order');
-
-            DB::table('product_modifier_groups')->insert([
-                'product_id' => $productId,
-                'modifier_group_id' => $group->id,
-                'sort_order' => $maxOrder + 1,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
+            DB::table('product_modifier_groups')->insert($rows);
         }
 
         $this->touchProducts([...$toAttach, ...$toDetach]);
+
+        // product_ids grup berubah: grup ikut dikirim ulang lewat /sync/pull incremental.
+        $group->touch();
 
         return true;
     }
