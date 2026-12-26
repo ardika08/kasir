@@ -18,8 +18,9 @@ import { ApiError } from "../lib/api";
 import { copyToClipboard } from "../lib/clipboard";
 import { formatNumber, formatQty, formatRupiah } from "../lib/format";
 import { useTheme } from "../lib/hooks";
+import { catalogLineKey, catalogLineTotal } from "../lib/catalog-cart";
+import { modifiersInlineLabel, modifiersLabel, modifiersTotal, sanitizeModifiers } from "../lib/modifiers";
 import {
-  catalogLineSubtotal,
   catalogProductUnit,
   createPublicOrder,
   isValidIndonesianPhone,
@@ -225,7 +226,12 @@ export default function CatalogCheckoutPage() {
         buyer_phone: trimmedPhone,
         notes: notes.trim() || null,
         source: "catalog",
-        items: lines.map((line) => ({ product_id: line.product.id, qty: line.qty })),
+        // Selalu kirim key `modifiers` ([] bila tanpa pilihan); harga & nama ditentukan server.
+        items: lines.map((line) => ({
+          product_id: line.product.id,
+          qty: line.qty,
+          modifiers: (line.modifiers ?? []).map((modifier) => ({ option_id: modifier.optionId })),
+        })),
       });
 
       const order = response.data;
@@ -233,6 +239,7 @@ export default function CatalogCheckoutPage() {
         name: item.name,
         qty: item.qty,
         subtotal: item.subtotal,
+        modifiersLabel: modifiersLabel(sanitizeModifiers(item.modifiers)),
       }));
 
       const input: WhatsAppOrderInput = {
@@ -280,7 +287,7 @@ export default function CatalogCheckoutPage() {
             if (!match) continue;
             const line = lines[Number(match[1])];
             const message = messages[0];
-            if (line && message) mappedLineErrors[line.product.id] = message;
+            if (line && message) mappedLineErrors[catalogLineKey(line)] = message;
           }
           setLineErrors(mappedLineErrors);
 
@@ -352,10 +359,11 @@ export default function CatalogCheckoutPage() {
     );
   }
 
-  const previewItems: WhatsAppOrderItem[] = lines.map(({ product, qty }) => ({
-    name: product.name,
-    qty,
-    subtotal: catalogLineSubtotal(product, qty),
+  const previewItems: WhatsAppOrderItem[] = lines.map((line) => ({
+    name: line.product.name,
+    qty: line.qty,
+    subtotal: catalogLineTotal(line),
+    modifiersLabel: modifiersLabel(line.modifiers),
   }));
   const previewPartsCount =
     previewItems.length === 0
@@ -469,21 +477,25 @@ export default function CatalogCheckoutPage() {
             <h2 className="text-[16px] font-bold">Ringkasan Pesanan</h2>
 
             <ul className="mt-3 space-y-2">
-              {lines.map(({ product, qty }) => {
+              {lines.map((line) => {
+                const { product, qty } = line;
                 const unit = catalogProductUnit(product);
-                const lineError = lineErrors[product.id];
+                const key = catalogLineKey(line);
+                const lineError = lineErrors[key];
+                const toppings = modifiersInlineLabel(line.modifiers);
 
                 return (
-                  <li key={product.id} className="text-[13px]">
+                  <li key={key} className="text-[13px]">
                     <div className="flex items-start justify-between gap-2">
                       <span className="min-w-0 text-muted">
                         <span className="block truncate font-semibold text-foreground">
                           {product.name}
                         </span>
-                        {formatQty(qty, unit)} — {formatRupiah(product.price)}
+                        {toppings && <span className="block text-foreground/85">{toppings}</span>}
+                        {formatQty(qty, unit)} — {formatRupiah(product.price + modifiersTotal(line.modifiers))}
                       </span>
                       <span className="shrink-0 font-semibold tabular">
-                        {formatRupiah(catalogLineSubtotal(product, qty))}
+                        {formatRupiah(catalogLineTotal(line))}
                       </span>
                     </div>
                     {lineError && (

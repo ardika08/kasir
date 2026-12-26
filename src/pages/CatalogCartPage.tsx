@@ -6,11 +6,9 @@ import { useCatalogCart } from "../hooks/useCatalogCart";
 import { usePublicCatalog } from "../hooks/usePublicCatalog";
 import { formatNumber, formatQty, formatRupiah } from "../lib/format";
 import { useTheme } from "../lib/hooks";
-import { CATALOG_MAX_QTY } from "../lib/catalog-cart";
-import {
-  catalogLineSubtotal,
-  catalogProductUnit,
-} from "../lib/public-catalog-api";
+import { CATALOG_MAX_QTY, catalogLineKey, catalogLineTotal } from "../lib/catalog-cart";
+import { modifiersInlineLabel, modifiersTotal } from "../lib/modifiers";
+import { catalogProductUnit } from "../lib/public-catalog-api";
 
 export default function CatalogCartPage() {
   useTheme();
@@ -91,22 +89,29 @@ export default function CatalogCartPage() {
                 </p>
                 <ul className="mt-3 divide-y divide-danger/20 border-t border-danger/20">
                   {unavailable.map((line) => (
-                    <li key={line.productId} className="flex items-start justify-between gap-3 py-2.5">
+                    <li key={line.key} className="flex items-start justify-between gap-3 py-2.5">
                       <div className="min-w-0">
                         <p className="text-[15px] font-semibold leading-snug text-foreground">
                           {line.name ?? "Produk tidak tersedia"}
                         </p>
+                        {line.modifiers && line.modifiers.length > 0 && (
+                          <p className="text-[13px] leading-snug text-foreground/85">
+                            {modifiersInlineLabel(line.modifiers)}
+                          </p>
+                        )}
                         <p className="mt-0.5 text-[13px] text-danger">
                           <span className="font-semibold">Habis</span>
                           {line.qty > 0 ? ` · ${formatQty(line.qty, line.unit)}` : ""}
                         </p>
                         <p className="mt-0.5 text-[13px] leading-snug text-muted">
-                          Produk ini sudah habis atau tidak dijual lagi.
+                          {line.reason === "modifier"
+                            ? "Pilihan topping ini sudah habis. Hapus lalu pilih ulang dari katalog."
+                            : "Produk ini sudah habis atau tidak dijual lagi."}
                         </p>
                       </div>
                       <button
                         type="button"
-                        onClick={() => removeUnavailable(line.productId)}
+                        onClick={() => removeUnavailable(line.key)}
                         className="grid size-11 shrink-0 place-items-center rounded-[6px] text-danger transition-colors hover:bg-danger-soft"
                         aria-label={`Hapus ${line.name ?? "produk tidak tersedia"} dari keranjang`}
                       >
@@ -121,12 +126,15 @@ export default function CatalogCartPage() {
             {lines.length > 0 && (
               <section aria-label="Daftar pesanan" className="border border-line bg-surface">
                 <ul className="divide-y divide-line">
-                  {lines.map(({ product, qty }) => {
+                  {lines.map((line) => {
+                    const { product, qty } = line;
                     const unit = catalogProductUnit(product);
                     const atQtyLimit = qty >= CATALOG_MAX_QTY;
+                    const key = catalogLineKey(line);
+                    const toppings = modifiersInlineLabel(line.modifiers);
 
                     return (
-                      <li key={product.id} className="px-4 py-3">
+                      <li key={key} className="px-4 py-3">
                         <div className="flex items-start gap-3">
                           <ProductPhoto
                             src={product.image_url}
@@ -141,13 +149,16 @@ export default function CatalogCartPage() {
                                 <p className="text-[15px] font-semibold leading-snug">
                                   {product.name}
                                 </p>
+                                {toppings && (
+                                  <p className="text-[13px] leading-snug text-foreground/85">{toppings}</p>
+                                )}
                                 <p className="mt-0.5 text-[13px] text-muted tabular">
-                                  {formatRupiah(product.price)} / {unit}
+                                  {formatRupiah(product.price + modifiersTotal(line.modifiers))} / {unit}
                                 </p>
                               </div>
                               <button
                                 type="button"
-                                onClick={() => remove(product.id)}
+                                onClick={() => remove(key)}
                                 className="grid size-11 shrink-0 place-items-center rounded-[6px] text-muted transition-colors hover:bg-danger-soft hover:text-danger"
                                 aria-label={`Hapus ${product.name}`}
                               >
@@ -159,7 +170,7 @@ export default function CatalogCartPage() {
                               <div className="inline-flex items-center rounded-[6px] border border-line">
                                 <button
                                   type="button"
-                                  onClick={() => decrease(product.id)}
+                                  onClick={() => decrease(key)}
                                   className="grid size-11 place-items-center rounded-[6px] text-muted transition-colors hover:bg-danger-soft hover:text-danger"
                                   aria-label={`Kurangi jumlah ${product.name}`}
                                 >
@@ -170,7 +181,7 @@ export default function CatalogCartPage() {
                                 </span>
                                 <button
                                   type="button"
-                                  onClick={() => increase(product.id)}
+                                  onClick={() => increase(key)}
                                   disabled={atQtyLimit}
                                   className="grid size-11 place-items-center rounded-[6px] text-muted transition-colors hover:bg-brand-soft hover:text-brand disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted"
                                   aria-label={`Tambah jumlah ${product.name}`}
@@ -182,7 +193,7 @@ export default function CatalogCartPage() {
 
                               <div className="text-right">
                                 <p className="text-[16px] font-bold tabular">
-                                  {formatRupiah(catalogLineSubtotal(product, qty))}
+                                  {formatRupiah(catalogLineTotal(line))}
                                 </p>
                               </div>
                             </div>

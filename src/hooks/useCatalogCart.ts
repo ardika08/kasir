@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { SelectedModifier } from "../data/modifiers";
+import { normalizeQty } from "../lib/cart";
 import {
+  CATALOG_MAX_QTY,
   catalogCartItemCount,
   catalogCartSubtotal,
+  catalogLineKey,
   decreaseCatalogQty,
   loadCatalogCart,
   nextCatalogQty,
@@ -9,11 +13,13 @@ import {
   type CatalogCartLine,
   type CatalogCartUnavailableLine,
 } from "../lib/catalog-cart";
-import type { PublicCatalogProduct } from "../lib/public-catalog-api";
+import { lineKeyFor } from "../lib/modifiers";
+import { catalogProductUnit, type PublicCatalogProduct } from "../lib/public-catalog-api";
 
 /**
  * Keranjang publik per slug. `products` bernilai null selama katalog belum
  * selesai dimuat, supaya isi keranjang tersimpan tidak tertimpa daftar kosong.
+ * Identitas baris = produk + pilihan (topping); fungsi baris memakai key itu.
  */
 export function useCatalogCart(slug: string, products: PublicCatalogProduct[] | null) {
   const [lines, setLines] = useState<CatalogCartLine[]>([]);
@@ -34,49 +40,67 @@ export function useCatalogCart(slug: string, products: PublicCatalogProduct[] | 
     saveCatalogCart(slug, lines, unavailable);
   }, [slug, products, hydratedSlug, lines, unavailable]);
 
-  const addProduct = useCallback((product: PublicCatalogProduct) => {
-    if (!product.available) return;
+  /** Tambah produk; kombinasi pilihan yang sama digabung. */
+  const addProduct = useCallback(
+    (product: PublicCatalogProduct, modifiers?: SelectedModifier[], qty = 1) => {
+      if (!product.available) return;
+      const key = lineKeyFor(product.id, modifiers);
+      const unit = catalogProductUnit(product);
+      const amount = normalizeQty(qty, unit);
+      if (amount <= 0) return;
 
-    setUnavailable((current) => current.filter((line) => line.productId !== product.id));
-    setLines((current) => {
-      const existing = current.find((line) => line.product.id === product.id);
-      if (!existing) {
-        return [...current, { product, qty: 1 }];
-      }
-      const nextQty = nextCatalogQty(existing.qty, product);
-      if (nextQty === existing.qty) return current;
-      return current.map((line) =>
-        line.product.id === product.id ? { ...line, product, qty: nextQty } : line,
-      );
-    });
-  }, []);
+      setUnavailable((current) => current.filter((line) => line.key !== key));
+      setLines((current) => {
+        const existing = current.find((line) => catalogLineKey(line) === key);
+        if (!existing) {
+          return [
+            ...current,
+            {
+              product,
+              qty: Math.min(amount, CATALOG_MAX_QTY),
+              ...(modifiers && modifiers.length > 0 ? { modifiers } : {}),
+            },
+          ];
+        }
+        const nextQty =
+          amount === 1
+            ? nextCatalogQty(existing.qty, product)
+            : Math.min(normalizeQty(existing.qty + amount, unit), CATALOG_MAX_QTY);
+        if (nextQty === existing.qty) return current;
+        return current.map((line) =>
+          catalogLineKey(line) === key ? { ...line, product, qty: nextQty } : line,
+        );
+      });
+    },
+    [],
+  );
 
-  const increase = useCallback((productId: string) => {
+  const increase = useCallback((key: string) => {
     setLines((current) =>
       current.map((line) => {
-        if (line.product.id !== productId) return line;
+        if (catalogLineKey(line) !== key) return line;
         const nextQty = nextCatalogQty(line.qty, line.product);
         return nextQty === line.qty ? line : { ...line, qty: nextQty };
       }),
     );
   }, []);
 
-  const decrease = useCallback((productId: string) => {
+  const decrease = useCallback((key: string) => {
     setLines((current) =>
       current.flatMap((line) => {
-        if (line.product.id !== productId) return [line];
+        if (catalogLineKey(line) !== key) return [line];
         const nextQty = decreaseCatalogQty(line.qty, line.product);
         return nextQty <= 0 ? [] : [{ ...line, qty: nextQty }];
       }),
     );
   }, []);
 
-  const remove = useCallback((productId: string) => {
-    setLines((current) => current.filter((line) => line.product.id !== productId));
+  const remove = useCallback((key: string) => {
+    setLines((current) => current.filter((line) => catalogLineKey(line) !== key));
   }, []);
 
-  const removeUnavailable = useCallback((productId: string) => {
-    setUnavailable((current) => current.filter((line) => line.productId !== productId));
+  const removeUnavailable = useCallback((key: string) => {
+    setUnavailable((current) => current.filter((line) => line.key !== key));
   }, []);
 
   const clear = useCallback(() => {
@@ -85,8 +109,10 @@ export function useCatalogCart(slug: string, products: PublicCatalogProduct[] | 
     if (slug !== "") saveCatalogCart(slug, []);
   }, [slug]);
 
+  /** Total qty produk di semua baris (badge kartu). */
   const getQuantity = useCallback(
-    (productId: string) => lines.find((line) => line.product.id === productId)?.qty ?? 0,
+    (productId: string) =>
+      lines.reduce((sum, line) => (line.product.id === productId ? sum + line.qty : sum), 0),
     [lines],
   );
 

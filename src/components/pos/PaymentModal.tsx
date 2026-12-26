@@ -16,7 +16,8 @@ import ReceiptWatermark from "../receipt/ReceiptWatermark";
 import { useCurrentUser } from "../../context/CurrentUserContext";
 import { storeProfile } from "../../data/mock";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
-import { lineDiscountAmount, lineNet, type CartLine } from "../../lib/cart";
+import { lineDiscountAmount, lineNet, lineUnitPrice, type CartLine } from "../../lib/cart";
+import { modifierReceiptPrice, modifiersLabel } from "../../lib/modifiers";
 import { formatDateTime, formatNumber, formatRupiah } from "../../lib/format";
 import { createTransactionNumber } from "../../lib/transaction-utils";
 import { lockBodyScroll } from "../../lib/scroll-lock";
@@ -182,6 +183,10 @@ function buildCashSuggestions(total: number): number[] {
 
 type ReceiptLine = {
   name: string;
+  /** Baris topping struk thermal: "+ Extra Shot" … "5.000". */
+  modifiers: Array<{ name: string; price: string }>;
+  /** Teks topping satu baris untuk WA (format sama dengan server). */
+  modifiersLabel: string;
   quantity: string;
   unitPrice: string;
   gross: string;
@@ -195,8 +200,13 @@ function buildReceiptLines(lines: CartLine[]): ReceiptLine[] {
     const gross = lineNet(line) + discount;
     return {
       name: line.product.name,
+      modifiers: (line.modifiers ?? []).map((modifier) => ({
+        name: modifier.optionName,
+        price: modifierReceiptPrice(modifier.price),
+      })),
+      modifiersLabel: modifiersLabel(line.modifiers),
       quantity: `${formatNumber(line.qty, 2)} ${line.product.unit}`,
-      unitPrice: formatRupiah(line.product.price),
+      unitPrice: formatRupiah(lineUnitPrice(line)),
       gross: formatRupiah(gross),
       discount: discount > 0 ? formatRupiah(discount) : null,
     };
@@ -211,6 +221,7 @@ function buildWhatsAppText(
 ): string {
   const rows = buildReceiptLines(lines).map((line) => [
     line.name,
+    ...(line.modifiersLabel ? [`  + ${line.modifiersLabel}`] : []),
     `  ${line.quantity} × ${line.unitPrice} = ${line.gross}`,
     ...(line.discount ? [`  Potongan −${line.discount}`] : []),
   ].join("\n"));
@@ -1362,6 +1373,12 @@ export default function PaymentModal({
           {buildReceiptLines(snapshot.lines).map((line, index) => (
             <div key={`${line.name}-${index}`} className="mt-1">
               <p>{line.name}</p>
+              {line.modifiers.map((modifier, modifierIndex) => (
+                <p key={modifierIndex} className="flex justify-between gap-2 pl-2">
+                  <span className="min-w-0 break-words">+ {modifier.name}</span>
+                  {modifier.price && <span className="shrink-0">{modifier.price}</span>}
+                </p>
+              ))}
               <p className="flex justify-between">
                 <span>
                   {line.quantity} × {line.unitPrice}

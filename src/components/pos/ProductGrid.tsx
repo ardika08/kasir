@@ -22,7 +22,9 @@ type ProductGridProps = {
   activeCategory: string;
   onCategoryChange: (value: string) => void;
   getQuantity: (productId: string) => number;
-  onAdd: (product: Product, amount?: number) => boolean;
+  onAdd: (product: Product, amount?: number, anchor?: HTMLElement | null) => boolean;
+  /** Produk dengan grup pilihan aktif (membuka panel Pilih Topping). */
+  hasModifiers?: (product: Product) => boolean;
   onScan: () => void;
   /** Dinaikkan dari luar (Esc / dialog tertutup) untuk mengembalikan fokus ke pencarian. */
   searchFocusSignal?: number;
@@ -41,6 +43,7 @@ export default function ProductGrid({
   onCategoryChange,
   getQuantity,
   onAdd,
+  hasModifiers,
   onScan,
   searchFocusSignal,
   onShortcutHelp,
@@ -286,6 +289,7 @@ export default function ProductGrid({
               key={product.id}
               product={product}
               quantity={getQuantity(product.id)}
+              hasModifiers={hasModifiers?.(product) ?? false}
               onAdd={onAdd}
             />
           ))}

@@ -24,6 +24,8 @@ Memungkinkan UMKM kuliner/minuman menjual satu produk dengan variasi (level gula
 - **Batas**: maks **20 grup per produk**, maks **30 opsi per grup** (konstanta `ModifierGroup::MAX_GROUPS_PER_PRODUCT` dan `MAX_OPTIONS_PER_GROUP`). Satu item maks 30 pilihan.
 - Nama grup unik per toko (tanpa beda huruf besar/kecil). Nama grup yang sudah dihapus boleh dipakai lagi. Nama opsi unik dalam satu grup.
 - `max_select` **boleh** lebih besar dari jumlah opsi saat disimpan; saat checkout online batas efektifnya `min(max_select, jumlah opsi)`.
+- **Batas `min_select`**: `min_select` ≤ `max_select`. Via REST, bila `options` dikirim, `min_select` tidak boleh melebihi jumlah opsi (422: 'Minimal pilihan (X) tidak boleh lebih dari jumlah opsi (Y).'). Sync push tidak menolak. Saat transaksi ketat, opsi tersedia < `min_select` → item ditolak 'Pilihan "<grup>" untuk <produk> sedang tidak tersedia.'
+- **Touch grup**: Setiap perubahan keanggotaan produk sebuah grup (REST, sync push `product_ids`, atau `modifier_group_ids` produk) memperbarui `updated_at` grup sehingga terkirim lagi di `/sync/pull` incremental. Toggle tersedia/habis opsi juga memperbarui grup.
 - **Kontrak harga**: `unit_price` yang dikirim klien pada item transaksi/open bill = **harga DASAR** per unit (tanpa opsi). Server menghitung `unit_price` tersimpan = harga dasar + `modifiers_total`. Jangan pernah mengirim harga yang sudah termasuk opsi (akan terhitung ganda).
 - Snapshot opsi per item: `[{group_id, group_name, option_id, option_name, price}]` disimpan di item (JSON) bersama `modifiers_total` dan `base_unit_price`. Laporan omzet/top produk tidak berubah karena `unit_price`, `gross_amount`, dan `subtotal` sudah memuat harga opsi.
 - Pembulatan Rupiah sama seperti sebelumnya: `gross = round(qty × (harga dasar + modifiers_total))`.
@@ -126,7 +128,7 @@ Respons: satu objek grup seperti di atas dalam `data`.
 | Field | Aturan |
 |---|---|
 | `name` | wajib saat create, ≤ 80 karakter, unik per toko (pesan: "Nama grup pilihan sudah digunakan.") |
-| `min_select` | opsional, integer 0–30, default 0; tidak boleh > `max_select` |
+| `min_select` | opsional, integer 0–30, default 0; tidak boleh > `max_select`; bila `options` dikirim, tidak boleh > jumlah opsi ("Minimal pilihan (X) tidak boleh lebih dari jumlah opsi (Y).") |
 | `max_select` | opsional, integer 1–30, default 1 |
 | `sort_order` | opsional, integer ≥ 0; default urutan terakhir saat create |
 | `options` | opsional; bila **dikirim**, daftar opsi disinkron penuh (yang tidak dikirim → dihapus). Bila **absen** saat PATCH, opsi tidak diubah. Maks 30. |
@@ -168,6 +170,7 @@ Kasir mencatat variasi pesanan dengan harga benar dan tervalidasi, online maupun
 - Item `POST /transactions`, `POST /open-bills`, `PUT/PATCH /open-bills/{id}` menerima `modifiers` opsional.
 - Open bill yang diselesaikan (`POST /open-bills/{id}/complete`) membawa snapshot opsi dari item open bill ke transaksi (endpoint ini tidak menerima item).
 - Respons item transaksi/open bill memuat `base_unit_price`, `modifiers` (selalu array, `[]` bila tanpa opsi), dan `modifiers_total`.
+- **Edit open bill**: Saat open bill diedit (REST maupun sync), baris yang sama dengan baris lama (produk + kumpulan option_id sama, urutan bebas, qty boleh beda) memakai snapshot lama (`modifiers`, `modifiers_total`, `base_unit_price`) tanpa validasi ulang. `unit_price` klien tetap diutamakan bila dikirim. Baris baru/berubah divalidasi penuh (ketat di REST, longgar di sync).
 
 ### Request item
 ```json
@@ -341,6 +344,7 @@ Kapan grup/produk dikirim ulang: perubahan grup, perubahan/penandaan habis opsi 
 - `options` dikirim = sinkron penuh opsi; absen = opsi tidak diubah. `product_ids` absen = tidak diubah.
 - `products[].modifier_group_ids`: absen/null = tidak diubah. Id grup milik toko ini yang sudah dihapus di server **dilewati** (bukan ditolak) agar antrean tidak macet; id asing → 422 `products.N.modifier_group_ids`.
 - Grup yang dihapus lalu di-push lagi dengan id yang sama akan dipulihkan (pola sama dengan supplier).
+- **Produk terhapus**: Pada sync push, `product_ids` grup yang menunjuk produk toko sendiri yang sudah dihapus dilewati tanpa error (relasi lama tidak diubah); id bukan milik toko → 422. REST tetap menolak produk terhapus.
 - Respons: `data.modifier_groups[] = {id, status}` dengan status `created` | `updated` | `existing` (tidak ada perubahan); `data.deleted_modifier_groups[] = {id, status}` dengan status `deleted` | `existing` (sudah terhapus) | `missing`.
 
 ### `POST /sync/push` — transaksi & open bill offline (peran transaksi)
@@ -371,6 +375,7 @@ Kapan grup/produk dikirim ulang: perubahan grup, perubahan/penandaan habis opsi 
 - `price` tidak dikirim → harga opsi server; `option_name`/`group_name` tidak dikirim → nama server.
 - Ditolak (422 `transactions.N.items.M.modifiers.K.option_id`: "Pilihan produk tidak ditemukan pada toko ini.") bila id opsi tidak pernah ada di toko ini.
 - Idempotensi tetap: transaksi dengan `id` sama → `existing`. Open bill dibandingkan termasuk daftar `option_id` per item; perubahan opsi → `updated`.
+- **Klien lama**: Di sync push, item tanpa key `modifiers` dianggap klien lama: snapshot opsi baris lama pertama dengan product_id sama dipertahankan. `modifiers: []` = tanpa opsi. Klien baru WAJIB selalu mengirim key `modifiers`.
 
 ## Sub-fitur: Katalog Publik & WA Order
 
@@ -482,6 +487,43 @@ Respons item pesanan (`OrderItemResource`). `price` = harga **efektif** per unit
    + Less Sugar, Extra Shot (Rp3.000)
 *Total: Rp42.000*
 ```
+
+## UI (Frontend, tahap 2)
+
+Implementasi di `src/`. Prinsip: produk tanpa grup bekerja persis seperti sebelumnya (satu ketuk → masuk keranjang); hanya produk bergrup yang membuka panel.
+
+### Panel "Pilih Topping" (`src/components/pos/ModifierPicker.tsx`)
+- **Tata letak**: popover menempel ke kartu produk di layar ≥ 768px (tanpa scrim, bayangan overlay `0 12px 32px -12px`); bila tidak muat utuh di bawah/atas kartu, panel bergeser naik menutupi kartu agar seluruhnya terlihat. Di HP: lembar bawah (radius atas 10px, scrim `bg-black/45`, maks 88dvh). Dibuka dari pencarian/scan (tanpa kartu) → dialog tengah. Katalog publik memakai komponen yang sama (`variant="buyer"`).
+- **Header**: nama produk + "Harga dasar Rp…". Tombol ikon (kasir saja) untuk mode **Tandai habis/tersedia**.
+- **Grup** urut sesuai urutan grup di produk. Judul grup + aturan di kanan: "Wajib · Pilih 1", "Pilih maks N", "Pilih min A, maks B". `max = 1` → radio (`role="radiogroup"`, grup opsional bisa dilepas dengan ketuk ulang); `max > 1` → checkbox, saat batas tercapai opsi lain nonaktif + catatan "Maksimal N dipilih. Lepas satu untuk mengganti."
+- **Opsi**: baris ≥ 44px, harga `+Rp3.000` di kanan (kosong bila Rp0); opsi habis abu-abu dengan label "Habis" dan tidak bisa dipilih. Grup wajib pilih-1 tidak dipilih otomatis kecuali hanya satu opsi tersedia.
+- **Footer**: stepper qty (mengikuti stok tersisa setelah baris lain produk yang sama, mendukung satuan pecahan kg/liter), rincian "Rp23.000 × 2 pcs", baris "Belum dipilih: Level Gula" (aria-live), tombol utama "Tambah ke Pesanan · Rp…" (total = (dasar + topping) × qty) yang `aria-disabled` sampai grup wajib terpenuhi; menekannya saat belum valid menampilkan pesan galat per grup dan memfokuskan grup pertama yang kurang.
+- **Keyboard**: Esc menutup (atau keluar dari mode tandai habis), Enter menambah bila valid, angka 1–9 memilih opsi ke-n di grup yang sedang difokus. Fokus terkunci (`useFocusTrap`), scroll halaman dikunci, `aria-modal="true"` sehingga pintasan F2/F3/F9/? kasir berhenti selama panel terbuka. Pintasan panel tercantum di dialog Pintasan.
+- **Tandai habis/tersedia**: hanya online (`PATCH /modifier-options/{id}/availability`); saat offline tampil "Sedang offline. Menandai habis/tersedia perlu internet." Opsi yang baru ditandai habis otomatis dilepas dari pilihan panel yang sedang terbuka.
+
+### Kasir & keranjang
+- Kartu produk bergrup menampilkan "Ada pilihan" dan `aria-haspopup="dialog"`. Pencarian dengan pengali (`24*kopi`), Enter di pencarian, dan scan barcode membuka panel yang sama dengan qty terisi (scanner ditutup dulu).
+- Identitas baris keranjang = `productId` + tanda tangan `option_id` terurut (`cartLineKey`). Kombinasi sama digabung, kombinasi berbeda jadi baris baru. Semua aksi baris (qty, hapus, diskon, urungkan) memakai lineKey; badge kartu & cek stok memakai total qty semua baris produk itu.
+- Baris menampilkan topping di bawah nama ("Less Sugar, + Extra Shot Rp5.000") dengan tautan **Ubah** yang membuka panel dalam mode ubah ("Simpan Perubahan"); bila hasil ubah sama dengan baris lain, keduanya digabung. Harga per unit di baris dan dialog diskon = harga efektif; `lineGross = round((dasar + topping) × qty)`.
+- Keranjang tersimpan di `kasirpro:cart:v2` (migrasi otomatis dari v1). Snapshot topping dipertahankan walau opsinya sudah dihapus/habis; di panel ubah, opsi yang sudah tidak ada tampil di "Pilihan sebelumnya" dan bisa dilepas.
+- Payload: item transaksi (antrean sync) dan open bill **selalu** membawa key `modifiers` (`[]` bila tanpa opsi) dengan snapshot lengkap; `unit_price` = harga dasar. Open bill yang dibuka ulang mempertahankan harga dasar snapshot bill (bukan harga katalog terkini) dan mengirimnya kembali sebagai `unit_price`, sehingga total lokal = total server.
+
+### Offline
+- Grup disimpan per toko (`kasirpro:modifier-groups:v1`) dan diperbarui dari `/sync/pull` (`modifier_groups`, `deleted_modifier_groups`); produk membawa `modifier_group_ids`. Pemilihan topping dan transaksi berjalan penuh tanpa internet.
+- Perubahan grup dari perangkat masuk antrean `modifier_group_upsert` / `modifier_group_delete` dan dikirim lewat `/sync/push`; perubahan yang belum terkirim tidak tertimpa pull.
+
+### Kelola grup (`src/components/products/ModifierGroupManagerModal.tsx`)
+- Tombol **Grup Topping** di halaman Produk (pemilik/admin/gudang). Daftar grup dengan ringkasan (Wajib/Opsional · aturan · jumlah opsi · jumlah produk · jumlah habis), naik/turun, ubah, hapus (dengan konfirmasi yang menyebut jumlah produk terdampak).
+- Editor: nama, sakelar **Wajib dipilih**, maksimal/minimal pilihan, pratinjau aturan seperti tampil di kasir, daftar opsi (nama, `+Rp` harga, tersedia/habis, urutan), dan daftar produk yang memakai grup (dengan pencarian). Validasi klien sama dengan server, termasuk "Nama grup pilihan sudah digunakan.", "Nama opsi dalam satu grup tidak boleh sama.", "Minimal pilihan tidak boleh lebih dari maksimal pilihan.", dan "Minimal pilihan (X) tidak boleh lebih dari jumlah opsi (Y)."; batas 30 opsi per grup dan 20 grup per produk.
+- Formulir produk punya bagian **Pilihan / topping** (centang grup; urutan centang = urutan di kasir).
+
+### Struk, riwayat, open bill, WA Order
+- Struk thermal 58/80mm (layar bayar & halaman struk): baris per opsi di bawah item, `+ Extra Shot` dengan harga di kanan bila > 0 (`5.000`). Struk teks/WA: `  + Less Sugar, Extra Shot (Rp5.000)` (format label sama dengan server).
+- Detail transaksi, daftar Open Bill (ringkasan isi bill), dan detail WA Order menampilkan topping di bawah nama item. Memproses WA Order memakai harga dasar + snapshot pilihan pesanan.
+
+### Katalog publik
+- Kartu produk bergrup menampilkan tombol **Pilih** / **Tambah lagi** (bukan stepper); panel pilihan tampil sebagai lembar bawah (mobile-first). Keranjang publik per kombinasi; baris yang opsinya sudah habis/hilang dipindah ke "tidak tersedia" dengan pesan "Pilihan topping ini sudah habis…".
+- Checkout mengirim `modifiers: [{option_id}]` (selalu ada, `[]` bila tanpa opsi). Pratinjau dan pesan WA memakai format server (`   + label` di bawah item).
 
 ## Sub-fitur: Data Contoh & Skema
 

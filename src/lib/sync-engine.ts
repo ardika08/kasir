@@ -3,11 +3,13 @@ import {
   syncPull,
   syncPush,
   type ApiCategory,
+  type ApiModifierGroup,
   type ApiOpenBill,
   type ApiProduct,
   type ApiSupplier,
   type ApiUnit,
   type SyncPushCategory,
+  type SyncPushModifierGroup,
   type SyncPushOpenBill,
   type SyncPushProduct,
   type SyncPushRequest,
@@ -31,6 +33,8 @@ import {
   type PendingCatalogState,
 } from "./catalog";
 import { stableUuidFromString } from "./uuid";
+import { sanitizeModifiers, toApiModifiers } from "./modifiers";
+import { applyPulledModifierGroups } from "./modifier-storage";
 import { upgradeLegacyCategories } from "./category-upgrade";
 import {
   isCategoryServerReady,
@@ -145,9 +149,12 @@ function asRecord(value: unknown): Record<string, unknown> {
 type QueuedItem = {
   productId?: unknown;
   qty?: unknown;
+  /** Harga DASAR per unit (tanpa pilihan), sesuai kontrak `unit_price`. */
   price?: unknown;
   unitName?: unknown;
   discount?: { type?: unknown; value?: unknown } | null;
+  /** Snapshot pilihan [{groupId, groupName, optionId, optionName, price}]. */
+  modifiers?: unknown;
 };
 
 type QueuedPayload = {
@@ -242,12 +249,15 @@ function toBackendTransaction(item: SyncQueueItem): SyncPushTransaction {
     const unitName = typeof line.unitName === "string" && line.unitName.trim() !== ""
       ? line.unitName.trim().slice(0, 32)
       : undefined;
+    const modifiers = toApiModifiers(sanitizeModifiers(line.modifiers));
     return {
       product_id: resolveBackendProductId(String(line.productId ?? "")),
       qty: Number(line.qty ?? 0),
       unit_price: Number(line.price ?? 0),
       ...(unitName ? { unit_name: unitName } : {}),
       ...(discount ? { discount } : {}),
+      // Selalu kirim key `modifiers` ([] = tanpa pilihan); item tanpa key dianggap klien lama.
+      modifiers,
     };
   });
 
@@ -326,10 +336,20 @@ function toBackendOpenBill(item: SyncQueueItem): SyncPushOpenBill {
   const rawItems = Array.isArray(payload.items) ? (payload.items as QueuedItem[]) : [];
   const items = rawItems.map((line) => {
     const discount = normalizeDiscount(line.discount);
+    const modifiers = toApiModifiers(sanitizeModifiers(line.modifiers));
+    // Harga DASAR snapshot yang dipakai menghitung total bill di perangkat (bukan
+    // harga katalog terkini), agar total lokal = total server. Antrean lama tanpa
+    // `price` tidak mengirim unit_price (server memakai snapshot/harga produk).
+    const price = Number(line.price);
     return {
       product_id: resolveBackendProductId(String(line.productId ?? "")),
       qty: Number(line.qty ?? 0),
+      ...(Number.isFinite(price) && price >= 0 && line.price !== undefined && line.price !== null
+        ? { unit_price: price }
+        : {}),
       ...(discount ? { discount } : {}),
+      // Selalu kirim key `modifiers` ([] = tanpa pilihan); item tanpa key dianggap klien lama.
+      modifiers,
     };
   });
 
@@ -474,6 +494,51 @@ function toBackendProduct(item: SyncQueueItem) {
     body.stock = Math.max(0, asNumber(product.stock));
   }
 
+  // Antrean lama tanpa daftar grup: jangan ubah grup pilihan produk di server.
+  if (Array.isArray(product.modifierGroupIds)) {
+    body.modifier_group_ids = product.modifierGroupIds
+      .filter((id): id is string => typeof id === "string" && isUuid(id))
+      .slice(0, 20);
+  }
+
+  return body;
+}
+
+function toBackendModifierGroup(item: SyncQueueItem): SyncPushModifierGroup {
+  const payload = asRecord(item.payload);
+  const group = asRecord(payload.group ?? payload);
+  const id = asString(group.id);
+  if (!isUuid(id)) throw new Error("ID grup topping tidak valid.");
+  const maxSelect = Math.max(1, Math.round(asNumber(group.maxSelect) || 1));
+  const rawOptions = Array.isArray(group.options) ? group.options : [];
+  const body: SyncPushModifierGroup = {
+    id,
+    name: asString(group.name).trim(),
+    min_select: Math.min(maxSelect, Math.max(0, Math.round(asNumber(group.minSelect)))),
+    max_select: maxSelect,
+    sort_order: Math.max(0, Math.round(asNumber(group.sortOrder))),
+    options: rawOptions.map((raw, index) => {
+      const option = asRecord(raw);
+      const optionId = asString(option.id);
+      if (!isUuid(optionId)) throw new Error("ID opsi topping tidak valid.");
+      return {
+        id: optionId,
+        name: asString(option.name).trim(),
+        price: Math.max(0, Math.round(asNumber(option.price))),
+        is_available: option.isAvailable !== false,
+        sort_order: Math.max(0, Math.round(asNumber(option.sortOrder))) || index + 1,
+      };
+    }),
+  };
+  if (Array.isArray(group.productIds)) {
+    body.product_ids = [
+      ...new Set(
+        group.productIds
+          .filter((ref): ref is string => typeof ref === "string" && ref !== "")
+          .map((ref) => resolveBackendProductId(ref)),
+      ),
+    ];
+  }
   return body;
 }
 
@@ -553,6 +618,13 @@ function buildPushRequest(item: SyncQueueItem): SyncPushRequest {
     }
     case "stock_movement":
       return { stock_movements: [toBackendStockMovement(item)] };
+    case "modifier_group_upsert":
+      return { modifier_groups: [toBackendModifierGroup(item)] };
+    case "modifier_group_delete": {
+      const id = asString(payload.id);
+      if (!isUuid(id)) throw new Error("ID grup topping tidak valid.");
+      return { deleted_modifier_groups: [id] };
+    }
     default:
       return {
         transactions: [toBackendTransaction(item)],
@@ -641,6 +713,28 @@ function collectPendingCatalogState(): PendingCatalogState {
         if (sku) state.pendingProductDeletes.add(sku);
         break;
       }
+      case "modifier_group_upsert": {
+        const group = asRecord(payload.group ?? payload);
+        const id = asString(group.id);
+        if (!id) break;
+        state.pendingModifierGroupUpserts.add(id);
+        state.pendingModifierGroupDeletes.delete(id);
+        if (Array.isArray(group.productIds)) {
+          state.pendingModifierMembership.set(
+            id,
+            new Set(group.productIds.filter((ref): ref is string => typeof ref === "string")),
+          );
+        }
+        break;
+      }
+      case "modifier_group_delete": {
+        const id = asString(payload.id);
+        if (!id) break;
+        state.pendingModifierGroupDeletes.add(id);
+        state.pendingModifierGroupUpserts.delete(id);
+        state.pendingModifierMembership.delete(id);
+        break;
+      }
       case "stock_movement": {
         const productId = asString(payload.productId);
         if (!productId) break;
@@ -679,6 +773,9 @@ async function pullCatalog(): Promise<void> {
   const units = new Map<string, ApiUnit>();
   const suppliers = new Map<string, ApiSupplier>();
   const products = new Map<string, ApiProduct>();
+  const modifierGroups = new Map<string, ApiModifierGroup>();
+  const deletedModifierGroups = new Set<string>();
+  let modifiersSupported = false;
   const openBills = new Map<string, ApiOpenBill>();
   const pulledTransactions: Array<Record<string, unknown>> = [];
   let since: string | undefined;
@@ -726,6 +823,19 @@ async function pullCatalog(): Promise<void> {
       }
     }
 
+    // Server tanpa fitur grup pilihan tidak mengirim kunci "modifier_groups".
+    if (Array.isArray(response.data.modifier_groups)) {
+      modifiersSupported = true;
+      for (const group of response.data.modifier_groups) {
+        if (group?.id && !modifierGroups.has(group.id)) {
+          modifierGroups.set(group.id, group);
+        }
+      }
+    }
+    for (const id of response.data.deleted_modifier_groups ?? []) {
+      if (typeof id === "string") deletedModifierGroups.add(id);
+    }
+
     for (const bill of response.data.open_bills ?? []) {
       if (!bill || typeof bill.id !== "string") continue;
       const previous = openBills.get(bill.id);
@@ -760,6 +870,17 @@ async function pullCatalog(): Promise<void> {
   applyPulledSuppliers([...suppliers.values()], state, {
     fullSnapshot: exhausted && canManageCatalog,
   });
+  if (modifiersSupported) {
+    applyPulledModifierGroups(
+      [...modifierGroups.values()],
+      [...deletedModifierGroups],
+      {
+        pendingGroupUpserts: state.pendingModifierGroupUpserts,
+        pendingGroupDeletes: state.pendingModifierGroupDeletes,
+      },
+      { fullSnapshot: exhausted },
+    );
+  }
   applyPulledCatalog([...products.values()], state, { fullSnapshot: exhausted });
   applyPulledOpenBills([...openBills.values()]);
 

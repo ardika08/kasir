@@ -77,9 +77,70 @@ export type ApiProduct = {
   image_url?: string | null;
   is_active: boolean;
   is_sample: boolean;
+  /** Id grup pilihan yang tertempel, urut sesuai urutan di produk. Tidak ada di server lama. */
+  modifier_group_ids?: string[];
   created_at?: string | null;
   updated_at?: string | null;
   deleted_at?: string | null;
+};
+
+export type ApiModifierOption = {
+  id: string;
+  modifier_group_id?: string;
+  name: string;
+  price: number;
+  is_available: boolean;
+  sort_order: number;
+  updated_at?: string | null;
+};
+
+export type ApiModifierGroup = {
+  id: string;
+  store_id?: string;
+  name: string;
+  min_select: number;
+  max_select: number;
+  sort_order: number;
+  is_sample?: boolean;
+  options: ApiModifierOption[];
+  product_ids?: string[];
+  created_at?: string | null;
+  updated_at?: string | null;
+  deleted_at?: string | null;
+};
+
+/** Item `modifiers[]` di request transaksi/open bill (snapshot lengkap untuk sinkron offline). */
+export type ApiItemModifierInput = {
+  option_id: string;
+  group_id: string;
+  option_name?: string;
+  group_name?: string;
+  price?: number;
+};
+
+/** Snapshot pilihan di respons item transaksi/open bill/pesanan. */
+export type ApiItemModifier = {
+  group_id: string | null;
+  group_name: string;
+  option_id: string | null;
+  option_name: string;
+  price: number;
+};
+
+export type SyncPushModifierGroup = {
+  id: string;
+  name: string;
+  min_select: number;
+  max_select: number;
+  sort_order?: number;
+  options?: Array<{
+    id: string;
+    name: string;
+    price: number;
+    is_available: boolean;
+    sort_order: number;
+  }>;
+  product_ids?: string[];
 };
 
 export type ApiUnit = {
@@ -160,6 +221,8 @@ export type SyncPushProduct = {
   min_stock?: number;
   image_url?: string | null;
   is_active?: boolean;
+  /** Absen = tidak diubah; [] = lepas semua grup. */
+  modifier_group_ids?: string[];
 };
 
 export type SyncPushStockMovement = {
@@ -187,6 +250,7 @@ export type SyncPushTransaction = {
     unit_price?: number;
     unit_name?: string;
     discount?: { type: string; value: number };
+    modifiers?: ApiItemModifierInput[];
   }>;
   order_discount?: { type: string; value: number };
   payments: Array<{
@@ -206,6 +270,7 @@ export type SyncPushOpenBill = {
     unit_price?: number;
     unit_name?: string;
     discount?: { type: string; value: number };
+    modifiers?: ApiItemModifierInput[];
   }>;
   order_discount?: { type: string; value: number };
 };
@@ -223,6 +288,8 @@ export type SyncPushRequest = {
   deleted_products?: string[];
   deleted_suppliers?: string[];
   stock_movements?: SyncPushStockMovement[];
+  modifier_groups?: SyncPushModifierGroup[];
+  deleted_modifier_groups?: string[];
 };
 
 export type SyncPushResponse = {
@@ -272,6 +339,9 @@ export type ApiOpenBillItem = {
   discount_value?: number | null;
   discount_amount?: number;
   subtotal?: number;
+  base_unit_price?: number | null;
+  modifiers?: ApiItemModifier[];
+  modifiers_total?: number;
 };
 
 export type ApiOpenBill = {
@@ -304,6 +374,9 @@ export type SyncPullResponse = {
     suppliers: ApiSupplier[];
     products: ApiProduct[];
     stock_movements: ApiStockMovement[];
+    /** Tidak ada bila server belum mendukung grup pilihan. */
+    modifier_groups?: ApiModifierGroup[];
+    deleted_modifier_groups?: string[];
     open_bills: ApiOpenBill[];
     transactions: unknown[];
   };
@@ -654,4 +727,15 @@ export function syncPull(params: {
   if (params.since) query.set("since", params.since);
   if (params.limit) query.set("limit", String(params.limit));
   return apiRequest<SyncPullResponse>(`/sync/pull?${query.toString()}`);
+}
+
+/** Tandai opsi pilihan habis/tersedia (kasir boleh; hanya online). */
+export function updateModifierOptionAvailability(
+  optionId: string,
+  isAvailable: boolean,
+): Promise<{ data: ApiModifierOption }> {
+  return apiRequest<{ data: ApiModifierOption }>(
+    `/modifier-options/${encodeURIComponent(optionId)}/availability`,
+    { method: "PATCH", body: { is_available: isAvailable }, timeoutMs: 10_000 },
+  );
 }

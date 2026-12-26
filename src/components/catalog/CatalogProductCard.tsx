@@ -12,6 +12,9 @@ type CatalogProductCardProps = {
   onAdd: (product: PublicCatalogProduct) => void;
   onIncrease: (productId: string) => void;
   onDecrease: (productId: string) => void;
+  /** Produk punya pilihan (topping): tombol membuka pemilih, bukan stepper. */
+  hasModifiers?: boolean;
+  onChoose?: (product: PublicCatalogProduct) => void;
 };
 
 /**
@@ -26,6 +29,8 @@ export default function CatalogProductCard({
   onAdd,
   onIncrease,
   onDecrease,
+  hasModifiers = false,
+  onChoose,
 }: CatalogProductCardProps) {
   const unit = catalogProductUnit(product);
   const soldOut = !product.available;
@@ -74,7 +79,25 @@ export default function CatalogProductCard({
         </div>
 
         <div className="pt-1.5">
-          {inOrder ? (
+          {hasModifiers && onChoose ? (
+            <>
+              {inOrder && (
+                <p className="pb-1 text-[13px] font-semibold text-brand tabular">
+                  {formatNumber(quantity, 2)} di keranjang
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={() => onChoose(product)}
+                disabled={soldOut}
+                aria-haspopup="dialog"
+                className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-[6px] border border-line text-[14px] font-semibold text-brand transition-colors hover:bg-brand-soft disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-brand"
+              >
+                <Plus className="size-4" strokeWidth={2.5} />
+                {inOrder ? "Tambah lagi" : "Pilih"}
+              </button>
+            </>
+          ) : inOrder ? (
             <div className="inline-flex w-full items-center rounded-[6px] border border-line">
               <button
                 type="button"

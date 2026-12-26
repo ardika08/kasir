@@ -61,6 +61,13 @@ export type PendingCatalogState = {
   pendingUnitDeletes: Set<string>;
   pendingCategoryUpserts: Set<string>;
   pendingCategoryDeletes: Set<string>;
+  pendingModifierGroupUpserts: Set<string>;
+  pendingModifierGroupDeletes: Set<string>;
+  /**
+   * Anggota grup pilihan yang masih menunggu di antrean (id grup → id produk
+   * lokal), supaya tarik data sebelum push tidak membatalkan tempel/lepas grup.
+   */
+  pendingModifierMembership: Map<string, Set<string>>;
 };
 
 export type ApplyPullOptions = {
@@ -80,6 +87,9 @@ export function emptyPendingCatalogState(): PendingCatalogState {
     pendingUnitDeletes: new Set(),
     pendingCategoryUpserts: new Set(),
     pendingCategoryDeletes: new Set(),
+    pendingModifierGroupUpserts: new Set(),
+    pendingModifierGroupDeletes: new Set(),
+    pendingModifierMembership: new Map(),
   };
 }
 
@@ -237,6 +247,35 @@ export function resolveFrontendSupplierId(
     if (local) return local.id;
   }
   return backendSupplierId;
+}
+
+/**
+ * Urutan grup pilihan produk dari server, lalu disesuaikan dengan perubahan
+ * grup yang belum terkirim (tempel/lepas produk, hapus grup).
+ */
+function modifierGroupIdsFromApi(
+  api: ApiProduct,
+  meta: InventoryProduct | undefined,
+  frontendId: string,
+  state: PendingCatalogState,
+): string[] | undefined {
+  const base = Array.isArray(api.modifier_group_ids)
+    ? api.modifier_group_ids.filter((id): id is string => typeof id === "string")
+    : meta?.modifierGroupIds;
+  if (
+    state.pendingModifierGroupDeletes.size === 0 &&
+    state.pendingModifierMembership.size === 0
+  ) {
+    return base;
+  }
+
+  let ids = (base ?? []).filter((id) => !state.pendingModifierGroupDeletes.has(id));
+  for (const [groupId, members] of state.pendingModifierMembership) {
+    const attached = members.has(frontendId);
+    if (attached && !ids.includes(groupId)) ids = [...ids, groupId];
+    if (!attached) ids = ids.filter((id) => id !== groupId);
+  }
+  return base === undefined && ids.length === 0 ? undefined : ids;
 }
 
 const DEFAULT_TINT = "from-slate-100 to-slate-50 dark:from-slate-500/15 dark:to-slate-500/5";
@@ -701,6 +740,7 @@ export function applyPulledCatalog(
       sold30d: meta?.sold30d ?? 0,
       // null dari server berarti foto sudah dihapus; jangan pertahankan URL lama.
       imageUrl: api.image_url === undefined ? meta?.imageUrl : (api.image_url ?? undefined),
+      modifierGroupIds: modifierGroupIdsFromApi(api, meta, frontendId, state),
     });
   }
 

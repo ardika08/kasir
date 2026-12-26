@@ -72,6 +72,9 @@ export default function WhatsAppMessagePreview({
               <span className="min-w-0">
                 - {item.name}{" "}
                 <span className="text-muted">x{item.qty}</span>
+                {item.modifiersLabel && (
+                  <span className="block pl-3 text-muted">+ {item.modifiersLabel}</span>
+                )}
               </span>
               <span className="shrink-0 font-semibold tabular">
                 {formatRupiah(item.subtotal)}

@@ -1,7 +1,11 @@
+import type { SelectedModifier } from "../data/modifiers";
 import type { Product } from "../data/mock";
-import { readStorage, writeStorage } from "./storage";
+import { lineKeyFor, modifiersTotal, sanitizeModifiers } from "./modifiers";
+import { readStorage, removeStorage, writeStorage } from "./storage";
 
-export const CART_STORAGE_KEY = "kasirpro:cart:v1";
+/** v2: baris menyimpan snapshot pilihan (topping). v1 dibaca sekali lalu dihapus. */
+export const CART_STORAGE_KEY = "kasirpro:cart:v2";
+const LEGACY_CART_STORAGE_KEY = "kasirpro:cart:v1";
 
 export type DiscountType = "nominal" | "percent";
 
@@ -14,20 +18,51 @@ export type CartLine = {
   product: Product;
   qty: number;
   discount?: LineDiscount;
+  /** Snapshot pilihan (topping); kosong/absen = produk tanpa pilihan. */
+  modifiers?: SelectedModifier[];
+  /**
+   * Harga dasar `product.price` adalah snapshot Open Bill (bukan harga katalog
+   * terkini) dan harus dipertahankan saat keranjang dimuat ulang.
+   */
+  priceLocked?: boolean;
 };
 
 type StoredCartItem = {
   productId: string;
   qty: number;
   discount?: LineDiscount;
+  modifiers?: SelectedModifier[];
+  /** Harga dasar terkunci (snapshot Open Bill). */
+  lockedPrice?: number;
 };
 
 type StoredCart = {
-  version: 1;
+  version: 1 | 2;
   updatedAt: string;
   items: StoredCartItem[];
   orderDiscount?: LineDiscount;
 };
+
+/** Identitas baris: produk + tanda tangan opsi terurut. */
+export function cartLineKey(line: Pick<CartLine, "product" | "modifiers">): string {
+  return lineKeyFor(line.product.id, line.modifiers);
+}
+
+/** Harga efektif per unit = harga dasar + total pilihan. */
+export function lineUnitPrice(line: Pick<CartLine, "product" | "modifiers">): number {
+  return line.product.price + modifiersTotal(line.modifiers);
+}
+
+/** Total qty produk ini di semua baris (stok dicek terhadap jumlah ini). */
+export function productQtyInLines(lines: CartLine[], productId: string, exceptKey?: string): number {
+  return lines.reduce(
+    (sum, line) =>
+      line.product.id === productId && (exceptKey === undefined || cartLineKey(line) !== exceptKey)
+        ? sum + line.qty
+        : sum,
+    0,
+  );
+}
 
 export type CartState = {
   lines: CartLine[];
@@ -117,7 +152,7 @@ export function parseQtyInput(raw: string, unit: string): number {
 
 export function lineGross(line: CartLine): number {
   // Qty pecahan (0,33 kg) bisa menghasilkan sen; Rupiah selalu dibulatkan.
-  return Math.round(line.product.price * line.qty);
+  return Math.round(lineUnitPrice(line) * line.qty);
 }
 
 export function calculateDiscountAmount(gross: number, discount?: LineDiscount | null): number {
@@ -193,47 +228,79 @@ function sanitizeDiscount(raw: unknown, gross: number): LineDiscount | undefined
   return nominal > 0 ? { type: "nominal", value: nominal } : undefined;
 }
 
-export function loadCartState(products: Product[]): CartState {
+function readStoredCart(): Partial<StoredCart> | null {
   const stored = readStorage<Partial<StoredCart> | null>(CART_STORAGE_KEY, null);
+  if (stored && stored.version === 2 && Array.isArray(stored.items)) return stored;
 
-  if (!stored || stored.version !== 1 || !Array.isArray(stored.items)) {
+  // Migrasi v1 → v2: baris lama = tanpa pilihan.
+  const legacy = readStorage<Partial<StoredCart> | null>(LEGACY_CART_STORAGE_KEY, null);
+  if (legacy && legacy.version === 1 && Array.isArray(legacy.items)) return legacy;
+  return null;
+}
+
+export function loadCartState(products: Product[]): CartState {
+  const stored = readStoredCart();
+
+  if (!stored || !Array.isArray(stored.items)) {
     return { lines: [], orderDiscount: null };
   }
 
   const productMap = new Map(products.map((product) => [product.id, product]));
+  const used = new Map<string, number>();
+  const lines: CartLine[] = [];
 
-  const lines = stored.items.flatMap((item): CartLine[] => {
+  for (const item of stored.items) {
+    if (!item || typeof item.productId !== "string") continue;
     const product = productMap.get(item.productId);
     const parsedQty = product ? normalizeQty(Number(item.qty), product.unit) : 0;
 
     if (!product || product.stock <= 0 || !Number.isFinite(parsedQty) || parsedQty <= 0) {
-      return [];
+      continue;
     }
 
-    const qty = Math.min(parsedQty, product.stock);
-    const gross = product.price * qty;
-    const discount = sanitizeDiscount(item.discount, gross);
+    // Snapshot pilihan dipertahankan apa adanya (nama & harga saat dipilih), walau
+    // opsinya sudah dihapus/habis: data di perangkat adalah kebenaran.
+    const modifiers = sanitizeModifiers(item.modifiers);
+    const remaining = product.stock - (used.get(product.id) ?? 0);
+    const qty = normalizeQty(Math.min(parsedQty, remaining), product.unit);
+    if (qty <= 0) continue;
+    used.set(product.id, (used.get(product.id) ?? 0) + qty);
 
-    return [discount ? { product, qty, discount } : { product, qty }];
-  });
+    const lockedPrice = Number(item.lockedPrice);
+    const priced =
+      item.lockedPrice !== undefined && Number.isFinite(lockedPrice) && lockedPrice >= 0
+        ? { product: { ...product, price: lockedPrice }, priceLocked: true as const }
+        : { product };
+    const base: CartLine = modifiers.length > 0 ? { ...priced, qty, modifiers } : { ...priced, qty };
+    const existing = lines.find((line) => cartLineKey(line) === cartLineKey(base));
+    if (existing) {
+      existing.qty = normalizeQty(existing.qty + qty, product.unit);
+      continue;
+    }
+    const discount = sanitizeDiscount(item.discount, lineGross(base));
+    lines.push(discount ? { ...base, discount } : base);
+  }
 
-  const base = cartTotal(lines);
-  const orderDiscount = sanitizeDiscount(stored.orderDiscount, base) ?? null;
+  const baseTotal = cartTotal(lines);
+  const orderDiscount = sanitizeDiscount(stored.orderDiscount, baseTotal) ?? null;
 
   return { lines, orderDiscount };
 }
 
 export function saveCart(lines: CartLine[], orderDiscount?: LineDiscount | null): void {
   const payload: StoredCart = {
-    version: 1,
+    version: 2,
     updatedAt: new Date().toISOString(),
     items: lines.map((line) => ({
       productId: line.product.id,
       qty: line.qty,
       ...(line.discount ? { discount: line.discount } : {}),
+      ...(line.modifiers && line.modifiers.length > 0 ? { modifiers: line.modifiers } : {}),
+      ...(line.priceLocked ? { lockedPrice: line.product.price } : {}),
     })),
     ...(orderDiscount ? { orderDiscount } : {}),
   };
 
   writeStorage(CART_STORAGE_KEY, payload);
+  removeStorage(LEGACY_CART_STORAGE_KEY);
 }

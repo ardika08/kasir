@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Plus } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import SyncStatusBadge from "../components/transactions/SyncStatusBadge";
 import { normalizeQty, saveCart, type CartLine } from "../lib/cart";
 import { formatDateTime, formatNumber, formatRupiah } from "../lib/format";
-import { loadInventoryProducts } from "../lib/inventory-storage";
+import { loadInventoryProducts, subscribeInventoryProducts } from "../lib/inventory-storage";
+import { modifiersInlineLabel } from "../lib/modifiers";
 import {
   loadOpenBills,
   setActiveOpenBill,
@@ -37,11 +38,30 @@ export default function OpenBillPage() {
 
   const totalItems = bills.reduce((total, bill) => total + bill.itemCount, 0);
 
+  // Nama produk untuk ringkasan isi bill (termasuk topping per baris).
+  const [inventoryVersion, setInventoryVersion] = useState(0);
+  useEffect(() => subscribeInventoryProducts(() => setInventoryVersion((v) => v + 1)), []);
+  const productNames = useMemo(
+    () => new Map(loadInventoryProducts().map((product) => [product.id, product.name])),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [inventoryVersion],
+  );
+  const billSummary = (bill: StoredOpenBill) =>
+    bill.items
+      .map((item) => {
+        const name = productNames.get(item.productId) ?? "Produk";
+        const toppings = modifiersInlineLabel(item.modifiers);
+        return `${name} ×${formatNumber(item.qty, 2)}${toppings ? ` (${toppings})` : ""}`;
+      })
+      .join(" · ");
+
   const resumeBill = (bill: StoredOpenBill) => {
     // F12: baca stok dari penyimpanan (bukan data statis), agar barang yang
     // sudah habis tidak ikut terjual dua kali.
     const products = loadInventoryProducts();
     let droppedCount = 0;
+    // Stok dicek terhadap total qty produk yang sama di semua baris (beda topping).
+    const used = new Map<string, number>();
 
     const lines = bill.items.flatMap((item): CartLine[] => {
       const product = products.find((candidate) => candidate.id === item.productId);
@@ -51,17 +71,25 @@ export default function OpenBillPage() {
         return [];
       }
 
-      const qty = Math.min(normalizeQty(item.qty, product.unit), product.stock);
+      const remaining = product.stock - (used.get(product.id) ?? 0);
+      const qty = normalizeQty(Math.min(item.qty, remaining), product.unit);
       if (qty <= 0) {
         droppedCount += 1;
         return [];
       }
+      used.set(product.id, (used.get(product.id) ?? 0) + qty);
 
       return [
         {
-          product,
+          // Harga dasar snapshot bill (bukan harga katalog terkini) agar total
+          // lokal sama dengan server; bill lama tanpa harga memakai harga produk.
+          ...(item.price !== undefined && Number.isFinite(item.price)
+            ? { product: { ...product, price: item.price }, priceLocked: true }
+            : { product }),
           qty,
           ...(item.discount ? { discount: item.discount } : {}),
+          // Snapshot topping dipertahankan utuh walau opsinya sudah diubah/habis.
+          ...(item.modifiers && item.modifiers.length > 0 ? { modifiers: item.modifiers } : {}),
         },
       ];
     });
@@ -170,6 +198,11 @@ export default function OpenBillPage() {
                         <SyncStatusBadge state={bill.syncState} />
                       )}
                     </div>
+                    {bill.items.length > 0 && (
+                      <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-foreground/85">
+                        {billSummary(bill)}
+                      </p>
+                    )}
                     {bill.syncState === "failed" && bill.syncError && (
                       <p className="mt-0.5 text-[13px] font-semibold text-danger">
                         {translateSyncError(bill.syncError, "Open Bill")}

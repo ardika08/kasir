@@ -18,7 +18,9 @@ export type SyncQueueItemType =
   | "supplier_delete"
   | "product_upsert"
   | "product_delete"
-  | "stock_movement";
+  | "stock_movement"
+  | "modifier_group_upsert"
+  | "modifier_group_delete";
 
 export type SyncQueueItem = {
   id: string;
@@ -44,6 +46,8 @@ const SUPPORTED_QUEUE_TYPES: SyncQueueItemType[] = [
   "product_upsert",
   "product_delete",
   "stock_movement",
+  "modifier_group_upsert",
+  "modifier_group_delete",
 ];
 
 function isSupportedQueueType(value: unknown): value is SyncQueueItemType {

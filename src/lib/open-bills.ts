@@ -1,5 +1,7 @@
 import type { ApiOpenBill } from "./api";
+import type { SelectedModifier } from "../data/modifiers";
 import { allowsDecimalQty, type LineDiscount } from "./cart";
+import { sanitizeModifiers } from "./modifiers";
 import { resolveFrontendProductId } from "./catalog";
 import { loadInventoryProducts } from "./inventory-storage";
 import { readStorage, removeStorage, resolveStorageKey, writeStorage } from "./storage";
@@ -16,6 +18,10 @@ export type StoredOpenBillItem = {
   productId: string;
   qty: number;
   discount?: LineDiscount;
+  /** Snapshot pilihan (topping) per item. */
+  modifiers?: SelectedModifier[];
+  /** Harga DASAR per unit yang dipakai menghitung total bill (dikirim sebagai `unit_price`). */
+  price?: number;
 };
 
 export type StoredOpenBill = {
@@ -114,11 +120,17 @@ function normalizeStoredBill(raw: StoredOpenBill): StoredOpenBill | null {
     updatedAt,
     syncState,
     syncError: typeof raw.syncError === "string" ? raw.syncError : null,
-    items: items.map((item) => ({
-      productId: item.productId,
-      qty: item.qty,
-      ...(item.discount ? { discount: item.discount } : {}),
-    })),
+    items: items.map((item) => {
+      const modifiers = sanitizeModifiers(item.modifiers);
+      const price = Number(item.price);
+      return {
+        productId: item.productId,
+        qty: item.qty,
+        ...(item.discount ? { discount: item.discount } : {}),
+        modifiers,
+        ...(item.price !== undefined && Number.isFinite(price) && price >= 0 ? { price } : {}),
+      };
+    }),
     ...(orderDiscount ? { orderDiscount } : {}),
     total: Number.isFinite(Number(raw.total)) ? Number(raw.total) : 0,
     itemCount: Number.isFinite(Number(raw.itemCount)) ? Number(raw.itemCount) : 0,
@@ -345,10 +357,22 @@ function mapApiOpenBill(api: ApiOpenBill): StoredOpenBill {
         ? resolveFrontendProductId(item.product_id)
         : "";
 
+    const modifiers = sanitizeModifiers(item.modifiers);
+    // Harga dasar snapshot server: base_unit_price, atau unit_price − pilihan (item lama).
+    const unitPrice = Number(item.unit_price);
+    const basePrice =
+      item.base_unit_price !== null && item.base_unit_price !== undefined
+        ? Number(item.base_unit_price)
+        : Number.isFinite(unitPrice)
+          ? unitPrice - Number(item.modifiers_total ?? 0)
+          : Number.NaN;
+
     return {
       productId,
       qty: Number.isFinite(qty) ? qty : 0,
       ...(discount ? { discount } : {}),
+      modifiers,
+      ...(Number.isFinite(basePrice) && basePrice >= 0 ? { price: basePrice } : {}),
     };
   });
   const orderDiscount = normalizeDiscountPair(

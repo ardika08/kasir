@@ -6,14 +6,16 @@ import { formatNumber, formatRupiah } from "../../lib/format";
 type ProductCardProps = {
   product: Product;
   quantity: number;
-  onAdd: (product: Product) => void;
+  /** Produk punya grup pilihan (topping): ketuk membuka panel Pilih Topping. */
+  hasModifiers?: boolean;
+  onAdd: (product: Product, amount?: number, anchor?: HTMLElement | null) => void;
 };
 
 /**
  * Satu sel produk di buku kas: nama, kode, harga bertinta biru. Sel dibatasi
  * garis rambut oleh grid induknya, tanpa kartu atau bayangan.
  */
-export default function ProductCard({ product, quantity, onAdd }: ProductCardProps) {
+export default function ProductCard({ product, quantity, hasModifiers = false, onAdd }: ProductCardProps) {
   const soldOut = product.stock <= 0;
   const lowStock = productStockStatus(product) === "low";
   const decimalUnit = allowsDecimalQty(product.unit);
@@ -31,11 +33,12 @@ export default function ProductCard({ product, quantity, onAdd }: ProductCardPro
       type="button"
       // Tetap fokus-able & bisa diketuk: halaman menjelaskan kenapa tidak bertambah
       // (stok habis / maks. stok), bukan diam saja.
-      onClick={() => onAdd(product)}
+      onClick={(event) => onAdd(product, 1, event.currentTarget)}
       aria-disabled={soldOut || atLimit}
+      aria-haspopup={hasModifiers && !soldOut && !atLimit ? "dialog" : undefined}
       aria-label={`${product.name}, ${formatRupiah(product.price)}${decimalUnit ? ` per ${product.unit}` : ""}, ${stockLabel}${
-        inOrder ? `, ${formatNumber(quantity, 2)} di pesanan` : ""
-      }`}
+        hasModifiers ? ", ada pilihan topping" : ""
+      }${inOrder ? `, ${formatNumber(quantity, 2)} di pesanan` : ""}`}
       className={[
         "relative flex min-h-24 flex-col justify-between gap-2 px-3 py-2.5 text-left transition-colors",
         // Fokus keyboard harus menonjol di atas garis rambut (juga di zoom 90% &
@@ -75,7 +78,15 @@ export default function ProductCard({ product, quantity, onAdd }: ProductCardPro
       {/* Kode & harga sebaris bila muat; di sel sempit harga turun ke baris sendiri. */}
       <span className="flex flex-wrap items-end justify-between gap-x-2">
         <span className={`whitespace-nowrap text-[13px] ${soldOut ? "font-semibold text-danger" : atLimit || lowStock ? "font-semibold text-warning" : "text-muted"}`}>
-          {soldOut ? "Stok habis" : atLimit ? "Maks. stok" : lowStock ? stockLabel : product.sku}
+          {soldOut
+            ? "Stok habis"
+            : atLimit
+              ? "Maks. stok"
+              : lowStock
+                ? stockLabel
+                : hasModifiers
+                  ? "Ada pilihan"
+                  : product.sku}
         </span>
         <span
           className={[

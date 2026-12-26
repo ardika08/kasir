@@ -28,7 +28,8 @@ type CameraStatus = "idle" | "starting" | "active" | "error" | "unsupported";
 type BarcodeScannerProps = {
   products: Product[];
   getQuantity: (productId: string) => number;
-  onAdd: (product: Product) => void;
+  /** "picker" = produk bertopping: halaman menutup scanner dan membuka panel pilihan. */
+  onAdd: (product: Product) => void | "picker";
   onClose: () => void;
 };
 
@@ -91,7 +92,7 @@ export default function BarcodeScanner({
       return;
     }
 
-    onAdd(product);
+    if (onAdd(product) === "picker") return;
     setFeedback({ kind: "success", product });
     setCode("");
   };

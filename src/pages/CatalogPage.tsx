@@ -1,10 +1,13 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ArrowRight, MapPin, Phone } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import CatalogProductCard from "../components/catalog/CatalogProductCard";
 import CatalogUnavailable from "../components/catalog/CatalogUnavailable";
+import ModifierPicker from "../components/pos/ModifierPicker";
 import Toast from "../components/ui/Toast";
 import { useCatalogCart } from "../hooks/useCatalogCart";
+import { CATALOG_MAX_QTY, catalogProductGroups } from "../lib/catalog-cart";
+import { catalogProductUnit, type PublicCatalogProduct } from "../lib/public-catalog-api";
 import { usePublicCatalog } from "../hooks/usePublicCatalog";
 import { copyToClipboard } from "../lib/clipboard";
 import { formatNumber, formatRupiah } from "../lib/format";
@@ -23,6 +26,8 @@ export default function CatalogPage() {
   const { lines, unavailable, getQuantity, addProduct, increase, decrease, itemCount, subtotal } =
     useCatalogCart(slug ?? "", products);
   const [toast, setToast] = useState<CatalogToast | null>(null);
+  const [choosing, setChoosing] = useState<PublicCatalogProduct | null>(null);
+  const closeChooser = useCallback(() => setChoosing(null), []);
 
   useEffect(() => {
     if (!toast) return;
@@ -127,9 +132,11 @@ export default function CatalogPage() {
                   key={product.id}
                   product={product}
                   quantity={getQuantity(product.id)}
-                  onAdd={addProduct}
+                  onAdd={(item) => addProduct(item)}
                   onIncrease={increase}
                   onDecrease={decrease}
+                  hasModifiers={catalogProductGroups(product).length > 0}
+                  onChoose={setChoosing}
                 />
               ))}
             </div>
@@ -188,6 +195,26 @@ export default function CatalogPage() {
             </Link>
           </div>
         </div>
+      )}
+
+      {choosing && (
+        <ModifierPicker
+          key={choosing.id}
+          variant="buyer"
+          productName={choosing.name}
+          basePrice={choosing.price}
+          unit={catalogProductUnit(choosing)}
+          groups={catalogProductGroups(choosing)}
+          initialQty={1}
+          maxQty={CATALOG_MAX_QTY}
+          submitLabel="Tambah ke Keranjang"
+          onClose={closeChooser}
+          onSubmit={(modifiers, qty) => {
+            addProduct(choosing, modifiers, qty);
+            setChoosing(null);
+            setToast({ tone: "success", message: `${choosing.name} ditambahkan ke keranjang.` });
+          }}
+        />
       )}
 
       {toast && <Toast tone={toast.tone} message={toast.message} />}

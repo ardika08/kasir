@@ -58,6 +58,8 @@ function catalogItemName(item: SyncQueueItem): string {
       return asString(asRecord(payload.product ?? payload).name) || "Produk";
     case "stock_movement":
       return asString(payload.productName) || "Pergerakan stok";
+    case "modifier_group_upsert":
+      return asString(asRecord(payload.group ?? payload).name) || "Grup topping";
     default:
       return asString(payload.name) || asString(payload.abbreviation) || syncDataTypeLabel(item.type);
   }
@@ -87,6 +89,9 @@ function itemTitle(item: SyncQueueItem): string {
   if (item.type === "supplier_delete") {
     return `Hapus supplier ${catalogItemName(item)}`;
   }
+  if (item.type === "modifier_group_delete") {
+    return `Hapus grup topping ${catalogItemName(item)}`;
+  }
   return catalogItemName(item);
 }
 
@@ -113,6 +118,10 @@ function itemSubtitle(item: SyncQueueItem): string {
       return "Simpan data supplier";
     case "supplier_delete":
       return "Hapus supplier";
+    case "modifier_group_upsert":
+      return "Simpan grup topping";
+    case "modifier_group_delete":
+      return "Hapus grup topping";
     case "stock_movement": {
       const quantity = Number(payload.quantity) || 0;
       const kind =

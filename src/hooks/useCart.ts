@@ -1,19 +1,23 @@
 import { useEffect, useState } from "react";
+import type { SelectedModifier } from "../data/modifiers";
 import type { Product } from "../data/mock";
 import {
   calculateOrderDiscountAmount,
   cartDiscountTotal,
   cartItemCount,
+  cartLineKey,
   cartSubtotal,
   cartTotal,
   loadCartState,
   lineGross,
   normalizeQty,
+  productQtyInLines,
   qtyDecreaseStep,
   saveCart,
   type CartLine,
   type LineDiscount,
 } from "../lib/cart";
+import { lineKeyFor } from "../lib/modifiers";
 
 function clampLineDiscount(line: CartLine): CartLine {
   if (!line.discount) return line;
@@ -32,6 +36,18 @@ function clampLineDiscount(line: CartLine): CartLine {
   };
 }
 
+function withModifiers(line: CartLine, modifiers: SelectedModifier[] | undefined): CartLine {
+  if (modifiers && modifiers.length > 0) return { ...line, modifiers };
+  const { modifiers: _drop, ...rest } = line;
+  void _drop;
+  return rest;
+}
+
+/**
+ * Keranjang kasir. Identitas baris = produk + tanda tangan pilihan (lineKey);
+ * produk tanpa pilihan memakai id produk saja sehingga perilaku lama tetap.
+ * Stok selalu dicek terhadap total qty semua baris produk yang sama.
+ */
 export function useCart(products: Product[]) {
   const [initial] = useState(() => loadCartState(products));
   const [lines, setLines] = useState<CartLine[]>(initial.lines);
@@ -58,55 +74,65 @@ export function useCart(products: Product[]) {
     });
   }, [lines]);
 
-  const getQuantity = (productId: string) =>
-    lines.find((line) => line.product.id === productId)?.qty ?? 0;
+  /** Total qty produk di semua baris (badge kartu & cek stok). */
+  const getQuantity = (productId: string) => productQtyInLines(lines, productId);
 
-  /** Tambah produk; `amount` > 1 dari pengali pencarian (mis. "24*kopi"). Dibatasi stok. */
-  const addProduct = (product: Product, amount = 1) => {
+  const getLine = (lineKey: string) => lines.find((line) => cartLineKey(line) === lineKey);
+
+  /**
+   * Tambah produk; `amount` > 1 dari pengali pencarian (mis. "24*kopi") atau
+   * stepper panel pilihan. Kombinasi pilihan sama digabung. Dibatasi stok.
+   */
+  const addProduct = (product: Product, amount = 1, modifiers?: SelectedModifier[]) => {
     if (product.stock <= 0) return;
     const step = normalizeQty(amount, product.unit);
     if (step <= 0) return;
+    const key = lineKeyFor(product.id, modifiers);
 
     setLines((current) => {
-      const existing = current.find((line) => line.product.id === product.id);
+      const room = product.stock - productQtyInLines(current, product.id);
+      if (room <= 0) return current;
+      const added = normalizeQty(Math.min(step, room), product.unit);
+      if (added <= 0) return current;
+      const existing = current.find((line) => cartLineKey(line) === key);
 
       if (!existing) {
-        return [...current, { product, qty: Math.min(step, product.stock) }];
-      }
-
-      if (existing.qty >= product.stock) {
-        return current;
+        return [...current, withModifiers({ product, qty: added }, modifiers)];
       }
 
       return current.map((line) =>
-        line.product.id === product.id
-          ? clampLineDiscount({ ...line, qty: Math.min(line.qty + step, product.stock) })
+        cartLineKey(line) === key
+          ? clampLineDiscount({ ...line, qty: normalizeQty(line.qty + added, product.unit) })
           : line,
       );
     });
   };
 
   /** Set qty langsung dari input; 0 atau kosong tidak menghapus (pakai tombol hapus). */
-  const setQuantity = (productId: string, qty: number) => {
+  const setQuantity = (lineKey: string, qty: number) => {
     setLines((current) =>
       current.map((line) => {
-        if (line.product.id !== productId) return line;
+        if (cartLineKey(line) !== lineKey) return line;
         const next = normalizeQty(qty, line.product.unit);
         if (next <= 0) return line;
-        return clampLineDiscount({ ...line, qty: Math.min(next, line.product.stock) });
+        const max = line.product.stock - productQtyInLines(current, line.product.id, lineKey);
+        return clampLineDiscount({ ...line, qty: Math.max(0, Math.min(next, max)) || line.qty });
       }),
     );
   };
 
-  const increaseQuantity = (productId: string) => {
-    const target = lines.find((line) => line.product.id === productId);
-    const willClamp = Boolean(target && target.qty < target.product.stock && target.qty + 1 > target.product.stock);
+  const increaseQuantity = (lineKey: string) => {
+    const target = getLine(lineKey);
+    const total = target ? productQtyInLines(lines, target.product.id) : 0;
+    const willClamp = Boolean(target && total < target.product.stock && total + 1 > target.product.stock);
     setLines((current) =>
       current.map((line) => {
-        if (line.product.id !== productId) return line;
-        if (line.qty >= line.product.stock) return line;
+        if (cartLineKey(line) !== lineKey) return line;
+        const others = productQtyInLines(current, line.product.id, lineKey);
+        const max = line.product.stock - others;
+        if (line.qty >= max) return line;
         // Qty pecahan (mis. 23,5 kg dari stok 24) tidak boleh lewat stok saat +1.
-        const next = Math.min(normalizeQty(line.qty + 1, line.product.unit), line.product.stock);
+        const next = Math.min(normalizeQty(line.qty + 1, line.product.unit), max);
         return clampLineDiscount({ ...line, qty: next });
       }),
     );
@@ -115,10 +141,10 @@ export function useCart(products: Product[]) {
       : null;
   };
 
-  const decreaseQuantity = (productId: string) => {
+  const decreaseQuantity = (lineKey: string) => {
     setLines((current) =>
       current.flatMap((line) => {
-        if (line.product.id !== productId) return [line];
+        if (cartLineKey(line) !== lineKey) return [line];
         // Satuan pecahan turun 0,5 saat qty ≤ 1; baris baru dihapus bila hasilnya ≤ 0.
         const step = qtyDecreaseStep(line.qty, line.product.unit);
         const next = normalizeQty(line.qty - step, line.product.unit);
@@ -128,8 +154,43 @@ export function useCart(products: Product[]) {
     );
   };
 
-  const removeLine = (productId: string) => {
-    setLines((current) => current.filter((line) => line.product.id !== productId));
+  const removeLine = (lineKey: string) => {
+    setLines((current) => current.filter((line) => cartLineKey(line) !== lineKey));
+  };
+
+  /**
+   * Ubah pilihan & qty satu baris. Bila hasilnya sama dengan baris lain, keduanya
+   * digabung (qty dijumlah, diskon baris tujuan dipertahankan).
+   */
+  const updateLineModifiers = (lineKey: string, modifiers: SelectedModifier[], qty: number) => {
+    setLines((current) => {
+      const index = current.findIndex((line) => cartLineKey(line) === lineKey);
+      if (index === -1) return current;
+      const line = current[index];
+      const nextKey = lineKeyFor(line.product.id, modifiers);
+      const max = line.product.stock - productQtyInLines(current, line.product.id, lineKey);
+      const nextQty = normalizeQty(Math.min(qty, Math.max(0, max)), line.product.unit);
+      if (nextQty <= 0) return current;
+
+      if (nextKey !== lineKey) {
+        const targetIndex = current.findIndex((candidate) => cartLineKey(candidate) === nextKey);
+        if (targetIndex !== -1) {
+          return current.flatMap((candidate, position) => {
+            if (position === index) return [];
+            if (position !== targetIndex) return [candidate];
+            return [
+              clampLineDiscount({
+                ...candidate,
+                qty: normalizeQty(candidate.qty + nextQty, candidate.product.unit),
+              }),
+            ];
+          });
+        }
+      }
+
+      const next = clampLineDiscount(withModifiers({ ...line, qty: nextQty }, modifiers));
+      return current.map((candidate, position) => (position === index ? next : candidate));
+    });
   };
 
   /** Pulihkan seluruh isi keranjang (dipakai untuk undo kosongkan / hapus baris). */
@@ -138,12 +199,14 @@ export function useCart(products: Product[]) {
     setOrderDiscount(nextOrderDiscount);
   };
 
-  const setLineDiscount = (productId: string, discount: LineDiscount | null) => {
+  const setLineDiscount = (lineKey: string, discount: LineDiscount | null) => {
     setLines((current) =>
       current.map((line) => {
-        if (line.product.id !== productId) return line;
+        if (cartLineKey(line) !== lineKey) return line;
         if (!discount) {
-          return { product: line.product, qty: line.qty };
+          const { discount: _drop, ...rest } = line;
+          void _drop;
+          return rest;
         }
         return { ...line, discount };
       }),
@@ -163,11 +226,13 @@ export function useCart(products: Product[]) {
   return {
     lines,
     getQuantity,
+    getLine,
     addProduct,
     increaseQuantity,
     decreaseQuantity,
     setQuantity,
     removeLine,
+    updateLineModifiers,
     restoreCart,
     setLineDiscount,
     clearCart,

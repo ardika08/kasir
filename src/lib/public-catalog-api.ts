@@ -1,4 +1,4 @@
-import { apiRequest } from "./api";
+import { apiRequest, type ApiItemModifier } from "./api";
 
 export type OrderStatus = "new" | "processing" | "completed" | "cancelled";
 
@@ -24,6 +24,24 @@ export type PublicCatalogProduct = {
   description: string | null;
   is_featured: boolean;
   sort_order: number;
+  /** Grup pilihan produk (field publik). Tidak ada di server lama. */
+  modifier_groups?: PublicModifierGroup[];
+};
+
+export type PublicModifierGroup = {
+  id: string;
+  name: string;
+  min_select: number;
+  max_select: number;
+  /** Urutan grup pada produk ini. */
+  sort_order: number;
+  options: Array<{
+    id: string;
+    name: string;
+    price: number;
+    is_available: boolean;
+    sort_order: number;
+  }>;
 };
 
 export type PublicCatalogResponse = {
@@ -43,9 +61,13 @@ export type ApiOrderItem = {
   sku: string | null;
   unit: string | null;
   image_url: string | null;
+  /** Harga efektif per unit (harga dasar + pilihan). */
   price: number;
   qty: number;
   subtotal: number;
+  base_unit_price?: number | null;
+  modifiers?: ApiItemModifier[];
+  modifiers_total?: number;
 };
 
 export type ApiOrder = {
@@ -86,7 +108,7 @@ export type PublicOrderInput = {
   buyer_phone: string;
   notes?: string | null;
   source?: "catalog" | "whatsapp";
-  items: Array<{ product_id: string; qty: number }>;
+  items: Array<{ product_id: string; qty: number; modifiers?: Array<{ option_id: string }> }>;
 };
 
 export type PublicOrderResponse = {
@@ -175,9 +197,13 @@ export function catalogProductUnit(product: PublicCatalogProduct): string {
   return (product.unit_abbreviation || product.unit_name || "pcs").trim();
 }
 
-/** Subtotal satu baris mengikuti pembulatan server (Rupiah bulat). */
-export function catalogLineSubtotal(product: PublicCatalogProduct, qty: number): number {
-  return Math.round(product.price * qty);
+/** Subtotal satu baris mengikuti pembulatan server (Rupiah bulat): (dasar + pilihan) × qty. */
+export function catalogLineSubtotal(
+  product: PublicCatalogProduct,
+  qty: number,
+  modifiersTotal = 0,
+): number {
+  return Math.round((product.price + modifiersTotal) * qty);
 }
 
 const INDONESIAN_PHONE_PATTERN = /^(\+62|62|0)8[1-9][0-9]{6,11}$/;
