@@ -102,14 +102,25 @@ class PublicOrderModifierTest extends TestCase
 
         $response->assertCreated()
             ->assertJsonPath('data.total', 60_000)
-            ->assertJsonPath('data.items.0.price', 21_000)
-            ->assertJsonPath('data.items.0.base_unit_price', 18_000)
-            ->assertJsonPath('data.items.0.modifiers_total', 3_000)
-            ->assertJsonPath('data.items.0.subtotal', 42_000)
-            ->assertJsonPath('data.items.0.modifiers.0.option_name', 'Less Sugar')
-            ->assertJsonPath('data.items.0.modifiers.1.option_name', 'Extra Shot')
-            ->assertJsonPath('data.items.0.modifiers.1.price', 3000)
-            ->assertJsonPath('data.items.1.subtotal', 18_000);
+            ->assertJsonCount(2, 'data.items');
+
+        // Jangan bergantung pada indeks array: urutan baris item ditentukan
+        // ORDER BY created_at, id (bukan urutan input), jadi cari per subtotal.
+        $items = collect($response->json('data.items'));
+        $withModifiers = $items->firstWhere('subtotal', 42_000);
+        $plain = $items->firstWhere('subtotal', 18_000);
+
+        $this->assertNotNull($withModifiers);
+        $this->assertSame(21_000, $withModifiers['price']);
+        $this->assertSame(18_000, $withModifiers['base_unit_price']);
+        $this->assertSame(3_000, $withModifiers['modifiers_total']);
+        $this->assertSame('Less Sugar', $withModifiers['modifiers'][0]['option_name']);
+        $this->assertSame('Extra Shot', $withModifiers['modifiers'][1]['option_name']);
+        $this->assertSame(3000, $withModifiers['modifiers'][1]['price']);
+
+        $this->assertNotNull($plain);
+        $this->assertSame(18_000, $plain['price']);
+        $this->assertSame(18_000, $plain['subtotal']);
 
         $item = OrderItem::query()->where('subtotal', 42_000)->firstOrFail();
         $this->assertSame('Extra Shot', $item->modifiers[1]['option_name']);

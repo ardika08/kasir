@@ -38,7 +38,11 @@ class Order extends Model
 
     public function items(): HasMany
     {
-        return $this->hasMany(OrderItem::class);
+        // Primary key UUID di MySQL/MariaDB tidak menjamin urutan baris; orderBy
+        // eksplisit menjaga urutan item konsisten di API, struk, dan pesan WA.
+        return $this->hasMany(OrderItem::class)
+            ->orderBy('created_at')
+            ->orderBy('id');
     }
 
     public function transaction(): BelongsTo
