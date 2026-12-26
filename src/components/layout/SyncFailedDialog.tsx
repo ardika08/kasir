@@ -11,10 +11,13 @@ import {
   type SyncErrorSubject,
 } from "../../lib/sync-errors";
 import {
+  computeQueueHolds,
   failedModifierGroupIndex,
-  modifierGroupHoldFor,
+  hasNewerModifierGroupUpsert,
+  modifierGroupIdOf,
   removeSyncItem,
   updateSyncItem,
+  type QueueHold,
   type SyncQueueItem,
 } from "../../lib/sync-queue";
 import { triggerSync } from "../../lib/sync-engine";
@@ -145,16 +148,29 @@ function itemSubtitle(item: SyncQueueItem): string {
 
 export default function SyncFailedDialog({ onClose }: SyncFailedDialogProps) {
   const { failedItems, pendingItems, items } = useSyncQueue();
-  // Transaksi/Open Bill yang ditahan karena memakai grup topping yang gagal disimpan.
+  // Transaksi/Open Bill yang ditahan karena memakai grup topping yang gagal disimpan
+  // (termasuk item sesudahnya untuk Open Bill yang sama, FIFO).
   const failedGroups = failedModifierGroupIndex(items);
+  const holds = computeQueueHolds(pendingItems, failedGroups);
   const heldItems = pendingItems
-    .map((item) => ({ item, hold: modifierGroupHoldFor(item, failedGroups) }))
-    .filter((entry): entry is { item: SyncQueueItem; hold: NonNullable<typeof entry.hold> } => entry.hold !== null);
+    .map((item) => ({ item, hold: holds.get(item.id) }))
+    .filter((entry): entry is { item: SyncQueueItem; hold: QueueHold } => entry.hold !== undefined);
   const heldCountForGroup = (item: SyncQueueItem): number => {
     if (item.type !== "modifier_group_upsert") return 0;
-    const groupId = (item.payload?.group as { id?: unknown } | undefined)?.id;
-    return heldItems.filter((entry) => entry.hold.groupId === groupId).length;
+    const groupId = modifierGroupIdOf(item);
+    if (!groupId) return 0;
+    return heldItems.filter(({ hold }) => hold.failure?.groupId === groupId).length;
   };
+  const hasNewerGroupVersion = (item: SyncQueueItem): boolean =>
+    hasNewerModifierGroupUpsert(items, item);
+  const groupHasNewerVersion = (groupId: string): boolean =>
+    items.some(
+      (item) =>
+        item.type === "modifier_group_upsert" &&
+        item.status === "failed" &&
+        modifierGroupIdOf(item) === groupId &&
+        hasNewerModifierGroupUpsert(items, item),
+    );
   const dialogRef = useFocusTrap<HTMLDivElement>();
   const closeRef = useRef<HTMLButtonElement>(null);
   const [deleteTarget, setDeleteTarget] = useState<SyncQueueItem | null>(null);
@@ -193,14 +209,17 @@ export default function SyncFailedDialog({ onClose }: SyncFailedDialogProps) {
     triggerSync();
   };
 
+  const deleteHeldCount = deleteTarget ? heldCountForGroup(deleteTarget) : 0;
   const deleteMessage = deleteTarget
-    ? deleteTarget.type === "open_bill_upsert" || deleteTarget.type === "open_bill_delete"
-      ? `${itemTitle(deleteTarget)} akan dihapus dari antrean dan tidak dikirim ke cloud. Perubahan Open Bill di perangkat ini tidak lagi disinkronkan.`
-      : deleteTarget.type === "transaction"
-        ? `Transaksi ${payloadNumber(deleteTarget)} akan dihapus dari antrean dan tidak dikirim ke cloud. Stok yang sudah terpotong di perangkat tidak dikembalikan.`
-        : deleteTarget.type === "stock_movement"
-          ? `${itemTitle(deleteTarget)} akan dihapus dari antrean dan tidak dikirim ke cloud. Perubahan stok di perangkat ini tidak dikembalikan otomatis.`
-          : `${itemTitle(deleteTarget)} akan dihapus dari antrean dan tidak dikirim ke cloud. Perubahan ${syncDataTypeLabel(deleteTarget.type).toLowerCase()} di perangkat ini tidak lagi disinkronkan.`
+    ? deleteTarget.type === "modifier_group_upsert" && deleteHeldCount > 0
+      ? `${itemTitle(deleteTarget)} akan dihapus dari antrean dan tidak dikirim ke cloud. ${formatNumber(deleteHeldCount)} transaksi/Open Bill memakai grup ini dan akan ditolak server bila grup tidak disimpan. Penjualan itu tidak akan masuk cloud.`
+      : deleteTarget.type === "open_bill_upsert" || deleteTarget.type === "open_bill_delete"
+        ? `${itemTitle(deleteTarget)} akan dihapus dari antrean dan tidak dikirim ke cloud. Perubahan Open Bill di perangkat ini tidak lagi disinkronkan.`
+        : deleteTarget.type === "transaction"
+          ? `Transaksi ${payloadNumber(deleteTarget)} akan dihapus dari antrean dan tidak dikirim ke cloud. Stok yang sudah terpotong di perangkat tidak dikembalikan.`
+          : deleteTarget.type === "stock_movement"
+            ? `${itemTitle(deleteTarget)} akan dihapus dari antrean dan tidak dikirim ke cloud. Perubahan stok di perangkat ini tidak dikembalikan otomatis.`
+            : `${itemTitle(deleteTarget)} akan dihapus dari antrean dan tidak dikirim ke cloud. Perubahan ${syncDataTypeLabel(deleteTarget.type).toLowerCase()} di perangkat ini tidak lagi disinkronkan.`
     : "";
 
   return (
@@ -281,18 +300,27 @@ export default function SyncFailedDialog({ onClose }: SyncFailedDialogProps) {
                     {heldCountForGroup(item) > 0 && (
                       <p className="mt-1 text-[13px] font-semibold leading-relaxed text-warning">
                         {formatNumber(heldCountForGroup(item))} transaksi/Open Bill memakai grup ini dan ditahan
-                        sampai grup berhasil disimpan atau dihapus dari antrean.
+                        sampai {hasNewerGroupVersion(item) ? "versi barunya" : "grup"} berhasil disimpan atau
+                        dihapus dari antrean.
+                      </p>
+                    )}
+                    {hasNewerGroupVersion(item) && (
+                      <p className="mt-1 text-[13px] leading-relaxed text-muted">
+                        Ada versi grup yang lebih baru di antrean dan akan dikirim otomatis. Versi lama ini
+                        tidak perlu dikirim ulang.
                       </p>
                     )}
                     <div className="mt-3 flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleRetry(item.id)}
-                        className="inline-flex h-11 items-center gap-1.5 rounded-[6px] border border-line px-3.5 text-[14px] font-semibold text-foreground transition-colors hover:bg-surface-muted"
-                      >
-                        <RotateCcw className="size-4" aria-hidden />
-                        Kirim ulang
-                      </button>
+                      {!hasNewerGroupVersion(item) && (
+                        <button
+                          type="button"
+                          onClick={() => handleRetry(item.id)}
+                          className="inline-flex h-11 items-center gap-1.5 rounded-[6px] border border-line px-3.5 text-[14px] font-semibold text-foreground transition-colors hover:bg-surface-muted"
+                        >
+                          <RotateCcw className="size-4" aria-hidden />
+                          Kirim ulang
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => setDeleteTarget(item)}
@@ -323,11 +351,21 @@ export default function SyncFailedDialog({ onClose }: SyncFailedDialogProps) {
                           </p>
                         )}
                       </div>
-                      <p className="mt-1 text-[13px] leading-relaxed text-warning">
-                        Transaksi ini memakai grup topping {hold.groupName} yang gagal disimpan
-                        {hold.reason ? `: ${translateSyncError(hold.reason, "grup pilihan")}` : "."} Kirim ulang
-                        atau hapus grup itu dari antrean; setelahnya transaksi terkirim otomatis.
-                      </p>
+                      {hold.kind === "bill" ? (
+                        <p className="mt-1 text-[13px] leading-relaxed text-warning">
+                          Menunggu Open Bill {hold.billLabel} terkirim lebih dulu.
+                        </p>
+                      ) : (
+                        <p className="mt-1 text-[13px] leading-relaxed text-warning">
+                          Transaksi/Open Bill ini memakai grup topping {hold.failure.groupName} yang gagal disimpan
+                          {hold.failure.reason
+                            ? `: ${translateSyncError(hold.failure.reason, "grup pilihan")}`
+                            : "."}{" "}
+                          {groupHasNewerVersion(hold.failure.groupId)
+                            ? "Ada versi grup yang lebih baru di antrean dan akan dikirim otomatis; atau hapus grup itu dari antrean. Setelahnya transaksi/Open Bill terkirim otomatis."
+                            : "Kirim ulang atau hapus grup itu dari antrean; setelahnya transaksi/Open Bill terkirim otomatis."}
+                        </p>
+                      )}
                     </li>
                   ))}
                 </ul>

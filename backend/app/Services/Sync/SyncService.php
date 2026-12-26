@@ -229,6 +229,9 @@ class SyncService
                 }
 
                 try {
+                    if ($groupModels[$index] === null) {
+                        continue;
+                    }
                     // Mode longgar: produk toko ini yang sudah dihapus dilewati agar antrean tidak macet.
                     if ($this->modifierGroups->syncProductsForGroup($groupModels[$index], $payload['product_ids'], true)
                         && $results['modifier_groups'][$index]['status'] === 'existing') {
@@ -1077,8 +1080,12 @@ class SyncService
     /**
      * Grup pilihan dari perangkat (tanpa product_ids; diterapkan setelah produk).
      *
+     * Payload hanya `id` + `sort_order` (tanpa name/options/min/max/product_ids) adalah
+     * upsert khusus urutan: hanya mengubah sort_order grup yang masih aktif. Grup yang
+     * tidak ada / sudah dihapus dibalas `missing` tanpa dibuat atau dipulihkan.
+     *
      * @param  array<string, mixed>  $payload
-     * @return array{0: array{id: string, status: string}, 1: ModifierGroup}
+     * @return array{0: array{id: string, status: string}, 1: ?ModifierGroup}
      */
     private function pushModifierGroup(string $storeId, array $payload): array
     {
@@ -1088,6 +1095,34 @@ class SyncService
         if ($existing !== null && $existing->store_id !== $storeId) {
             throw ValidationException::withMessages([
                 'id' => 'ID grup pilihan sudah digunakan.',
+            ]);
+        }
+
+        $orderOnly = ! array_key_exists('name', $payload)
+            && ! array_key_exists('options', $payload)
+            && ! array_key_exists('min_select', $payload)
+            && ! array_key_exists('max_select', $payload)
+            && ! array_key_exists('product_ids', $payload);
+
+        if ($orderOnly) {
+            if ($existing === null || $existing->trashed()) {
+                return [['id' => $id, 'status' => 'missing'], null];
+            }
+
+            $result = $this->modifierGroups->save($storeId, $existing, [
+                'sort_order' => $payload['sort_order'] ?? null,
+            ]);
+
+            return [[
+                'id' => $id,
+                'status' => $result['changed'] ? 'updated' : 'existing',
+            ], $result['group']];
+        }
+
+        // Nama tetap wajib saat membuat grup baru; untuk grup lama nama boleh absen.
+        if ($existing === null && ! array_key_exists('name', $payload)) {
+            throw ValidationException::withMessages([
+                'name' => 'Nama grup pilihan wajib diisi.',
             ]);
         }
 

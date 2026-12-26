@@ -235,7 +235,8 @@ class SyncPushRequest extends FormRequest
 
             'modifier_groups' => ['nullable', 'array', 'max:100'],
             'modifier_groups.*.id' => ['required', 'uuid'],
-            'modifier_groups.*.name' => ['required', 'string', 'max:'.ModifierGroup::MAX_NAME_LENGTH],
+            // Opsional untuk upsert khusus urutan (hanya id + sort_order); wajib saat grup baru dibuat.
+            'modifier_groups.*.name' => ['sometimes', 'required', 'string', 'max:'.ModifierGroup::MAX_NAME_LENGTH],
             ...StoreModifierGroupRequest::sharedRules('modifier_groups.*.', true),
 
             'stock_movements' => ['nullable', 'array', 'max:200'],

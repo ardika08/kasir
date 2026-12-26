@@ -173,7 +173,7 @@ export default function ModifierPicker({
     const effective = new Set(selected);
     const base = validateSelection(groups, effective, productName);
     // Snapshot lama di grup yang sama ikut dihitung sebagai pilihan.
-    return base.filter((issue) => {
+    const filtered = base.filter((issue) => {
       const extra = orphanCounts.get(issue.groupId) ?? 0;
       if (extra === 0) return true;
       const group = groups.find((candidate) => candidate.id === issue.groupId);
@@ -184,17 +184,17 @@ export default function ModifierPicker({
     // Snapshot lama + pilihan baru melebihi batas grup (mis. grup pilih-1).
     for (const group of groups) {
       const extra = orphanCounts.get(group.id) ?? 0;
-      if (extra === 0 || base.some((issue) => issue.groupId === group.id)) continue;
+      if (extra === 0 || filtered.some((issue) => issue.groupId === group.id)) continue;
       const count = group.options.filter((option) => selected.has(option.id)).length + extra;
       if (count > effectiveMax(group)) {
-        base.push({
+        filtered.push({
           groupId: group.id,
           kind: "max",
           message: `Pilihan "${group.name}" maksimal ${effectiveMax(group)}. Lepas pilihan sebelumnya.`,
         });
       }
     }
-    return base;
+    return filtered;
   }, [groups, selected, productName, orphanCounts]);
 
   const selection = useMemo(() => [...buildSelection(groups, selected), ...orphans], [groups, selected, orphans]);
@@ -391,12 +391,23 @@ export default function ModifierPicker({
   };
 
   /* ---------- scanner USB / ketikan beruntun ---------- */
-  const keyTiming = useRef({ last: 0, burstUntil: 0 });
-  const pendingDigit = useRef<number | null>(null);
+  const keyTiming = useRef({ last: 0, burstUntil: 0, fastRun: 0 });
+  const pendingDigit = useRef<{ timer: number; run: () => void } | null>(null);
   const scanHintTimer = useRef<number | null>(null);
+  const cancelPendingDigit = () => {
+    if (pendingDigit.current !== null) {
+      window.clearTimeout(pendingDigit.current.timer);
+      pendingDigit.current = null;
+    }
+  };
+  const showScanHint = () => {
+    setScanHint(true);
+    if (scanHintTimer.current !== null) window.clearTimeout(scanHintTimer.current);
+    scanHintTimer.current = window.setTimeout(() => setScanHint(false), 4000);
+  };
   useEffect(
     () => () => {
-      if (pendingDigit.current !== null) window.clearTimeout(pendingDigit.current);
+      if (pendingDigit.current !== null) window.clearTimeout(pendingDigit.current.timer);
       if (scanHintTimer.current !== null) window.clearTimeout(scanHintTimer.current);
     },
     [],
@@ -406,33 +417,70 @@ export default function ModifierPicker({
    * Scanner barcode mengetik digit + Enter sangat cepat (< 40 ms per tombol). Saat panel
    * terbuka, ketikan seperti itu tidak boleh mengubah pilihan atau menekan tombol utama
    * (menambah barang yang salah); tampilkan petunjuk agar kasir menyelesaikan pilihan.
+   * Kolom qty dikecualikan dari reset burst agar ketikan cepat manusia tetap terbaca;
+   * hanya rangkaian ≥ 6 karakter cepat yang diakhiri Enter (≤ 150 ms) yang dianggap scan.
    */
   const handleKeyCapture = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key.length !== 1 && event.key !== "Enter") return;
-    const now = performance.now();
-    const timing = keyTiming.current;
-    const gap = now - timing.last;
-    timing.last = now;
-    if (gap < BURST_GAP_MS) {
-      timing.burstUntil = now + BURST_HOLD_MS;
-      if (pendingDigit.current !== null) {
-        window.clearTimeout(pendingDigit.current);
-        pendingDigit.current = null;
-      }
-      // Karakter pertama burst yang sempat masuk ke kolom qty dibatalkan.
-      setQtyDraft(formatNumber(qty, decimal ? 2 : 0));
-      setScanHint(true);
-      if (scanHintTimer.current !== null) window.clearTimeout(scanHintTimer.current);
-      scanHintTimer.current = window.setTimeout(() => setScanHint(false), 4000);
-    }
-    if (now < timing.burstUntil) {
+    const isEnter = event.key === "Enter";
+    // Tombol ditahan (auto-repeat) tidak memilih opsi berulang / menambah berkali-kali.
+    if (event.repeat && (/^[0-9]$/.test(event.key) || isEnter)) {
       event.preventDefault();
       event.stopPropagation();
       return;
     }
-    // Tombol ditahan (auto-repeat) tidak memilih opsi berulang / menambah berkali-kali.
-    if (event.repeat && (/^[0-9]$/.test(event.key) || event.key === "Enter")) {
+    const target = event.target as HTMLElement | null;
+    const inQty = target?.dataset?.qtyInput !== undefined;
+    const now = performance.now();
+    const timing = keyTiming.current;
+    const gap = now - timing.last;
+
+    if (isEnter) {
+      const scannerBurst = gap <= BURST_HOLD_MS && timing.fastRun >= 6;
+      timing.last = now;
+      timing.fastRun = 0;
+      if (scannerBurst) {
+        timing.burstUntil = now + BURST_HOLD_MS;
+        cancelPendingDigit();
+        if (inQty) setQtyDraft(formatNumber(qty, decimal ? 2 : 0));
+        showScanHint();
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      // Enter setelah digit opsi tertunda: eksekusi digitnya, jangan dibatalkan diam-diam.
+      if (pendingDigit.current !== null) {
+        const pending = pendingDigit.current;
+        pendingDigit.current = null;
+        window.clearTimeout(pending.timer);
+        pending.run();
+        // Jangan submit memakai pilihan yang belum terbarui.
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      timing.burstUntil = 0;
+      return;
+    }
+
+    const fast = gap < BURST_GAP_MS;
+    timing.fastRun = fast ? timing.fastRun + 1 : 1;
+    timing.last = now;
+
+    if (inQty) {
+      // Kolom qty: ketikan cepat manusia tetap masuk; burst scanner baru dikenali saat Enter.
+      return;
+    }
+
+    if (fast) {
+      timing.burstUntil = now + BURST_HOLD_MS;
+      cancelPendingDigit();
+      // Karakter pertama burst yang sempat masuk ke kolom qty dibatalkan.
+      setQtyDraft(formatNumber(qty, decimal ? 2 : 0));
+      showScanHint();
+    }
+    if (now < timing.burstUntil) {
       event.preventDefault();
       event.stopPropagation();
     }
@@ -460,15 +508,20 @@ export default function ModifierPicker({
         event.preventDefault();
         // Ditunda sebentar: bila tombol berikutnya datang < 40 ms (scanner), dibatalkan.
         const pressedAt = keyTiming.current.last;
-        if (pendingDigit.current !== null) window.clearTimeout(pendingDigit.current);
-        pendingDigit.current = window.setTimeout(() => {
-          pendingDigit.current = null;
-          if (keyTiming.current.last !== pressedAt) return;
+        cancelPendingDigit();
+        const run = () => {
           toggleOption(group, option.id);
           container
             ?.querySelector<HTMLInputElement>(`input[data-option="${option.id}"]`)
             ?.focus();
+        };
+        const timer = window.setTimeout(() => {
+          if (pendingDigit.current?.timer !== timer) return;
+          pendingDigit.current = null;
+          if (keyTiming.current.last !== pressedAt) return;
+          run();
         }, BURST_GAP_MS + 10);
+        pendingDigit.current = { timer, run };
       }
     }
   };

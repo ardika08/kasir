@@ -129,7 +129,8 @@ export type ApiItemModifier = {
 
 export type SyncPushModifierGroup = {
   id: string;
-  name: string;
+  /** Wajib untuk upsert penuh grup baru; absen = upsert khusus urutan. */
+  name?: string;
   /** Absen = tidak diubah (upsert khusus urutan tidak mengirimnya). */
   min_select?: number;
   max_select?: number;
@@ -319,6 +320,8 @@ export type SyncPushResponse = {
     deleted_products?: Array<{ id: string; status: string }>;
     deleted_suppliers?: Array<{ id: string; status: string }>;
     stock_movements?: Array<{ id: string; status: string }>;
+    modifier_groups?: Array<{ id: string; status: string }>;
+    deleted_modifier_groups?: Array<{ id: string; status: string }>;
   };
   meta: {
     server_time: string;

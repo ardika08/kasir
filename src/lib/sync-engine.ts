@@ -54,6 +54,9 @@ import {
   addFailedModifierGroup,
   failedModifierGroupIndex,
   modifierGroupHoldFor,
+  modifierGroupIdOf,
+  queueBillId,
+  removeOlderFailedModifierGroupUpserts,
   removeSyncItem,
   type SyncQueueItem,
 } from "./sync-queue";
@@ -513,10 +516,9 @@ function toBackendModifierGroup(item: SyncQueueItem): SyncPushModifierGroup {
   const id = asString(group.id);
   if (!isUuid(id)) throw new Error("ID grup topping tidak valid.");
   if (payload.orderOnly === true) {
-    // Upsert khusus urutan: field lain absen = server tidak mengubahnya.
+    // Upsert khusus urutan: hanya id + sort_order; server tidak menyentuh nama/opsi.
     return {
       id,
-      name: asString(group.name).trim(),
       sort_order: Math.max(0, Math.round(asNumber(group.sortOrder))),
     };
   }
@@ -731,6 +733,8 @@ function collectPendingCatalogState(): PendingCatalogState {
         if (!id) break;
         state.pendingModifierGroupDeletes.delete(id);
         if (payload.orderOnly === true) {
+          // Urutan gagal tidak ditahan: server boleh mengembalikan urutan resmi.
+          if (item.status === "failed") break;
           // Urutan saja: opsi & keanggotaan tetap boleh diperbarui dari server.
           state.pendingModifierGroupOrders.set(id, Math.max(0, Math.round(asNumber(group.sortOrder))));
           break;
@@ -1012,7 +1016,10 @@ async function pushQueue(): Promise<boolean> {
   // Upsert grup topping yang gagal: transaksi/open bill yang memakai opsinya ditahan.
   // Antrean dikirim berurutan (FIFO), jadi upsert grup selalu terkirim lebih dulu
   // daripada transaksi yang dibuat sesudahnya dalam siklus yang sama.
-  const failedGroups = failedModifierGroupIndex(queue);
+  let failedGroups = failedModifierGroupIndex(queue);
+  // Sekali satu item Open Bill ditahan, semua item sesudahnya untuk bill yang sama
+  // ikut ditahan agar urutan upsert → delete/transaksi tidak terpecah.
+  const heldBillIds = new Set<string>();
 
   for (const item of items) {
     // Request tidak lagi membawa store_id: server memakai toko dari token. Bila akun
@@ -1026,8 +1033,14 @@ async function pushQueue(): Promise<boolean> {
       // Server belum menjalankan migrasi kategori: tunggu, jangan blokir antrean lain.
       continue;
     }
+    const billId = queueBillId(item);
+    if (billId && heldBillIds.has(billId)) {
+      // Tetap pending; SyncFailedDialog menjelaskan keterkaitannya.
+      continue;
+    }
     if (modifierGroupHoldFor(item, failedGroups)) {
       // Tetap pending; SyncFailedDialog menjelaskan keterkaitannya.
+      if (billId) heldBillIds.add(billId);
       continue;
     }
     let request: SyncPushRequest;
@@ -1041,8 +1054,30 @@ async function pushQueue(): Promise<boolean> {
     }
 
     try {
-      await syncPush(request);
+      const response = await syncPush(request);
       assertSameStore(sessionStoreId);
+      if (item.type === "modifier_group_upsert") {
+        const groupId = modifierGroupIdOf(item);
+        const result =
+          (response.data?.modifier_groups ?? []).find((entry) => entry?.id === groupId) ??
+          response.data?.modifier_groups?.[0];
+        if (result?.status === "missing") {
+          // Urutan untuk grup yang sudah dihapus/tidak ada: buang dari antrean dengan aman.
+          removeSyncItem(item.id);
+          pushedAny = true;
+          continue;
+        }
+        removeSyncItem(item.id);
+        const payload = (item.payload ?? {}) as Record<string, unknown>;
+        if (payload.orderOnly !== true && groupId) {
+          if (removeOlderFailedModifierGroupUpserts(groupId, item)) {
+            failedGroups = failedModifierGroupIndex(loadSyncQueue());
+          }
+        }
+        pushedAny = true;
+        backoffMs = INITIAL_BACKOFF_MS;
+        continue;
+      }
       removeSyncItem(item.id);
       if (item.type === "open_bill_upsert") {
         const payload = (item.payload ?? {}) as QueuedPayload;

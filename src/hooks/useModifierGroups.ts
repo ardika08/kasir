@@ -41,14 +41,14 @@ function enqueueGroupUpsert(
 }
 
 /**
- * Upsert khusus urutan (naik/turun): hanya id, nama (wajib di sync push), dan
- * sort_order. Tanpa `options`/`product_ids`/min/max → server tidak mengubahnya,
- * jadi data opsi basi di perangkat ini tidak menimpa perubahan perangkat lain.
+ * Upsert khusus urutan (naik/turun): hanya id dan sort_order. Tanpa `name`,
+ * `options`/`product_ids`/min/max → server hanya mengubah sort_order grup yang
+ * masih ada, tidak menimpa nama/opsi, dan tidak menghidupkan grup yang dihapus.
  */
 function enqueueGroupOrder(group: ModifierGroup): void {
   enqueueSyncItem("modifier_group_upsert", {
     orderOnly: true,
-    group: { id: group.id, name: group.name, sortOrder: group.sortOrder },
+    group: { id: group.id, sortOrder: group.sortOrder },
   });
 }
 

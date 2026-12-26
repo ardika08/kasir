@@ -316,4 +316,78 @@ class SyncModifierTest extends TestCase
             ]],
         ])->assertUnprocessable()->assertJsonValidationErrors(['modifier_groups.0.id']);
     }
+
+    public function test_order_only_sync_updates_sort_without_overwriting_newer_name(): void
+    {
+        $this->authenticate($this->storeId);
+
+        // Perangkat lain mengganti nama grup lebih dulu.
+        $this->patchJson("/api/modifier-groups/{$this->extra->id}", ['name' => 'Topping Baru'])
+            ->assertOk()
+            ->assertJsonPath('data.name', 'Topping Baru');
+
+        // Perangkat basi mengirim urutan saja (tanpa name/options/min/max/product_ids).
+        $this->postJson('/api/sync/push', [
+            'modifier_groups' => [[
+                'id' => $this->extra->id,
+                'sort_order' => 7,
+            ]],
+        ])->assertOk()
+            ->assertJsonPath('data.modifier_groups.0.status', 'updated');
+
+        $fresh = ModifierGroup::with('options')->findOrFail($this->extra->id);
+        $this->assertSame('Topping Baru', $fresh->name);
+        $this->assertSame(7, (int) $fresh->sort_order);
+        $this->assertSame(2, $fresh->options()->count());
+    }
+
+    public function test_order_only_sync_does_not_restore_deleted_group(): void
+    {
+        $this->authenticate($this->storeId);
+
+        $this->deleteJson("/api/modifier-groups/{$this->extra->id}")->assertOk();
+
+        $this->postJson('/api/sync/push', [
+            'modifier_groups' => [[
+                'id' => $this->extra->id,
+                'sort_order' => 1,
+            ]],
+        ])->assertOk()
+            ->assertJsonPath('data.modifier_groups.0.status', 'missing');
+
+        $this->assertSoftDeleted('modifier_groups', ['id' => $this->extra->id]);
+        $this->assertSame(0, ModifierGroup::query()->whereKey($this->extra->id)->count());
+    }
+
+    public function test_order_only_sync_does_not_create_missing_group(): void
+    {
+        $this->authenticate($this->storeId);
+        $groupId = (string) Str::uuid();
+
+        $this->postJson('/api/sync/push', [
+            'modifier_groups' => [[
+                'id' => $groupId,
+                'sort_order' => 2,
+            ]],
+        ])->assertOk()
+            ->assertJsonPath('data.modifier_groups.0.status', 'missing');
+
+        $this->assertDatabaseMissing('modifier_groups', ['id' => $groupId]);
+    }
+
+    public function test_full_sync_without_name_for_new_group_is_rejected(): void
+    {
+        $this->authenticate($this->storeId);
+        $groupId = (string) Str::uuid();
+
+        $this->postJson('/api/sync/push', [
+            'modifier_groups' => [[
+                'id' => $groupId,
+                'options' => [['id' => (string) Str::uuid(), 'name' => 'Sambal', 'price' => 0]],
+            ]],
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors(['modifier_groups.0.name']);
+
+        $this->assertDatabaseMissing('modifier_groups', ['id' => $groupId]);
+    }
 }

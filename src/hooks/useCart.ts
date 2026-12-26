@@ -159,10 +159,6 @@ export function useCart(products: Product[]) {
   };
 
   /**
-   * Ubah pilihan & qty satu baris. Bila hasilnya sama dengan baris lain, keduanya
-   * digabung (qty dijumlah, diskon baris tujuan dipertahankan).
-   */
-  /**
    * Ubah pilihan & qty sebuah baris. Bila hasilnya sama dengan baris lain, qty digabung
    * ke baris tujuan: diskon & harga baris tujuan dipertahankan, diskon baris yang diubah
    * dilepas. Mengembalikan info penggabungan (dari isi keranjang saat dipanggil) agar
