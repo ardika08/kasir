@@ -6,6 +6,8 @@ use App\Models\OpenBill;
 use App\Models\Transaction;
 use App\Services\Catalog\StockService;
 use App\Services\Checkout\CheckoutLineBuilder;
+use App\Services\Checkout\CheckoutService;
+use App\Services\Checkout\ModifierResolver;
 use App\Services\Checkout\PaymentBuilder;
 use App\Services\Checkout\TransactionNumberGenerator;
 use App\Services\Pricing\OrderTotalCalculator;
@@ -53,7 +55,11 @@ class OpenBillService
             }
         }
 
-        $lines = $this->lineBuilder->build($storeId, $data['items']);
+        $lines = $this->lineBuilder->build(
+            $storeId,
+            $data['items'],
+            $data['modifier_mode'] ?? ModifierResolver::MODE_STRICT,
+        );
         $totals = $this->calculator->calculate($lines['calculator_items'], $data['order_discount'] ?? null);
 
         return DB::transaction(function () use ($data, $storeId, $lines, $totals) {
@@ -93,6 +99,7 @@ class OpenBillService
                     'discount_value' => $item['discount_value'],
                     'discount_amount' => $item['discount_amount'],
                     'subtotal' => $item['subtotal'],
+                    ...CheckoutService::extraColumns($lines['item_extras'][$index] ?? null),
                 ]);
             }
 
@@ -115,7 +122,11 @@ class OpenBillService
             ]);
         }
 
-        $lines = $this->lineBuilder->build($storeId, $data['items']);
+        $lines = $this->lineBuilder->build(
+            $storeId,
+            $data['items'],
+            $data['modifier_mode'] ?? ModifierResolver::MODE_STRICT,
+        );
         $totals = $this->calculator->calculate($lines['calculator_items'], $data['order_discount'] ?? null);
 
         return DB::transaction(function () use ($bill, $data, $lines, $totals) {
@@ -165,6 +176,7 @@ class OpenBillService
                     'discount_value' => $item['discount_value'],
                     'discount_amount' => $item['discount_amount'],
                     'subtotal' => $item['subtotal'],
+                    ...CheckoutService::extraColumns($lines['item_extras'][$index] ?? null),
                 ]);
             }
 
@@ -270,6 +282,9 @@ class OpenBillService
                     'discount_value' => $item->discount_value,
                     'discount_amount' => $item->discount_amount,
                     'subtotal' => $item->subtotal,
+                    'base_unit_price' => $item->base_unit_price,
+                    'modifiers' => $item->modifiers,
+                    'modifiers_total' => $item->modifiers_total ?? 0,
                 ]);
 
                 if ($item->product_id !== null) {

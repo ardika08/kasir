@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\Store;
 use App\Services\Catalog\CatalogProductQuery;
 use App\Services\Catalog\OrderNumberGenerator;
+use App\Services\Checkout\ModifierResolver;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +21,7 @@ class PublicOrderController extends Controller
     public function __construct(
         private readonly CatalogProductQuery $catalog,
         private readonly OrderNumberGenerator $numbers,
+        private readonly ModifierResolver $modifiers,
     ) {
     }
 
@@ -60,33 +62,47 @@ class PublicOrderController extends Controller
             }
         }
 
-        $requested = collect($data['items'])->keyBy('product_id');
+        $requestedIds = collect($data['items'])->pluck('product_id')->unique()->values();
         $products = $this->catalog->forStore($store)
-            ->whereIn('products.id', $requested->keys())
+            ->whereIn('products.id', $requestedIds)
             ->get()
             ->keyBy('id');
 
-        if ($products->count() !== $requested->count()) {
+        if ($products->count() !== $requestedIds->count()) {
             throw ValidationException::withMessages([
                 'items' => 'Beberapa produk tidak tersedia di katalog.',
             ]);
         }
 
+        // Endpoint publik: nama & harga opsi SELALU dari server, min/max dan
+        // status habis dicek ketat.
+        $modifiers = $this->modifiers->resolve(
+            $store->id,
+            $data['items'],
+            $products,
+            ModifierResolver::MODE_STRICT,
+        );
+
         $orderItems = [];
         $total = 0;
         $itemCount = 0;
+        $qtyByProduct = [];
 
         foreach ($data['items'] as $index => $line) {
             $product = $products->get($line['product_id']);
             $qty = round((float) $line['qty'], 3);
+            $qtyByProduct[$product->id] = round(($qtyByProduct[$product->id] ?? 0) + $qty, 3);
 
-            if ($qty > (float) $product->stock + 0.0005) {
+            if ($qtyByProduct[$product->id] > (float) $product->stock + 0.0005) {
                 throw ValidationException::withMessages([
                     "items.{$index}.qty" => "Stok {$product->name} tidak mencukupi untuk jumlah ini. Kurangi jumlahnya atau hubungi toko.",
                 ]);
             }
 
-            $subtotal = (float) round((float) $product->price * $qty);
+            $modifiersTotal = $modifiers[$index]['modifiers_total'] ?? 0.0;
+            // price = harga efektif per unit (harga dasar + opsi), sama seperti unit_price transaksi.
+            $unitPrice = (float) round((float) $product->price + $modifiersTotal, 2);
+            $subtotal = (float) round($unitPrice * $qty);
 
             $orderItems[] = [
                 'id' => (string) Str::uuid(),
@@ -95,7 +111,10 @@ class PublicOrderController extends Controller
                 'sku' => $product->sku,
                 'unit' => $product->unit?->abbreviation ?? $product->unit?->name,
                 'image_url' => $product->image_url,
-                'price' => (float) $product->price,
+                'price' => $unitPrice,
+                'base_unit_price' => (float) $product->price,
+                'modifiers' => $modifiers[$index]['modifiers'] ?? null,
+                'modifiers_total' => $modifiersTotal,
                 'quantity' => $qty,
                 'subtotal' => $subtotal,
             ];

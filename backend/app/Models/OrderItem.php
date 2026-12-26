@@ -24,6 +24,9 @@ class OrderItem extends Model
         'price',
         'quantity',
         'subtotal',
+        'base_unit_price',
+        'modifiers',
+        'modifiers_total',
     ];
 
     public function order(): BelongsTo
@@ -42,6 +45,10 @@ class OrderItem extends Model
             'price' => 'decimal:2',
             'quantity' => NumericQuantity::class,
             'subtotal' => 'decimal:2',
+            'base_unit_price' => 'decimal:2',
+            // Snapshot pilihan produk: [{group_id, group_name, option_id, option_name, price}].
+            'modifiers' => 'array',
+            'modifiers_total' => 'decimal:2',
         ];
     }
 }

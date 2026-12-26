@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use App\Casts\NumericQuantity;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -62,13 +63,26 @@ class Product extends Model
      */
     public static function apiRelations(): array
     {
-        $relations = ['unit:id,name,abbreviation', 'supplier:id,name'];
+        $relations = ['unit:id,name,abbreviation', 'supplier:id,name', 'modifierGroups:id'];
 
         if (\App\Support\CategorySchema::ready()) {
             $relations[] = 'productCategory:id,name';
         }
 
         return $relations;
+    }
+
+    /**
+     * Grup pilihan (topping) yang ditempel ke produk, urut sesuai pivot.
+     * Grup yang sudah dihapus otomatis tidak ikut (soft delete).
+     */
+    public function modifierGroups(): BelongsToMany
+    {
+        return $this->belongsToMany(ModifierGroup::class, 'product_modifier_groups')
+            ->withPivot('sort_order')
+            ->withTimestamps()
+            ->orderByPivot('sort_order')
+            ->orderBy('modifier_groups.name');
     }
 
     public function supplier(): BelongsTo

@@ -38,7 +38,11 @@ class CheckoutService
             }
         }
 
-        $lines = $this->lineBuilder->build($storeId, $data['items']);
+        $lines = $this->lineBuilder->build(
+            $storeId,
+            $data['items'],
+            $data['modifier_mode'] ?? ModifierResolver::MODE_STRICT,
+        );
         $totals = $this->calculator->calculate($lines['calculator_items'], $data['order_discount'] ?? null);
         $paymentRows = $this->paymentBuilder->build($data['payments'], $totals['total']);
 
@@ -93,6 +97,7 @@ class CheckoutService
                     'discount_value' => $item['discount_value'],
                     'discount_amount' => $item['discount_amount'],
                     'subtotal' => $item['subtotal'],
+                    ...self::extraColumns($lines['item_extras'][$index] ?? null),
                 ]);
 
                 $this->stock->applyMovement(
@@ -113,5 +118,20 @@ class CheckoutService
 
             return $transaction->load(['items', 'payments']);
         });
+    }
+
+    /**
+     * Kolom snapshot pilihan produk untuk baris item (transaksi / open bill).
+     *
+     * @param  array{base_unit_price?: float, modifiers?: list<array<string, mixed>>|null, modifiers_total?: float}|null  $extras
+     * @return array{base_unit_price: float|null, modifiers: list<array<string, mixed>>|null, modifiers_total: float}
+     */
+    public static function extraColumns(?array $extras): array
+    {
+        return [
+            'base_unit_price' => $extras['base_unit_price'] ?? null,
+            'modifiers' => $extras['modifiers'] ?? null,
+            'modifiers_total' => $extras['modifiers_total'] ?? 0,
+        ];
     }
 }

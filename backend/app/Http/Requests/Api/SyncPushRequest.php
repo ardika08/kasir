@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Api;
 
+use App\Models\ModifierGroup;
 use App\Models\Product;
+use App\Support\ModifierRules;
 use App\Models\Unit;
 use App\Support\Quantity;
 use Illuminate\Foundation\Http\FormRequest;
@@ -165,6 +167,7 @@ class SyncPushRequest extends FormRequest
             'transactions.*.items.*.discount' => ['nullable', 'array'],
             'transactions.*.items.*.discount.type' => ['nullable', 'string'],
             'transactions.*.items.*.discount.value' => ['nullable', 'numeric', 'min:0'],
+            ...ModifierRules::itemRules('transactions.*.items.*'),
             'transactions.*.order_discount' => ['nullable', 'array'],
             'transactions.*.order_discount.type' => ['nullable', 'string'],
             'transactions.*.order_discount.value' => ['nullable', 'numeric', 'min:0'],
@@ -189,6 +192,7 @@ class SyncPushRequest extends FormRequest
             'open_bills.*.items.*.discount' => ['nullable', 'array'],
             'open_bills.*.items.*.discount.type' => ['nullable', 'string'],
             'open_bills.*.items.*.discount.value' => ['nullable', 'numeric', 'min:0'],
+            ...ModifierRules::itemRules('open_bills.*.items.*'),
             'open_bills.*.order_discount' => ['nullable', 'array'],
             'open_bills.*.order_discount.type' => ['nullable', 'string'],
             'open_bills.*.order_discount.value' => ['nullable', 'numeric', 'min:0'],
@@ -226,6 +230,13 @@ class SyncPushRequest extends FormRequest
             'products.*.image_url' => ['nullable', 'string', 'max:2048'],
             'products.*.is_active' => ['nullable', 'boolean'],
             'products.*.is_sample' => ['nullable', 'boolean'],
+            'products.*.modifier_group_ids' => ['nullable', 'array', 'max:'.ModifierGroup::MAX_GROUPS_PER_PRODUCT],
+            'products.*.modifier_group_ids.*' => ['uuid', 'distinct'],
+
+            'modifier_groups' => ['nullable', 'array', 'max:100'],
+            'modifier_groups.*.id' => ['required', 'uuid'],
+            'modifier_groups.*.name' => ['required', 'string', 'max:'.ModifierGroup::MAX_NAME_LENGTH],
+            ...StoreModifierGroupRequest::sharedRules('modifier_groups.*.', true),
 
             'stock_movements' => ['nullable', 'array', 'max:200'],
             'stock_movements.*.id' => ['required', 'uuid'],
@@ -246,6 +257,8 @@ class SyncPushRequest extends FormRequest
             'deleted_suppliers.*' => ['uuid'],
             'deleted_open_bills' => ['nullable', 'array', 'max:100'],
             'deleted_open_bills.*' => ['uuid'],
+            'deleted_modifier_groups' => ['nullable', 'array', 'max:100'],
+            'deleted_modifier_groups.*' => ['uuid'],
         ];
     }
 
@@ -263,6 +276,9 @@ class SyncPushRequest extends FormRequest
             'open_bills.*.items.required' => 'Open Bill harus memiliki minimal satu item.',
             'categories.*.name.required' => 'Nama kategori wajib diisi.',
             'categories.*.name.max' => 'Nama kategori maksimal 40 karakter.',
+            ...StoreModifierGroupRequest::sharedMessages('modifier_groups.*.'),
+            ...ModifierRules::itemMessages('transactions.*.items.*'),
+            ...ModifierRules::itemMessages('open_bills.*.items.*'),
         ];
     }
 }

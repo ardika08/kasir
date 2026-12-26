@@ -33,6 +33,8 @@ class PublicCatalogController extends Controller
         }
 
         $products = $this->catalog->forStore($store)
+            // Grup pilihan (topping) + opsi; hanya field publik yang dikirim resource.
+            ->with('modifierGroups.options')
             ->orderByRaw('COALESCE(catalog.is_featured, 0) DESC')
             ->orderByRaw('COALESCE(catalog.sort_order, 999999) ASC')
             ->orderBy('products.name')

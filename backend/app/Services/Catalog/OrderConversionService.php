@@ -155,6 +155,10 @@ class OrderConversionService
                     'discount_value' => null,
                     'discount_amount' => 0,
                     'subtotal' => $item->subtotal,
+                    // Pilihan produk ikut dari pesanan; price pesanan sudah harga efektif.
+                    'base_unit_price' => $item->base_unit_price,
+                    'modifiers' => $item->modifiers,
+                    'modifiers_total' => $item->modifiers_total ?? 0,
                 ]);
 
                 $this->stock->applyMovement(

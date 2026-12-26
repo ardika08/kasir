@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\CheckoutController;
 use App\Http\Controllers\Api\DeviceController;
 use App\Http\Controllers\Api\EmailVerificationController;
+use App\Http\Controllers\Api\ModifierGroupController;
 use App\Http\Controllers\Api\OpenBillController;
 use App\Http\Controllers\Api\OrderDetailController;
 use App\Http\Controllers\Api\PasswordResetController;
@@ -113,6 +114,13 @@ Route::middleware(['auth:sanctum', 'throttle:api', 'active', 'device', 'store.sc
         Route::delete('/categories/{category}', [CategoryController::class, 'destroy'])
             ->name('api.categories.destroy');
 
+        Route::post('/modifier-groups', [ModifierGroupController::class, 'store'])
+            ->name('api.modifier-groups.store');
+        Route::match(['put', 'patch'], '/modifier-groups/{group}', [ModifierGroupController::class, 'update'])
+            ->name('api.modifier-groups.update');
+        Route::delete('/modifier-groups/{group}', [ModifierGroupController::class, 'destroy'])
+            ->name('api.modifier-groups.destroy');
+
         Route::post('/units', [UnitController::class, 'store'])->name('api.units.store');
         Route::match(['put', 'patch'], '/units/{unit}', [UnitController::class, 'update'])
             ->name('api.units.update');
@@ -126,6 +134,15 @@ Route::middleware(['auth:sanctum', 'throttle:api', 'active', 'device', 'store.sc
     Route::get('/categories/{category}', [CategoryController::class, 'show'])
         ->middleware('role:'.implode(',', ['owner', 'admin', 'cashier', 'warehouse']))
         ->name('api.categories.show');
+
+    // Grup pilihan (topping) dibaca semua peran: kasir butuh untuk transaksi.
+    Route::get('/modifier-groups', [ModifierGroupController::class, 'index'])
+        ->middleware('role:'.implode(',', ['owner', 'admin', 'cashier', 'warehouse']))
+        ->name('api.modifier-groups.index');
+    // Kasir boleh menandai opsi "Habis" saat jualan.
+    Route::patch('/modifier-options/{option}/availability', [ModifierGroupController::class, 'availability'])
+        ->middleware('role:'.implode(',', ['owner', 'admin', 'cashier', 'warehouse']))
+        ->name('api.modifier-options.availability');
 
     Route::get('/units', [UnitController::class, 'index'])
         ->middleware('role:'.implode(',', ['owner', 'admin', 'cashier', 'warehouse']))

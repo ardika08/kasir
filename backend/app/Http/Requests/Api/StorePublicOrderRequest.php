@@ -26,6 +26,26 @@ class StorePublicOrderRequest extends FormRequest
                 return;
             }
 
+            // Baris ganda (produk + pilihan yang sama persis) ditolak seperti sebelumnya.
+            $seenLines = [];
+            foreach ($items as $index => $item) {
+                if (! is_array($item) || ! is_string($item['product_id'] ?? null)) {
+                    continue;
+                }
+
+                $optionIds = \App\Support\ModifierSnapshot::optionIds($item['modifiers'] ?? null);
+                $key = $item['product_id'].'|'.implode(',', $optionIds);
+
+                if (isset($seenLines[$key])) {
+                    $validator->errors()->add(
+                        "items.{$index}.product_id",
+                        'Produk tidak boleh dipilih lebih dari sekali.',
+                    );
+                }
+
+                $seenLines[$key] = true;
+            }
+
             $slug = $this->route('slug');
             $store = is_string($slug)
                 ? Store::query()->where('catalog_slug', $slug)->first()
@@ -90,8 +110,12 @@ class StorePublicOrderRequest extends FormRequest
             'source' => ['nullable', 'in:catalog,whatsapp'],
 
             'items' => ['required', 'array', 'min:1', 'max:100'],
-            'items.*.product_id' => ['required', 'uuid', 'distinct'],
+            // Produk sama boleh muncul lagi asal pilihannya berbeda (dicek di withValidator).
+            'items.*.product_id' => ['required', 'uuid'],
             'items.*.qty' => ['required', 'numeric', 'gt:0', 'max:10000'],
+            // Hanya option_id; nama & harga opsi selalu diambil dari server.
+            'items.*.modifiers' => ['nullable', 'array', 'max:'.\App\Models\ModifierGroup::MAX_OPTIONS_PER_GROUP],
+            'items.*.modifiers.*.option_id' => ['required', 'uuid'],
         ];
     }
 
@@ -114,6 +138,10 @@ class StorePublicOrderRequest extends FormRequest
             'items.*.qty.required' => 'Jumlah item wajib diisi.',
             'items.*.qty.numeric' => 'Jumlah item harus berupa angka.',
             'items.*.qty.gt' => 'Jumlah item minimal 0,001.',
+            'items.*.modifiers.array' => 'Format pilihan produk tidak valid.',
+            'items.*.modifiers.max' => 'Terlalu banyak pilihan untuk satu item.',
+            'items.*.modifiers.*.option_id.required' => 'ID opsi pilihan wajib dikirim.',
+            'items.*.modifiers.*.option_id.uuid' => 'ID opsi pilihan tidak valid.',
         ];
     }
 }

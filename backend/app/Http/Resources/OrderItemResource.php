@@ -25,6 +25,10 @@ class OrderItemResource extends JsonResource
             'price' => (float) $this->price,
             'qty' => (float) $this->quantity,
             'subtotal' => (float) $this->subtotal,
+            // Pilihan produk (topping). unit_price = base_unit_price + modifiers_total.
+            'base_unit_price' => $this->base_unit_price !== null ? (float) $this->base_unit_price : null,
+            'modifiers' => \App\Support\ModifierSnapshot::forResponse($this->modifiers),
+            'modifiers_total' => (float) ($this->modifiers_total ?? 0),
         ];
     }
 }

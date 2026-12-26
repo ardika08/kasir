@@ -11,6 +11,7 @@ use App\Http\Requests\Api\UpdateProductRequest;
 use App\Http\Resources\ProductResource;
 use App\Models\Product;
 use App\Services\Catalog\CategoryService;
+use App\Services\Catalog\ModifierGroupService;
 use App\Services\Catalog\ProductPhotoService;
 use App\Services\Catalog\StockService;
 use App\Support\CategorySchema;
@@ -24,6 +25,7 @@ class ProductController extends Controller
     public function __construct(
         private readonly StockService $stock,
         private readonly CategoryService $categories,
+        private readonly ModifierGroupService $modifierGroups,
     ) {
     }
 
@@ -106,7 +108,13 @@ class ProductController extends Controller
             $product->sku = $this->generateSku($storeId);
         }
 
+        $groupIds = $this->requestedModifierGroupIds($storeId, $data);
+
         $product->save();
+
+        if ($groupIds !== null) {
+            $this->modifierGroups->syncGroupsForProduct($product, $groupIds);
+        }
 
         if ($photo !== null) {
             $photos->replaceForProduct($product, $photo);
@@ -175,12 +183,18 @@ class ProductController extends Controller
             $product->sku = $this->generateSku($storeId);
         }
 
+        $groupIds = $this->requestedModifierGroupIds($storeId, $data);
+
         $photo = $request->file('photo');
 
         if ($photo !== null) {
             $photos->replaceForProduct($product, $photo);
         } else {
             $product->save();
+        }
+
+        if ($groupIds !== null) {
+            $this->modifierGroups->syncGroupsForProduct($product, $groupIds);
         }
 
         $currentStock = round((float) $product->stock, 3);
@@ -287,6 +301,25 @@ class ProductController extends Controller
         $text = trim((string) ($data['category'] ?? ''));
 
         return $text === '' ? null : $text;
+    }
+
+    /**
+     * modifier_group_ids yang diminta (sudah dicek milik toko), atau null bila
+     * tidak dikirim/null (artinya grup produk tidak diubah).
+     *
+     * @param  array<string, mixed>  $data
+     * @return list<string>|null
+     */
+    private function requestedModifierGroupIds(string $storeId, array $data): ?array
+    {
+        if (! array_key_exists('modifier_group_ids', $data) || ! is_array($data['modifier_group_ids'])) {
+            return null;
+        }
+
+        $ids = array_values(array_map('strval', $data['modifier_group_ids']));
+        $this->modifierGroups->assertGroupsBelongToStore($storeId, $ids);
+
+        return $ids;
     }
 
     private function generateSku(string $storeId): string
