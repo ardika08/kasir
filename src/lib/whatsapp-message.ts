@@ -62,9 +62,9 @@ export function buildWhatsAppOrderMessage(input: WhatsAppOrderInput): string {
   }
 
   if (input.catalog?.active && input.catalog.url) {
-    blocks.push([`Dibuat dengan KasirPro · ${input.catalog.url}`]);
+    blocks.push([`Dibuat dengan KasirFlow · ${input.catalog.url}`]);
   } else {
-    blocks.push(["Dibuat dengan KasirPro"]);
+    blocks.push(["Dibuat dengan KasirFlow"]);
   }
 
   return blocks.map((block) => block.join("\n")).join("\n\n");
@@ -123,9 +123,9 @@ function renderOrderPart(
     }
 
     if (input.catalog?.active && input.catalog.url) {
-      blocks.push([`Dibuat dengan KasirPro · ${input.catalog.url}`]);
+      blocks.push([`Dibuat dengan KasirFlow · ${input.catalog.url}`]);
     } else {
-      blocks.push(["Dibuat dengan KasirPro"]);
+      blocks.push(["Dibuat dengan KasirFlow"]);
     }
   }
 

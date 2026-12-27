@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Moon, Sun } from "lucide-react";
+import BrandLogo from "../brand/BrandLogo";
 import { useTheme } from "../../lib/hooks";
 
 type AuthPageLayoutProps = {
@@ -19,17 +20,9 @@ export default function AuthPageLayout({
     <div className="min-h-dvh bg-background text-foreground">
       <div className="mx-auto flex min-h-dvh w-full max-w-[1180px] flex-col px-4 py-5 sm:px-6 lg:px-8">
         <header className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span
-              aria-hidden
-              className="grid size-10 place-items-center rounded-[6px] bg-brand text-[18px] font-bold text-on-brand"
-            >
-              K
-            </span>
-            <div>
-              <p className="text-[18px] font-bold leading-tight">KasirPro</p>
-              <p className="text-[13px] leading-tight text-muted">Buku kas warung</p>
-            </div>
+          <div className="flex min-w-0 flex-col items-start gap-0.5">
+            <BrandLogo variant="horizontal" className="h-7 w-auto" />
+            <p className="text-[13px] leading-tight text-muted">Buku kas warung</p>
           </div>
           <button
             type="button"
@@ -43,7 +36,7 @@ export default function AuthPageLayout({
         </header>
 
         <main className="grid flex-1 items-center gap-8 py-8 lg:grid-cols-[minmax(0,1fr)_420px] lg:gap-16 lg:py-12">
-          <section className="hidden lg:block" aria-label="Tentang KasirPro">
+          <section className="hidden lg:block" aria-label="Tentang KasirFlow">
             <h1 className="max-w-lg text-[2.5rem] font-bold leading-[1.15] tracking-tight">
               Catat penjualan rapi, tetap jalan walau internet putus.
             </h1>

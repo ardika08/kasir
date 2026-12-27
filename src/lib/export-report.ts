@@ -86,7 +86,7 @@ export function buildReportCsv(payload: ReportExportPayload): string {
     : generatedAt.toISOString().replace(/\.\d{3}Z$/, "+00:00");
 
   const lines: string[] = [
-    csvRow(["Laporan Penjualan KasirPro"]),
+    csvRow(["Laporan Penjualan KasirFlow"]),
     csvRow(["Periode", `${summary.from} s.d. ${summary.to}`]),
     csvRow(["Dibuat", generatedLabel]),
     "",

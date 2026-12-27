@@ -12,6 +12,7 @@ import {
   Users,
 } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
+import BrandLogo from "../brand/BrandLogo";
 import { useCurrentUser } from "../../context/CurrentUserContext";
 import { canAccessPath } from "../../lib/role-access";
 import { useMediaQuery } from "../../lib/hooks";
@@ -166,18 +167,15 @@ export default function Sidebar() {
           effectiveCollapsed ? "justify-center px-3" : "justify-center px-3 lg:justify-between lg:px-4",
         ].join(" ")}
       >
-        <NavLink to="/" className="flex min-w-0 items-center gap-2.5" aria-label="KasirPro, ke Kasir">
-          <span className="grid size-9 shrink-0 place-items-center rounded-[6px] bg-brand text-[16px] font-bold text-on-brand">
-            K
-          </span>
-          <span
-            className={[
-              "truncate text-[18px] font-bold text-foreground",
-              effectiveCollapsed ? "hidden" : "hidden lg:block",
-            ].join(" ")}
-          >
-            KasirPro
-          </span>
+        <NavLink to="/" className="flex min-w-0 items-center gap-2.5" aria-label="KasirFlow, ke Kasir">
+          {effectiveCollapsed ? (
+            <BrandLogo variant="mark" className="h-8 w-8 shrink-0" label={null} />
+          ) : (
+            <>
+              <BrandLogo variant="mark" className="h-8 w-8 shrink-0 lg:hidden" label={null} />
+              <BrandLogo variant="horizontal" className="hidden h-7 w-auto shrink-0 lg:block" label={null} />
+            </>
+          )}
         </NavLink>
 
         {!effectiveCollapsed && (

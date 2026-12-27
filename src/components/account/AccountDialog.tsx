@@ -47,7 +47,7 @@ function describeError(error: unknown): string {
       case "unauthorized":
         return "Sesi berakhir. Silakan masuk lagi untuk mengganti kata sandi.";
       case "network":
-        return "Server KasirPro tidak dapat dijangkau. Periksa koneksi lalu coba lagi.";
+        return "Server KasirFlow tidak dapat dijangkau. Periksa koneksi lalu coba lagi.";
       case "timeout":
         return "Server terlalu lama merespons. Coba lagi beberapa saat lagi.";
       case "server":

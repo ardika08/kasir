@@ -250,7 +250,7 @@ async function main() {
 
   if (state === "other") {
     failWith([
-      `[dev] Port ${apiPort} sudah dipakai program lain, bukan backend KasirPro.`,
+      `[dev] Port ${apiPort} sudah dipakai program lain, bukan backend KasirFlow.`,
       "Backend tidak dipindah otomatis ke port lain karena proxy Vite tetap mengarah ke port tersebut.",
       "Langkah perbaikan:",
       `  1. Tutup program yang memakai port ${apiPort}.`,
@@ -260,7 +260,7 @@ async function main() {
 
   if (state === "kasirpro") {
     console.log(
-      `[dev] Backend KasirPro sudah berjalan di http://127.0.0.1:${apiPort}; memakai ulang backend yang ada.`,
+      `[dev] Backend KasirFlow sudah berjalan di http://127.0.0.1:${apiPort}; memakai ulang backend yang ada.`,
     );
   } else {
     validateBackend();

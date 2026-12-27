@@ -141,7 +141,7 @@ export default function DaftarPage() {
 
   return (
     <AuthPageLayout
-      title="Daftar toko KasirPro"
+      title="Daftar toko KasirFlow"
       description="Isi data pemilik dan toko. Setelah mendaftar Anda langsung masuk sebagai pemilik dan bisa mulai menambah produk."
     >
       {session && (

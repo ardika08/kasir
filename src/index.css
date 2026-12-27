@@ -4,7 +4,7 @@
 
 /*
  * Dunia "Buku kas": latar folio putih kehijauan, garis rambut hijau buku kas,
- * tinta hitam untuk teks dan tinta biru (#1F41BB) untuk angka, pilihan, dan
+ * tinta hitam untuk teks dan tinta biru brand (#2563EB) untuk angka, pilihan, dan
  * Bayar. Warna status memakai versi gelap agar teks kecil lolos kontras.
  */
 :root {
@@ -14,10 +14,11 @@
   --line: #c5d9c9;
   --foreground: #15191f;
   --muted: #56625a;
-  --brand: #1f41bb;
-  --brand-strong: #17318f;
-  --brand-soft: #e5eaf8;
+  --brand: #2563eb;
+  --brand-strong: #1d4ed8;
+  --brand-soft: #eff6ff;
   --on-brand: #ffffff;
+  --logo-text: #0f172a;
   --success: #067647;
   --success-soft: #e3f3ea;
   --warning: #b54708;
@@ -35,10 +36,11 @@
   --line: #2a3d30;
   --foreground: #e4ece6;
   --muted: #9aaea1;
-  --brand: #93a8ff;
-  --brand-strong: #aebcff;
-  --brand-soft: #1a2550;
-  --on-brand: #0a1030;
+  --brand: #60a5fa;
+  --brand-strong: #93c5fd;
+  --brand-soft: #172554;
+  --on-brand: #0f172a;
+  --logo-text: #f8fafc;
   --success: #4ade95;
   --success-soft: #0f2a1d;
   --warning: #fbbf4d;
@@ -59,6 +61,7 @@
   --color-brand-strong: var(--brand-strong);
   --color-brand-soft: var(--brand-soft);
   --color-on-brand: var(--on-brand);
+  --color-logo-text: var(--logo-text);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);

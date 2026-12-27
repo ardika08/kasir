@@ -674,7 +674,7 @@ export function describeReportError(error: unknown): ReportErrorInfo {
         message:
           error.kind === "timeout"
             ? "Server tidak merespons. Pastikan server berjalan, lalu coba lagi."
-            : "Server KasirPro belum bisa dihubungi. Pastikan server berjalan, lalu coba lagi.",
+            : "Server KasirFlow belum bisa dihubungi. Pastikan server berjalan, lalu coba lagi.",
       };
     }
 
