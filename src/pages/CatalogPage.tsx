@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowRight, MapPin, Phone } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
+import BrandLogo from "../components/brand/BrandLogo";
 import CatalogProductCard from "../components/catalog/CatalogProductCard";
 import CatalogUnavailable from "../components/catalog/CatalogUnavailable";
 import ModifierPicker from "../components/pos/ModifierPicker";
@@ -146,8 +147,11 @@ export default function CatalogPage() {
         </main>
 
         <footer className="mt-6 border-t border-line pt-4 text-center">
-          <p className="text-[12px] text-muted">
-            Dibuat dengan <span className="font-semibold text-foreground">KasirPro</span>
+          <p className="flex items-center justify-center gap-1.5 text-[12px] text-muted">
+            <BrandLogo variant="mark" className="h-5 w-5 shrink-0" label={null} />
+            <span>
+              Dibuat dengan <span className="font-semibold text-foreground">KasirFlow</span>
+            </span>
           </p>
         </footer>
       </div>

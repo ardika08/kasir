@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { AlertTriangle, LogIn, LogOut, MonitorSmartphone } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
+import BrandLogo from "../brand/BrandLogo";
 import { useCurrentUser } from "../../context/CurrentUserContext";
 
 export default function DeviceDisabledScreen() {
@@ -22,17 +23,9 @@ export default function DeviceDisabledScreen() {
   return (
     <div className="min-h-dvh bg-background px-4 py-8 text-foreground sm:px-6">
       <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-md flex-col justify-center">
-        <div className="flex items-center gap-2.5">
-          <span
-            aria-hidden
-            className="grid size-10 place-items-center rounded-[6px] bg-brand text-[18px] font-bold text-on-brand"
-          >
-            K
-          </span>
-          <div>
-            <p className="text-[18px] font-bold leading-tight">KasirPro</p>
-            <p className="text-[13px] leading-tight text-muted">Buku kas warung</p>
-          </div>
+        <div className="flex min-w-0 flex-col items-start gap-0.5">
+          <BrandLogo variant="horizontal" className="h-7 w-auto" />
+          <p className="text-[13px] leading-tight text-muted">Buku kas warung</p>
         </div>
 
         <section

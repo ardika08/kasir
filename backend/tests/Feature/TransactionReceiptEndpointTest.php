@@ -41,8 +41,8 @@ class TransactionReceiptEndpointTest extends TestCase
             ->assertJsonPath('data.store.initials', 'WS')
             ->assertJsonPath('data.store.plan', 'free')
             ->assertJsonPath('data.store.receipt_width', '80mm')
-            ->assertJsonPath('data.watermark.brand', 'KasirPro')
-            ->assertJsonPath('data.watermark.tagline', 'Lebih dari Sekadar Kasir.')
+            ->assertJsonPath('data.watermark.brand', 'KasirFlow')
+            ->assertJsonMissingPath('data.watermark.tagline')
             ->assertJsonPath('data.transaction.transaction_number', 'TRX-RECEIPT-001')
             ->assertJsonPath('data.transaction.customer_name', 'Bu Sari')
             ->assertJsonPath('data.transaction.cashier_name', 'Andi')
@@ -57,7 +57,7 @@ class TransactionReceiptEndpointTest extends TestCase
         $this->assertStringContainsString('STRUK PEMBAYARAN', $text);
         $this->assertStringContainsString('TOTAL: Rp49.000', $text);
         $this->assertStringContainsString('Kopi Susu', $text);
-        $this->assertStringContainsString('KasirPro — Lebih dari Sekadar Kasir.', $text);
+        $this->assertStringContainsString("Terima kasih telah berbelanja.\n\nKasirFlow", $text);
 
         $store->update([
             'name' => 'Warung Sinar Jaya Baru',
@@ -78,7 +78,7 @@ class TransactionReceiptEndpointTest extends TestCase
             ->assertJsonPath('data.watermark', null);
 
         $this->assertStringNotContainsString(
-            'KasirPro — Lebih dari Sekadar Kasir.',
+            'KasirFlow',
             $updated->json('data.text'),
         );
     }

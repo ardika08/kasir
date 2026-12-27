@@ -38,11 +38,11 @@ class ResetPasswordNotification extends Notification
         $expireMinutes = max(1, (int) config('auth.passwords.users.expire', 60));
 
         return (new MailMessage)
-            ->subject('Atur ulang kata sandi KasirPro')
+            ->subject('Atur ulang kata sandi KasirFlow')
             ->greeting('Halo, '.$notifiable->name)
-            ->line('Kami menerima permintaan untuk mengatur ulang kata sandi akun KasirPro Anda.')
+            ->line('Kami menerima permintaan untuk mengatur ulang kata sandi akun KasirFlow Anda.')
             ->action('Atur Ulang Kata Sandi', $url)
             ->line("Tautan ini berlaku selama {$expireMinutes} menit. Jika Anda tidak meminta ini, abaikan email ini; kata sandi Anda tetap aman.")
-            ->salutation('Salam, Tim KasirPro');
+            ->salutation('Salam, Tim KasirFlow');
     }
 }

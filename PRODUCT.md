@@ -20,20 +20,20 @@ Peran dalam aplikasi (dikonfirmasi di `src/data/users.ts` & `src/lib/role-access
 
 ## Product Purpose
 
-KasirPro adalah aplikasi kasir & POS *offline-first* untuk UMKM Indonesia: mencatat satu penjualan dalam hitungan detik (target < 5 detik dari pilih produk sampai bayar selesai), mengelola produk/stok/laporan secara otomatis, dan menjaga data tetap aman lewat cadangan cloud tanpa langganan. Tujuan utamanya menggantikan pencatatan manual di buku tulis.
+KasirFlow adalah aplikasi kasir & POS *offline-first* untuk UMKM Indonesia: mencatat satu penjualan dalam hitungan detik (target < 5 detik dari pilih produk sampai bayar selesai), mengelola produk/stok/laporan secara otomatis, dan menjaga data tetap aman lewat cadangan cloud tanpa langganan. Tujuan utamanya menggantikan pencatatan manual di buku tulis.
 
 Sukses = pemilik langsung memahami kondisi bisnis ("laporan hari ini" hanya dengan sekali buka) dan kasir bisa menuntaskan transaksi cepat, bahkan tanpa sinyal. Kemenangan pertama pengguna: setelah buka aplikasi, pemilik langsung melihat ringkasan penjualan hari ini (jumlah transaksi, omzet, uang masuk).
 
 ## Positioning
 
-Gratis-selamanya untuk pemakaian dasar di satu perangkat, tetap berfungsi penuh saat offline, dan data otomatis tersalin ke cloud tanpa perlu langganan/cadangan manual — mekanisme yang membedakan KasirPro dari aplikasi kasir berlangganan lain. Slogan: **"Lebih dari Sekadar Kasir."**
+Gratis-selamanya untuk pemakaian dasar di satu perangkat, tetap berfungsi penuh saat offline, dan data otomatis tersalin ke cloud tanpa perlu langganan/cadangan manual — mekanisme yang membedakan KasirFlow dari aplikasi kasir berlangganan lain.
 
 ## Operating Context
 
 Situasi & peralatan nyata di meja kasir (dikonfirmasi lewat wawancara + bukti kode):
 - **Mode tablet (landscape)** — perangkat utama dipakai berdiri di meja kasir, bukan hanya ponsel.
 - **Scanner barcode + keyboard kasir** — kasir bekerja cepat lewat quick-scan (input scanner manual dan/atau kamera perangkat, `src/components/pos/BarcodeScanner.tsx`) dan entri keyboard; tunai adalah metode bayar paling umum.
-- **Struk thermal 58mm/80mm** — struk diracik untuk printer thermal; watermark KasirPro di struk gratis, hilang di versi berbayar (`src/index.css` print, `ReceiptWatermark.tsx`).
+- **Struk thermal 58mm/80mm** — struk diracik untuk printer thermal; watermark KasirFlow di struk gratis, hilang di versi berbayar (`src/index.css` print, `ReceiptWatermark.tsx`).
 - Metode bayar lain: QRIS, transfer bank, kartu/EDC — semua dari satu layar pembayaran.
 - Transaksi berjalan **offline penuh**; sinkronisasi ke backend terjadi otomatis di latar belakang begitu koneksi tersedia (`src/lib/sync-queue.ts`).
 
@@ -70,10 +70,10 @@ Alur harian kasir (dari PRD): buka aplikasi (siap offline) → pilih/scan produk
 
 ## Brand Commitments
 
-- Nama produk: **KasirPro**; slogan **"Lebih dari Sekadar Kasir."** (dipakai konsisten di layar sambutan, setup toko, header laporan, katalog WA Order, dan struk).
-- Warna utama biru **#1F41BB** sebagai satu-satunya aksen/brand; putih & abu netral sebagai latar; warna status (hijau/merah/kuning) hanya untuk makna status. PRD menetapkan aturan peran warna ini; peran-warna vs. palet token tetap keputusan implementasi (catatan PRD mengarahkan dikunci ke design token).
-- Mode gelap wajib menyediakan biru yang lebih terang agar kontras teks lolos aksesibilitas.
-- Watermark struk: gratis menampilkan **KasirPro + slogan**; berbayar tampil tanpa watermark. Katalog/pesan WhatsApp memakai branding KasirPro yang halus dan tidak boleh mengalahkan identitas toko.
+- Nama produk: **KasirFlow** (tanpa slogan), dipakai konsisten di layar sambutan, setup toko, header laporan, katalog WA Order, dan struk. Logo mengikuti kit KasirFlow (`docs/brand/PANDUAN-LOGO.md`); wordmark tetap huruf kecil "kasirflow".
+- Warna utama biru **#2563EB** (mode gelap **#60A5FA**) sebagai satu-satunya aksen/brand; putih & abu netral sebagai latar; warna status (hijau/merah/kuning) hanya untuk makna status. Token warna ada di `src/index.css` dan `.impeccable/design.json`.
+- Mode gelap memakai biru brand lebih terang `#60A5FA` dengan teks gelap `#0F172A` di atasnya agar kontras lolos AA.
+- Watermark struk: gratis menampilkan **KasirFlow** (simbol + teks, monokrom, tanpa slogan); berbayar tampil tanpa watermark. Katalog/pesan WhatsApp memakai branding KasirFlow yang halus dan tidak boleh mengalahkan identitas toko.
 - Bahasa Indonesia sebagai bahasa produk (teks UI, pesan, laporan, struk).
 - *Tidak ada kewajiban brand eksternal lain yang ditemukan di repo.*
 
@@ -83,7 +83,7 @@ Alur harian kasir (dari PRD): buka aplikasi (siap offline) → pilih/scan produk
 - `features/01…09-*.md` — spesifikasi per fitur ("Tujuan", "Selesai bila") untuk kasir, laporan, riwayat, produk-stok, wa-order, multi-user, sinkron cloud, tampilan, setup toko.
 - `src/App.tsx` — peta rute nyata aplikasi; `src/data/users.ts`, `src/lib/role-access.ts` — peran & hak akses; `src/components/pos/BarcodeScanner.tsx`, `src/lib/sync-queue.ts`, `src/lib/storage.ts` — bukti offline/sync/scan/stok; `src/components/receipt/ReceiptWatermark.tsx` & `src/index.css` — bukti struk thermal 58/80mm.
 - `backend/routes/api.php`, `backend/app/Models/`, `backend/app/Services/`, `backend/tests/Feature/` — API & logika backend (checkout, open bill, sync, laporan, katalog, struk).
-- `index.html` — `lang="id"`, meta theme-color `#1F41BB`, judul "KasirPro — Lebih dari Sekadar Kasir".
+- `index.html` — `lang="id"`, meta theme-color `#2563EB` (terang) / `#0b100d` (gelap), judul "KasirFlow".
 - Absensi yang tidak boleh dibuat-buat: tidak ada testimoni, studi kasus pelanggan nyata, atau data pemakaian nyata di repo; data "Warung Sinar Jaya" adalah data tiruan (`mock`/sample), bukan pelanggan sungguhan. Belum ada analitik/laporan metrik pemakaian.
 
 ## Product Principles
@@ -97,6 +97,6 @@ Alur harian kasir (dari PRD): buka aplikasi (siap offline) → pilih/scan produk
 ## Accessibility & Inclusion
 
 - Bahasa produk Indonesia; istilah ramah pengguna non-teknis, bukan jargon.
-- Mode gelap wajib mempertahankan kontras aksesibilitas (khususnya biru #1F41BB di atas latar gelap untuk teks).
+- Mode gelap wajib mempertahankan kontras aksesibilitas (khususnya biru brand `#2563EB`/`#60A5FA` dan teks di atasnya).
 - Bukti kode awal: label/role ARIA pada modal & tombol ikon (`aria-label`, `role="radiogroup"`, `aria-live` di komponen POS).
 - *Standar aksesibilitas / WCAG yang disepakati tidak ditemukan di repo* — belum ditetapkan lapisan mana yang jadi target.

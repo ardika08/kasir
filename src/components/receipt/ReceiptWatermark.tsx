@@ -1,27 +1,38 @@
+import type { CSSProperties } from "react";
+import BrandLogo from "../brand/BrandLogo";
+
 type ReceiptWatermarkProps = {
   hidden?: boolean;
   brand?: string;
-  tagline?: string;
 };
 
 /**
- * Footer branding KasirPro untuk struk versi gratis.
- * Monokrom agar tetap terbaca pada printer thermal 58mm/80mm.
+ * Footer branding KasirFlow untuk struk versi gratis.
+ * Monokrom (currentColor) agar tetap terbaca pada printer thermal 58mm/80mm.
  */
 export default function ReceiptWatermark({
   hidden = false,
-  brand = "KasirPro",
-  tagline = "Lebih dari Sekadar Kasir.",
+  brand = "KasirFlow",
 }: ReceiptWatermarkProps) {
   if (hidden) return null;
+
+  const monochrome = {
+    "--brand": "currentColor",
+    "--logo-text": "currentColor",
+  } as CSSProperties;
 
   return (
     <div
       data-receipt-watermark
-      className="mt-3 border-t border-dashed border-black/40 pt-2 text-center"
+      className="mt-3 border-t border-dashed border-black/40 pt-2 text-center text-black"
     >
-      <p className="text-[12px] font-semibold tracking-wide text-slate-600">{brand}</p>
-      <p className="mt-0.5 text-[12px] text-slate-500">{tagline}</p>
+      <span
+        className="inline-flex items-center justify-center gap-1.5"
+        style={monochrome}
+      >
+        <BrandLogo variant="mark" className="h-5 w-5 shrink-0" label={null} />
+        <span className="text-[13px] font-bold tracking-wide">{brand}</span>
+      </span>
     </div>
   );
 }

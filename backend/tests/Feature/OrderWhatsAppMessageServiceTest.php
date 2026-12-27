@@ -58,7 +58,7 @@ class OrderWhatsAppMessageServiceTest extends TestCase
         $this->assertStringContainsString('- Roti Bakar Cokelat x1 — Rp15.000', $message);
         $this->assertStringContainsString('*Total: Rp51.000*', $message);
         $this->assertStringContainsString('Catatan: Ambil sore', $message);
-        $this->assertStringContainsString('Dibuat dengan KasirPro', $message);
+        $this->assertStringContainsString('Dibuat dengan KasirFlow', $message);
         $this->assertStringNotContainsString('https://', $message);
     }
 
@@ -75,7 +75,7 @@ class OrderWhatsAppMessageServiceTest extends TestCase
 
         $message = $this->service->build($order, 'https://tokoku.id/katalog');
 
-        $this->assertStringContainsString('Dibuat dengan KasirPro · https://tokoku.id/katalog', $message);
+        $this->assertStringContainsString('Dibuat dengan KasirFlow · https://tokoku.id/katalog', $message);
         $this->assertStringNotContainsString('Catatan:', $message);
     }
 

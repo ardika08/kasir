@@ -118,7 +118,7 @@ function buildReceiptText(receipt: ReceiptData): string {
   lines.push("Terima kasih sudah berbelanja!");
 
   if (watermark) {
-    lines.push(`${watermark.brand} — ${watermark.tagline}`);
+    lines.push(watermark.brand);
   }
 
   return lines.join("\n");
@@ -602,17 +602,13 @@ export default function TransactionReceiptPage() {
           Terima kasih telah berbelanja.
         </p>
 
-        <ReceiptWatermark
-          hidden={!watermark}
-          brand={watermark?.brand}
-          tagline={watermark?.tagline}
-        />
+        <ReceiptWatermark hidden={!watermark} brand={watermark?.brand} />
       </div>
 
       <p className="print-hide mx-auto max-w-sm text-center text-[13px] leading-relaxed text-muted">
         Struk memakai identitas toko terbaru.{" "}
         {watermark
-          ? "Versi gratis menampilkan watermark KasirPro."
+          ? "Versi gratis menampilkan watermark KasirFlow."
           : "Paket berbayar tampil tanpa watermark."}
       </p>
 

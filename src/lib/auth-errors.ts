@@ -10,11 +10,11 @@ export function describeAuthError(error: unknown, fallback: string, action = "me
       case "offline":
         return `Perangkat sedang offline. Sambungkan internet untuk ${action}.`;
       case "network":
-        return "Server KasirPro sedang tidak bisa dihubungi. Internet perangkat ini tersambung; coba lagi beberapa saat lagi.";
+        return "Server KasirFlow sedang tidak bisa dihubungi. Internet perangkat ini tersambung; coba lagi beberapa saat lagi.";
       case "timeout":
-        return "Server KasirPro terlalu lama merespons. Coba lagi beberapa saat lagi.";
+        return "Server KasirFlow terlalu lama merespons. Coba lagi beberapa saat lagi.";
       case "server":
-        return "Server KasirPro sedang bermasalah. Coba lagi beberapa saat lagi.";
+        return "Server KasirFlow sedang bermasalah. Coba lagi beberapa saat lagi.";
       case "rate_limited":
         return error.message || "Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.";
       default:

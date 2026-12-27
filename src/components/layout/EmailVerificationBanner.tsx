@@ -14,7 +14,7 @@ function describeResendError(error: unknown): string {
       case "network":
       case "timeout":
       case "server":
-        return "Server KasirPro sedang tidak bisa dihubungi. Coba lagi beberapa saat lagi.";
+        return "Server KasirFlow sedang tidak bisa dihubungi. Coba lagi beberapa saat lagi.";
       case "rate_limited":
         return "Terlalu banyak permintaan kirim ulang. Tunggu sebentar lalu coba lagi.";
       default:

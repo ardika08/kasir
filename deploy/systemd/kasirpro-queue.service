@@ -1,4 +1,4 @@
-# KasirPro — worker antrean Laravel (QUEUE_CONNECTION=database).
+# KasirFlow — worker antrean Laravel (QUEUE_CONNECTION=database).
 # Dipasang oleh deploy/scripts/install-config.sh ke /etc/systemd/system/.
 # deploy.sh memanggil "php artisan queue:restart": worker selesai dengan rapi
 # setelah job berjalan, lalu systemd menyalakannya lagi dengan kode terbaru.
@@ -7,7 +7,7 @@
 # Lihat log  : sudo journalctl -u kasirpro-queue -n 100 --no-pager
 
 [Unit]
-Description=KasirPro Laravel queue worker
+Description=KasirFlow Laravel queue worker
 After=network.target mysql.service mariadb.service
 StartLimitIntervalSec=0
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# KasirPro — pasang konfigurasi server dari repo (Nginx, systemd, cron, logrotate)
+# KasirFlow — pasang konfigurasi server dari repo (Nginx, systemd, cron, logrotate)
 # =============================================================================
 # Jalankan sebagai root SETELAH repo di-clone ke /var/www/kasirpro dan
 # Cloudflare Origin Certificate disimpan di /etc/nginx/ssl/:

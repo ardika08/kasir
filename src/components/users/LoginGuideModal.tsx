@@ -17,7 +17,7 @@ const steps = [
   {
     title: "Buka halaman masuk",
     description:
-      "Buka KasirPro lalu masuk dengan email dan kata sandi awal di halaman /masuk. Status akun masih menunggu masuk pertama.",
+      "Buka KasirFlow lalu masuk dengan email dan kata sandi awal di halaman /masuk. Status akun masih menunggu masuk pertama.",
   },
   {
     title: "Mulai bekerja",
@@ -32,9 +32,9 @@ const steps = [
 ];
 
 const guideText = [
-  "Cara masuk KasirPro:",
+  "Cara masuk KasirFlow:",
   "1. Minta pemilik toko membuatkan akun dan kata sandi awal (minimal 8 karakter).",
-  "2. Buka halaman masuk KasirPro (/masuk).",
+  "2. Buka halaman masuk KasirFlow (/masuk).",
   "3. Masuk dengan email dan kata sandi awal yang diberikan.",
   "4. Menu otomatis menyesuaikan peran dari server.",
   "",

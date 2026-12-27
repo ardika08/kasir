@@ -56,7 +56,7 @@ class ReceiptService
         ])->values()->all();
 
         $watermark = $store->plan === 'free'
-            ? ['brand' => 'KasirPro', 'tagline' => 'Lebih dari Sekadar Kasir.']
+            ? ['brand' => 'KasirFlow']
             : null;
 
         $isPremium = $store->plan === 'premium';
@@ -196,7 +196,7 @@ class ReceiptService
 
         if (! $isPremium) {
             $lines[] = '';
-            $lines[] = 'KasirPro — Lebih dari Sekadar Kasir.';
+            $lines[] = 'KasirFlow';
         }
 
         return implode("\n", $lines);

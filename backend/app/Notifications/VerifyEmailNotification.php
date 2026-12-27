@@ -45,11 +45,11 @@ class VerifyEmailNotification extends Notification
         $url = $origin.$relative;
 
         return (new MailMessage)
-            ->subject('Verifikasi email KasirPro')
+            ->subject('Verifikasi email KasirFlow')
             ->greeting('Halo, '.$notifiable->name)
-            ->line('Terima kasih sudah mendaftar di KasirPro. Konfirmasi alamat email Anda dengan menekan tombol di bawah ini.')
+            ->line('Terima kasih sudah mendaftar di KasirFlow. Konfirmasi alamat email Anda dengan menekan tombol di bawah ini.')
             ->action('Verifikasi Email', $url)
             ->line("Tautan ini berlaku selama {$expireHours} jam. Jika Anda tidak merasa mendaftar, abaikan email ini.")
-            ->salutation('Salam, Tim KasirPro');
+            ->salutation('Salam, Tim KasirFlow');
     }
 }

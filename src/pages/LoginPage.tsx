@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Eye, EyeOff, Moon, Sun } from "lucide-react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
+import BrandLogo from "../components/brand/BrandLogo";
 import { useCurrentUser } from "../context/CurrentUserContext";
 import { ApiError } from "../lib/api";
 import { useTheme } from "../lib/hooks";
@@ -19,11 +20,11 @@ function describeLoginError(error: unknown): string {
         return "Perangkat sedang offline. Sambungkan internet untuk masuk.";
       // Perangkat online (sudah dicek di atas), jadi masalahnya di server, bukan internet.
       case "network":
-        return "Server KasirPro sedang tidak bisa dihubungi. Internet perangkat ini tersambung; coba lagi beberapa saat lagi atau hubungi pemilik toko.";
+        return "Server KasirFlow sedang tidak bisa dihubungi. Internet perangkat ini tersambung; coba lagi beberapa saat lagi atau hubungi pemilik toko.";
       case "timeout":
-        return "Server KasirPro terlalu lama merespons. Coba lagi beberapa saat lagi.";
+        return "Server KasirFlow terlalu lama merespons. Coba lagi beberapa saat lagi.";
       case "server":
-        return "Server KasirPro sedang bermasalah. Coba lagi beberapa saat lagi atau hubungi pemilik toko.";
+        return "Server KasirFlow sedang bermasalah. Coba lagi beberapa saat lagi atau hubungi pemilik toko.";
       case "rate_limited":
         return "Terlalu banyak percobaan masuk. Tunggu sebentar lalu coba lagi.";
       case "unauthorized":
@@ -98,17 +99,9 @@ export default function LoginPage() {
     <div className="min-h-dvh bg-background text-foreground">
       <div className="mx-auto flex min-h-dvh w-full max-w-[1180px] flex-col px-4 py-5 sm:px-6 lg:px-8">
         <header className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span
-              aria-hidden
-              className="grid size-10 place-items-center rounded-[6px] bg-brand text-[18px] font-bold text-on-brand"
-            >
-              K
-            </span>
-            <div>
-              <p className="text-[18px] font-bold leading-tight">KasirPro</p>
-              <p className="text-[13px] leading-tight text-muted">Buku kas warung</p>
-            </div>
+          <div className="flex min-w-0 flex-col items-start gap-0.5">
+            <BrandLogo variant="horizontal" className="h-7 w-auto" />
+            <p className="text-[13px] leading-tight text-muted">Buku kas warung</p>
           </div>
           <button
             type="button"
@@ -122,7 +115,7 @@ export default function LoginPage() {
         </header>
 
         <main className="grid flex-1 items-center gap-8 py-8 lg:grid-cols-[minmax(0,1fr)_420px] lg:gap-16 lg:py-12">
-          <section className="hidden lg:block" aria-label="Tentang KasirPro">
+          <section className="hidden lg:block" aria-label="Tentang KasirFlow">
             <h1 className="max-w-lg text-[2.5rem] font-bold leading-[1.15] tracking-tight">
               Catat penjualan rapi, tetap jalan walau internet putus.
             </h1>

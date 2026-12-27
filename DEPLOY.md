@@ -1,10 +1,10 @@
-# Panduan Deploy Produksi KasirPro
+# Panduan Deploy Produksi KasirFlow
 
 > **Server sudah memakai Coolify? Ikuti [DEPLOY-COOLIFY.md](DEPLOY-COOLIFY.md).**
 > Jangan jalankan skrip `deploy/scripts/*` (setup-server, Nginx host, ufw) di server
 > Coolify — bisa bentrok dengan Coolify dan aplikasi lain.
 
-Panduan ini membawa KasirPro dari laptop Anda ke internet, langkah demi langkah.
+Panduan ini membawa KasirFlow dari laptop Anda ke internet, langkah demi langkah.
 Ikuti **urut dari atas ke bawah** dan centang tiap kotak setelah selesai.
 Perkiraan waktu pertama kali: 2–4 jam (sebagian besar menunggu DNS & membaca).
 
@@ -159,7 +159,7 @@ Catat semua nilai di bawah di password manager — semuanya akan dipakai di lang
 ### 4B. Cloudflare Turnstile (anti-bot di pendaftaran/login)
 
 - [ ] Cloudflare dashboard → **Turnstile → Add widget**.
-  - Widget name: `KasirPro produksi`
+  - Widget name: `KasirFlow produksi`
   - Hostname: `kasirflow.web.id`
   - Widget mode: **Managed**
 - [ ] Simpan **Site Key** (publik) dan **Secret Key** (rahasia).
@@ -270,7 +270,7 @@ Tabel ini menjelaskan **dari mana** setiap nilai didapat:
 
 | Variabel | Isi | Sumber |
 | --- | --- | --- |
-| `APP_NAME` | `KasirPro` | Tampil di email. |
+| `APP_NAME` | `KasirFlow` | Tampil di email. |
 | `APP_ENV` | `production` | Wajib. `deploy.sh` menolak nilai lain. Seeder demo diblokir di production. |
 | `APP_KEY` | (otomatis) | `php artisan key:generate`. **Jangan diganti** setelah aplikasi dipakai. |
 | `APP_DEBUG` | `false` | Wajib `false`. `deploy.sh` menolak `true`. |
@@ -350,7 +350,7 @@ nano deploy/.env.frontend
   cache Laravel → migrasi database → tukar frontend → reload PHP-FPM & worker → cek `/up`.
   Build pertama bisa makan 3–8 menit di VPS 2 GB.
 - [ ] Output diakhiri `/up : OK` dan `halaman utama : OK`.
-- [ ] Buka `https://kasirflow.web.id` di browser → muncul halaman login KasirPro, gembok HTTPS valid.
+- [ ] Buka `https://kasirflow.web.id` di browser → muncul halaman login KasirFlow, gembok HTTPS valid.
 
 ## 8. Buat toko pertama
 

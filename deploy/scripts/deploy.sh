@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# KasirPro — deploy / update aplikasi (bisa diulang kapan saja)
+# KasirFlow — deploy / update aplikasi (bisa diulang kapan saja)
 # =============================================================================
 # Jalankan sebagai user deploy (BUKAN root):
 #

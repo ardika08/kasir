@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# KasirPro — backup database harian (mysqldump + gzip, simpan 14 hari)
+# KasirFlow — backup database harian (mysqldump + gzip, simpan 14 hari)
 # =============================================================================
 # Dijalankan otomatis tiap malam oleh /etc/cron.d/kasirpro sebagai root lewat
 # salinan /usr/local/sbin/kasirpro-backup-db. Bisa juga manual kapan saja:

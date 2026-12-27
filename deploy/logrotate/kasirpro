@@ -1,4 +1,4 @@
-# /etc/logrotate.d/kasirpro — rotasi log skrip pemeliharaan KasirPro.
+# /etc/logrotate.d/kasirpro — rotasi log skrip pemeliharaan KasirFlow.
 # (Log Laravel dirotasi sendiri oleh Laravel bila LOG_STACK=daily.)
 /var/log/kasirpro-*.log {
     weekly

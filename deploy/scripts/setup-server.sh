@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# KasirPro — persiapan server PERTAMA KALI (Ubuntu 24.04 LTS)
+# KasirFlow — persiapan server PERTAMA KALI (Ubuntu 24.04 LTS)
 # =============================================================================
 # Jalankan sebagai root di VPS baru:
 #
@@ -152,7 +152,7 @@ fi
 # ---------- 3. User deploy & folder aplikasi ----------
 log "Menyiapkan user deploy '${DEPLOY_USER}' dan folder ${APP_DIR}"
 if ! id "${DEPLOY_USER}" >/dev/null 2>&1; then
-  adduser --disabled-password --gecos "KasirPro deploy" "${DEPLOY_USER}"
+  adduser --disabled-password --gecos "KasirFlow deploy" "${DEPLOY_USER}"
 fi
 # Masuk grup www-data supaya bisa berbagi akses ke storage/ & bootstrap/cache.
 usermod -aG www-data "${DEPLOY_USER}"
@@ -177,7 +177,7 @@ install -d -m 0750 /var/backups/kasirpro
 # Izin sudo TERBATAS untuk deploy.sh (tanpa kata sandi, hanya perintah ini).
 sudoers_file="/etc/sudoers.d/kasirpro-deploy"
 cat > "${sudoers_file}.tmp" <<EOF
-# Dibuat oleh setup-server.sh — user deploy boleh me-reload layanan KasirPro saja.
+# Dibuat oleh setup-server.sh — user deploy boleh me-reload layanan KasirFlow saja.
 ${DEPLOY_USER} ALL=(root) NOPASSWD: /usr/bin/systemctl reload php${PHP_VERSION}-fpm, /usr/bin/systemctl restart php${PHP_VERSION}-fpm, /usr/bin/systemctl reload nginx, /usr/bin/systemctl restart kasirpro-queue, /usr/bin/systemctl status kasirpro-queue
 EOF
 visudo -cf "${sudoers_file}.tmp" >/dev/null || die "File sudoers tidak valid."
@@ -187,7 +187,7 @@ rm -f "${sudoers_file}.tmp"
 # ---------- 4. PHP tuning ----------
 log "Mengatur PHP-FPM"
 cat > "/etc/php/${PHP_VERSION}/fpm/conf.d/99-kasirpro.ini" <<'EOF'
-; KasirPro — dibuat oleh setup-server.sh
+; KasirFlow — dibuat oleh setup-server.sh
 ; Foto produk maks 2 MB (validasi Laravel); beri ruang untuk multipart & JSON sync.
 upload_max_filesize = 8M
 post_max_size = 10M
@@ -220,7 +220,7 @@ systemctl restart "php${PHP_VERSION}-fpm"
 log "Mengatur ${DB_ENGINE} untuk RAM kecil"
 if [[ "${DB_ENGINE}" == "mysql" ]]; then
   cat > "${DB_CONF_DIR}/99-kasirpro.cnf" <<'EOF'
-# KasirPro — dibuat oleh setup-server.sh (VPS 2 GB RAM)
+# KasirFlow — dibuat oleh setup-server.sh (VPS 2 GB RAM)
 [mysqld]
 bind-address = 127.0.0.1
 mysqlx = OFF
@@ -232,7 +232,7 @@ collation-server = utf8mb4_unicode_ci
 EOF
 else
   cat > "${DB_CONF_DIR}/99-kasirpro.cnf" <<'EOF'
-# KasirPro — dibuat oleh setup-server.sh (VPS 2 GB RAM)
+# KasirFlow — dibuat oleh setup-server.sh (VPS 2 GB RAM)
 [mysqld]
 bind-address = 127.0.0.1
 innodb_buffer_pool_size = 256M

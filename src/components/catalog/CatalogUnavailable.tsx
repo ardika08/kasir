@@ -1,4 +1,5 @@
 import { RefreshCw, Store } from "lucide-react";
+import BrandLogo from "../brand/BrandLogo";
 
 type CatalogUnavailableProps =
   | { kind: "loading" }
@@ -51,8 +52,11 @@ export default function CatalogUnavailable(props: CatalogUnavailableProps) {
         </main>
 
         <footer className="mt-6 border-t border-line pt-4 text-center">
-          <p className="text-[12px] text-muted">
-            Dibuat dengan <span className="font-semibold text-foreground">KasirPro</span>
+          <p className="flex items-center justify-center gap-1.5 text-[12px] text-muted">
+            <BrandLogo variant="mark" className="h-5 w-5 shrink-0" label={null} />
+            <span>
+              Dibuat dengan <span className="font-semibold text-foreground">KasirFlow</span>
+            </span>
           </p>
         </footer>
       </div>

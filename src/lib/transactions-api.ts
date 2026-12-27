@@ -93,7 +93,6 @@ export type ReceiptStore = {
 
 export type ReceiptWatermarkData = {
   brand: string;
-  tagline: string;
 };
 
 export type ReceiptData = {
@@ -547,9 +546,7 @@ export function mapReceipt(api: ApiReceipt): ReceiptData {
       receiptWidth: api.store.receipt_width === "58mm" ? "58mm" : "80mm",
       timezone: nullableString(api.store.timezone),
     },
-    watermark: api.watermark
-      ? { brand: api.watermark.brand, tagline: api.watermark.tagline }
-      : null,
+    watermark: api.watermark ? { brand: api.watermark.brand } : null,
     transaction: detail,
   };
 }
@@ -757,9 +754,7 @@ export function mapLocalReceipt(detail: TransactionDetail): ReceiptData {
       receiptWidth: storeProfile.receiptWidth,
       timezone: null,
     },
-    watermark: premium
-      ? null
-      : { brand: "KasirPro", tagline: "Lebih dari Sekadar Kasir." },
+    watermark: premium ? null : { brand: "KasirFlow" },
     transaction: detail,
   };
 }

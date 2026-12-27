@@ -1,26 +1,26 @@
 # Tampilan & Pengaturan
 
-Aplikasi terasa nyaman di berbagai perangkat dengan identitas visual KasirPro yang konsisten (biru #1F41BB, putih, abu-abu netral), lengkap dengan panduan awal untuk pengguna baru.
+Aplikasi terasa nyaman di berbagai perangkat dengan identitas visual KasirFlow yang konsisten (biru #2563EB, putih, abu-abu netral), lengkap dengan panduan awal untuk pengguna baru.
 
 ## Spesifikasi
 
 ### Tujuan
-Membuat aplikasi terasa nyaman dan konsisten dipakai di berbagai perangkat (ponsel & tablet), dengan identitas visual **KasirPro** yang seragam di semua layar, serta panduan singkat bagi pengguna baru agar cepat paham cara memakai aplikasi.
+Membuat aplikasi terasa nyaman dan konsisten dipakai di berbagai perangkat (ponsel & tablet), dengan identitas visual **KasirFlow** yang seragam di semua layar, serta panduan singkat bagi pengguna baru agar cepat paham cara memakai aplikasi.
 
-### Identitas Visual (Brand KasirPro)
-- **Nama:** KasirPro — **Slogan:** "Lebih dari Sekadar Kasir."
-- **Warna utama:** biru `#1F41BB` — satu-satunya warna aksen brand. Dipakai untuk tombol aksi utama (Bayar, Simpan), ikon aktif, tautan, grafik utama, dan logo. Tidak dipakai sebagai latar area luas agar tampilan tetap clean.
+### Identitas Visual (Brand KasirFlow)
+- **Nama:** KasirFlow (tanpa slogan); logo mengikuti kit di `docs/brand/PANDUAN-LOGO.md` (horizontal, tumpuk, simbol; wordmark huruf kecil "kasirflow").
+- **Warna utama:** biru `#2563EB` (mode gelap `#60A5FA`) — satu-satunya warna aksen brand. Dipakai untuk tombol aksi utama (Bayar, Simpan), ikon aktif, tautan, grafik utama, dan logo. Tidak dipakai sebagai latar area luas agar tampilan tetap clean.
 - **Warna pendukung:** putih `#FFFFFF` (latar utama & kartu mode terang) dan abu-abu netral (latar sekunder, garis pemisah, teks sekunder, status non-aktif). Teks utama abu-gelap mendekati hitam.
 - **Warna status** (hijau lunas/berhasil, merah gagal/stok habis, kuning peringatan) hanya untuk makna status, bukan hiasan, agar tidak bersaing dengan biru brand.
-- **Kontras:** teks di atas biru `#1F41BB` wajib putih; hindari teks abu di atas biru.
+- **Kontras:** teks di atas biru `#2563EB` (mode terang) wajib putih (5,17:1); di mode gelap teks di atas `#60A5FA` wajib gelap `#0F172A` (7,02:1); hindari teks abu di atas biru.
 - **Design token wajib:** semua warna, radius, spacing, dan tipografi dikunci sekali di satu sumber token (mis. CSS variable/tema), **bukan** ditulis ulang per komponen. Tona abu-abu spesifik dan varian biru mode gelap ditentukan di tahap token ini.
-- **Mode gelap:** wajib menyediakan varian biru lebih terang; biru `#1F41BB` tidak dipakai untuk teks kecil di latar gelap.
+- **Mode gelap:** memakai varian biru lebih terang `#60A5FA`; biru `#2563EB` tidak dipakai untuk teks kecil di latar gelap.
 - **Pemakaian nama & slogan konsisten** di layar sambutan, Setup Toko, header laporan, halaman katalog WA Order, dan struk.
 
 ### Selesai bila
-- Semua warna, tipografi, dan jarak antar elemen bersumber dari satu set design token brand KasirPro (biru `#1F41BB`, putih, abu-abu netral), sehingga tidak ada komponen yang memakai warna biru/abu hardcoded berbeda.
-- Tombol aksi utama, ikon aktif, tautan, dan grafik memakai biru `#1F41BB`; latar area luas tetap putih/abu netral; warna status hanya muncul untuk makna status.
-- Nama **KasirPro** dan slogan "Lebih dari Sekadar Kasir." tampil konsisten di layar sambutan, Setup Toko, header laporan, serta logo aplikasi.
+- Semua warna, tipografi, dan jarak antar elemen bersumber dari satu set design token brand KasirFlow (biru `#2563EB`, putih, abu-abu netral), sehingga tidak ada komponen yang memakai warna biru/abu hardcoded berbeda.
+- Tombol aksi utama, ikon aktif, tautan, dan grafik memakai biru `#2563EB`; latar area luas tetap putih/abu netral; warna status hanya muncul untuk makna status.
+- Nama **KasirFlow** dan logo aplikasi tampil konsisten di layar sambutan, Setup Toko, header laporan, serta struk.
 - Pengguna baru saat pertama membuka aplikasi otomatis melihat panduan singkat yang mengenalkan menu Kasir, Produk, dan Laporan, dan panduan ini bisa dibuka ulang dari Pengaturan.
 - Tersedia pilihan tampilan gelap dengan varian biru yang lebih terang (kontras teks lolos aksesibilitas), bisa dinyalakan/dimatikan, dan pilihannya tetap tersimpan saat aplikasi dibuka lagi.
 - Tampilan menyesuaikan otomatis saat dipakai di tablet atau posisi mendatar, tanpa elemen terpotong atau sulit ditekan.
@@ -95,12 +95,12 @@ Memungkinkan pengguna memasang aplikasi ke layar utama perangkat seperti aplikas
 
 ### 11. Buat endpoint API simpan & ambil preferensi tampilan
 
-### 12. Kunci design token brand KasirPro (biru #1F41BB, putih, abu netral, varian dark mode)
+### 12. Kunci design token brand KasirFlow (biru #2563EB, putih, abu netral, varian dark mode)
 
-Definisikan satu sumber token warna/tipografi/spacing: primary #1F41BB, putih #FFFFFF, skala abu netral, warna status (hijau/merah/kuning), serta varian biru lebih terang untuk mode gelap. Ganti semua warna hardcoded di komponen dengan token ini.
+Definisikan satu sumber token warna/tipografi/spacing: primary #2563EB, putih #FFFFFF, skala abu netral, warna status (hijau/merah/kuning), serta varian biru lebih terang untuk mode gelap. Ganti semua warna hardcoded di komponen dengan token ini.
 
 **Prompt:**
 
 ```
-Buat file design token (mis. src/styles/tokens.css + konfigurasi tema) berisi: primary-500 #1F41BB, skala netral (50–900), warna status success/danger/warning, radius, spacing, dan tipografi. Sertakan blok tema gelap dengan varian biru lebih terang yang lolos kontras teks. Refactor komponen agar memakai token (tidak ada hex hardcoded untuk brand). Pastikan teks di atas primary selalu putih.
+Buat file design token (mis. src/styles/tokens.css + konfigurasi tema) berisi: primary-500 #2563EB, skala netral (50–900), warna status success/danger/warning, radius, spacing, dan tipografi. Sertakan blok tema gelap dengan varian biru lebih terang yang lolos kontras teks. Refactor komponen agar memakai token (tidak ada hex hardcoded untuk brand). Pastikan teks di atas primary selalu putih.
 ```

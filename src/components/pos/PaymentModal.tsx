@@ -254,7 +254,7 @@ function buildWhatsAppText(
         ]),
     "",
     "Terima kasih sudah berbelanja!",
-    "— via KasirPro",
+    "— via KasirFlow",
   ].join("\n");
 }
 
