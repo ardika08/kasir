@@ -23,7 +23,7 @@ export default function DeviceDisabledScreen() {
   return (
     <div className="min-h-dvh bg-background px-4 py-8 text-foreground sm:px-6">
       <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-md flex-col justify-center">
-        <div className="flex min-w-0 flex-col items-start gap-0.5">
+        <div className="flex min-w-0 flex-col items-start gap-2">
           <BrandLogo variant="horizontal" className="h-7 w-auto" />
           <p className="text-[13px] leading-tight text-muted">Buku kas warung</p>
         </div>

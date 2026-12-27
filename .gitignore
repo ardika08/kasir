@@ -10,3 +10,4 @@ dist-ssr/
 .vite/
 
 *.log
+ls-backup-*.json

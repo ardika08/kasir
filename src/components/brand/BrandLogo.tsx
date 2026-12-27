@@ -60,17 +60,17 @@ export default function BrandLogo({
       {...rest}
     >
       {variant === "mark" && (
-        <path fill="var(--brand)" transform={MARK_TRANSFORM} d={MARK_PATH} />
+        <path style={{ fill: "var(--brand)" }} transform={MARK_TRANSFORM} d={MARK_PATH} />
       )}
       {variant === "horizontal" && (
         <>
           <path
-            fill="var(--brand)"
+            style={{ fill: "var(--brand)" }}
             transform={HORIZONTAL_MARK_TRANSFORM}
             d={HORIZONTAL_MARK}
           />
           <path
-            fill="var(--logo-text)"
+            style={{ fill: "var(--logo-text)" }}
             transform={HORIZONTAL_TEXT_TRANSFORM}
             d={HORIZONTAL_TEXT}
           />
@@ -79,12 +79,12 @@ export default function BrandLogo({
       {variant === "stacked" && (
         <>
           <path
-            fill="var(--brand)"
+            style={{ fill: "var(--brand)" }}
             transform={STACKED_MARK_TRANSFORM}
             d={STACKED_MARK}
           />
           <path
-            fill="var(--logo-text)"
+            style={{ fill: "var(--logo-text)" }}
             transform={STACKED_TEXT_TRANSFORM}
             d={STACKED_TEXT}
           />

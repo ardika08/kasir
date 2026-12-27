@@ -95,6 +95,17 @@ export type ReceiptWatermarkData = {
   brand: string;
 };
 
+/**
+ * Watermark struk selalu memakai brand aktif. Cache lama (sebelum rebrand)
+ * bisa menyimpan watermark `KasirPro` lengkap dengan `tagline`; bila ada,
+ * normalisasi menjadi `{ brand: "KasirFlow" }`, bila null tetap null.
+ */
+function normalizeReceiptWatermark(
+  watermark: ReceiptWatermarkData | null | undefined,
+): ReceiptWatermarkData | null {
+  return watermark ? { brand: "KasirFlow" } : null;
+}
+
 export type ReceiptData = {
   store: ReceiptStore;
   watermark: ReceiptWatermarkData | null;
@@ -546,7 +557,7 @@ export function mapReceipt(api: ApiReceipt): ReceiptData {
       receiptWidth: api.store.receipt_width === "58mm" ? "58mm" : "80mm",
       timezone: nullableString(api.store.timezone),
     },
-    watermark: api.watermark ? { brand: api.watermark.brand } : null,
+    watermark: normalizeReceiptWatermark(api.watermark),
     transaction: detail,
   };
 }
@@ -1032,7 +1043,14 @@ export function loadCachedReceipt(id: string): {
   const receipt = record?.receipt ?? null;
   const detail = normalizeCachedDetail(receipt?.transaction);
   return {
-    receipt: receipt && detail ? { ...receipt, transaction: detail } : null,
+    receipt:
+      receipt && detail
+        ? {
+            ...receipt,
+            watermark: normalizeReceiptWatermark(receipt.watermark),
+            transaction: detail,
+          }
+        : null,
     savedAt: record?.savedAt ?? null,
   };
 }

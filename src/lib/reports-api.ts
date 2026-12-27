@@ -728,7 +728,7 @@ export function describeReportError(error: unknown): ReportErrorInfo {
 
 export function defaultReportFilename(range: DateRange): string {
   const suffix = range.start === range.end ? range.start : `${range.start}_${range.end}`;
-  return `kasirpro-laporan-${suffix}.csv`;
+  return `kasirflow-laporan-${suffix}.csv`;
 }
 
 export type ReportCsvDownload = {

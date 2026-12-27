@@ -194,6 +194,13 @@ Aplikasi → tab **Environment Variables**. Cara tercepat: klik **Developer view
 
 ### A. Variabel runtime
 
+> **Mengganti `APP_NAME` tidak mereset sesi/rate-limit.** Default
+> `SESSION_COOKIE` dan `CACHE_PREFIX` di config sudah dikunci ke nilai lama
+> (`kasirpro-session` / `kasirpro-cache-`, dari `APP_NAME=KasirPro`). Tetap
+> tulis keduanya di bawah agar jelas. Bila server lama ternyata memakai
+> `APP_NAME=Laravel` (default Laravel), ganti ke nilai lama
+> `laravel-session` / `laravel-cache-` supaya sesi tidak terputus.
+
 ```dotenv
 APP_NAME=KasirFlow
 APP_ENV=production
@@ -224,6 +231,12 @@ SESSION_ENCRYPT=false
 SESSION_PATH=/
 SESSION_DOMAIN=null
 SESSION_SECURE_COOKIE=true
+# Kunci nama cookie sesi & prefix cache ke nilai lama (APP_NAME lama: KasirPro)
+# agar rebrand ke KasirFlow tidak mereset sesi aktif, cache, atau rate-limit.
+# Bila server lama memakai APP_NAME lain (mis. Laravel), isi nilai lama
+# (laravel-session / laravel-cache-).
+SESSION_COOKIE=kasirpro-session
+CACHE_PREFIX=kasirpro-cache-
 CACHE_STORE=database
 QUEUE_CONNECTION=database
 BROADCAST_CONNECTION=log

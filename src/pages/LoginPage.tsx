@@ -99,7 +99,7 @@ export default function LoginPage() {
     <div className="min-h-dvh bg-background text-foreground">
       <div className="mx-auto flex min-h-dvh w-full max-w-[1180px] flex-col px-4 py-5 sm:px-6 lg:px-8">
         <header className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-col items-start gap-0.5">
+          <div className="flex min-w-0 flex-col items-start gap-2">
             <BrandLogo variant="horizontal" className="h-7 w-auto" />
             <p className="text-[13px] leading-tight text-muted">Buku kas warung</p>
           </div>

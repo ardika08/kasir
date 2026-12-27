@@ -35,7 +35,7 @@ class ReportExportController extends Controller
         $suffix = $from->toDateString() === $to->toDateString()
             ? $from->toDateString()
             : $from->toDateString().'_'.$to->toDateString();
-        $filename = "kasirpro-laporan-{$suffix}.csv";
+        $filename = "kasirflow-laporan-{$suffix}.csv";
 
         return response($csv, 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',

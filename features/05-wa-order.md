@@ -98,12 +98,12 @@ Pesan dikirim lewat skema `wa.me`, jadi seluruh isi adalah teks biasa — tidak 
 
 ### 1. Terapkan branding KasirFlow pada header/footer halaman katalog
 
-Header katalog menonjolkan identitas toko (nama, logo, alamat); footer menampilkan satu baris halus "Dibuat dengan KasirFlow". Tombol aksi memakai biru #2563EB dengan teks putih, latar tetap putih/abu netral.
+Header katalog menonjolkan identitas toko (nama, logo, alamat); footer menampilkan satu baris halus "Dibuat dengan KasirFlow". Tombol aksi memakai biru #2563EB dengan teks putih, latar tetap putih/abu netral. Di dark mode tombol brand memakai teks gelap (`--on-brand` #0F172A) di atas #60A5FA.
 
 **Prompt:**
 
 ```
-Update halaman katalog publik: header menampilkan nama toko, logo, dan alamat dari data identitas toko; footer menampilkan teks halus "Dibuat dengan KasirFlow" (tanpa slogan). Tombol aksi utama pakai token primary #2563EB dengan teks putih; latar halaman pakai token netral. Pastikan responsif di ponsel dan branding KasirFlow tidak mengalahkan identitas toko.
+Update halaman katalog publik: header menampilkan nama toko, logo, dan alamat dari data identitas toko; footer menampilkan teks halus "Dibuat dengan KasirFlow" (tanpa slogan). Tombol aksi utama pakai token primary #2563EB dengan teks putih; latar halaman pakai token netral. Di dark mode tombol brand memakai teks gelap (`--on-brand` #0F172A) di atas #60A5FA. Pastikan responsif di ponsel dan branding KasirFlow tidak mengalahkan identitas toko.
 ```
 
 ### 2. Template pesan WhatsApp pesanan + footer KasirFlow
