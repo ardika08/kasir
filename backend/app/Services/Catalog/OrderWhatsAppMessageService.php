@@ -39,7 +39,7 @@ class OrderWhatsAppMessageService
             $blocks[] = ['Catatan: '.trim($order->notes)];
         }
 
-        $footer = 'Dibuat dengan KasirPro';
+        $footer = 'Dibuat dengan KasirFlow';
 
         if ($catalogUrl !== null && trim($catalogUrl) !== '') {
             $footer .= ' · '.trim($catalogUrl);

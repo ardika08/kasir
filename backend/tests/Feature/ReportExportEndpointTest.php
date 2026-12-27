@@ -60,7 +60,7 @@ class ReportExportEndpointTest extends TestCase
         $content = $response->getContent();
 
         $this->assertStringStartsWith("\u{FEFF}", $content);
-        $this->assertStringContainsString('Laporan Penjualan KasirPro', $content);
+        $this->assertStringContainsString('Laporan Penjualan KasirFlow', $content);
         $this->assertStringContainsString('Periode,2026-10-17 s.d. 2026-10-18', $content);
         $this->assertStringContainsString('Transaksi,3', $content);
         $this->assertStringContainsString('Omzet,195000', $content);

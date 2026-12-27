@@ -23,7 +23,7 @@ class ReportCsvExporter
         array $productTotals = [],
     ): string {
         $lines = [
-            $this->row(['Laporan Penjualan KasirPro']),
+            $this->row(['Laporan Penjualan KasirFlow']),
             $this->row(['Periode', $summary['from'].' s.d. '.$summary['to']]),
             $this->row(['Dibuat', $generatedAt]),
             '',
