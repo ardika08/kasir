@@ -48,22 +48,22 @@ Memperlihatkan isi lengkap satu transaksi agar pengguna tahu barang apa saja yan
 
 ## Sub-fitur: Struk Digital
 
-Kirim atau cetak ulang struk digital tanpa kertas, memakai identitas toko terbaru dan branding KasirPro (watermark nama + slogan hanya di versi gratis).
+Kirim atau cetak ulang struk digital tanpa kertas, memakai identitas toko terbaru dan branding KasirFlow (watermark nama saja hanya di versi gratis).
 
 ### Tujuan
-Memungkinkan pengguna mengirim atau mencetak ulang bukti pembayaran digital dari transaksi lama tanpa kertas, dengan identitas toko sebagai fokus utama dan branding **KasirPro** yang mengikuti paket langganan.
+Memungkinkan pengguna mengirim atau mencetak ulang bukti pembayaran digital dari transaksi lama tanpa kertas, dengan identitas toko sebagai fokus utama dan branding **KasirFlow** yang mengikuti paket langganan.
 
 ### Aturan Branding Struk
-- **Versi gratis:** struk menampilkan watermark **KasirPro** + slogan "Lebih dari Sekadar Kasir." di bagian bawah struk, ukuran kecil dan tidak menutupi isi transaksi.
+- **Versi gratis:** struk menampilkan watermark **KasirFlow** (simbol + teks, monokrom, tanpa slogan) di bagian bawah struk, ukuran kecil dan tidak menutupi isi transaksi.
 - **Versi berbayar:** struk tampil **tanpa watermark** (sesuai model bisnis di PRD).
-- Watermark hanya berupa teks/logo monokrom — saat dicetak ke printer thermal 58mm/80mm tetap terbaca (tidak mengandalkan warna biru `#1F41BB`).
-- Pada tampilan struk digital di layar/aplikasi pesan, aksen biru `#1F41BB` boleh dipakai untuk tombol aksi, bukan untuk mewarnai teks isi struk.
-- Nama toko (identitas toko) tetap elemen paling menonjol; branding KasirPro bersifat sekunder.
+- Watermark hanya berupa simbol + teks monokrom (hitam) — saat dicetak ke printer thermal 58mm/80mm tetap terbaca (tidak mengandalkan warna biru `#2563EB`).
+- Pada tampilan struk digital di layar/aplikasi pesan, aksen biru `#2563EB` boleh dipakai untuk tombol aksi, bukan untuk mewarnai teks isi struk.
+- Nama toko (identitas toko) tetap elemen paling menonjol; branding KasirFlow bersifat sekunder.
 
 ### Selesai bila
 - Dari detail transaksi, pengguna bisa membuka tampilan struk digital yang memuat identitas toko (nama, alamat, telepon), daftar barang, total, metode bayar, dan tanggal transaksi.
 - Tersedia aksi untuk membagikan struk (mis. sebagai teks/gambar ke aplikasi pesan) dan mencetak ulang, dengan struk yang sama persis seperti saat transaksi pertama.
-- Struk versi gratis menampilkan watermark KasirPro + slogan di bagian bawah; setelah pengguna berlangganan, struk yang sama tampil tanpa watermark.
+- Struk versi gratis menampilkan watermark KasirFlow di bagian bawah; setelah pengguna berlangganan, struk yang sama tampil tanpa watermark.
 - Watermark tetap terbaca pada cetakan thermal 58mm maupun 80mm dan tidak menutupi baris total maupun identitas toko.
 - Bila nama atau alamat toko diubah, struk yang dicetak ulang memakai data toko terbaru, dan pengguna mendapat konfirmasi setelah struk berhasil dibagikan atau dicetak.
 
@@ -89,12 +89,12 @@ Memungkinkan pengguna mengirim atau mencetak ulang bukti pembayaran digital dari
 
 ### 10. Buat service struk digital dengan data toko terbaru
 
-### 11. Terapkan watermark KasirPro + slogan di struk versi gratis
+### 11. Terapkan watermark KasirFlow di struk versi gratis
 
-Tambahkan footer watermark "KasirPro — Lebih dari Sekadar Kasir." pada struk versi gratis, monokrom agar terbaca di printer thermal 58mm/80mm, dan hilangkan saat pengguna berlangganan. Nama toko tetap elemen paling menonjol.
+Tambahkan footer watermark "KasirFlow" (simbol + teks) pada struk versi gratis, monokrom agar terbaca di printer thermal 58mm/80mm, dan hilangkan saat pengguna berlangganan. Nama toko tetap elemen paling menonjol.
 
 **Prompt:**
 
 ```
-Tambahkan komponen footer struk yang menampilkan nama KasirPro + slogan "Lebih dari Sekadar Kasir." bila paket pengguna adalah gratis (cek flag langganan store). Watermark berupa teks/logo monokrom, ukuran kecil, di bawah total, tidak menutupi isi. Saat flag berbayar aktif, footer tidak dirender. Uji pada lebar 58mm dan 80mm serta pada struk digital di layar.
+Tambahkan komponen footer struk yang menampilkan simbol + nama KasirFlow (tanpa slogan) bila paket pengguna adalah gratis (cek flag langganan store). Watermark berupa logo monokrom, ukuran kecil, di bawah total, tidak menutupi isi. Saat flag berbayar aktif, footer tidak dirender. Uji pada lebar 58mm dan 80mm serta pada struk digital di layar.
 ```

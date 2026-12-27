@@ -1,6 +1,6 @@
 #!/bin/sh
 # =============================================================================
-# KasirPro — entrypoint container (Coolify)
+# KasirFlow — entrypoint container (Coolify)
 # =============================================================================
 # Dijalankan oleh tini (PID 1) sebagai user www-data. Urutan:
 #   1. Validasi env wajib (APP_KEY, APP_DEBUG di production, PHOTO_ORIGIN).
@@ -168,7 +168,7 @@ else
     log "RUN_SCHEDULER=false: scheduler tidak dijalankan di container ini."
 fi
 
-log "KasirPro berjalan di port 8080 (php-fpm=$FPM_PID nginx=$NGINX_PID${SCHED_PID:+ scheduler=$SCHED_PID})."
+log "KasirFlow berjalan di port 8080 (php-fpm=$FPM_PID nginx=$NGINX_PID${SCHED_PID:+ scheduler=$SCHED_PID})."
 
 stop_all() {
     # QUIT = berhenti dengan anggun untuk nginx & php-fpm; TERM untuk scheduler.

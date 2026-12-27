@@ -26,8 +26,8 @@ Mengisi identitas toko (nama, alamat, logo, nomor telepon/WA) agar struk, katalo
 - Alamat, logo, dan nomor telepon/WA tersimpan dan langsung tampil di struk, halaman katalog WA Order, serta header laporan.
 - Ada pratinjau struk/katalog yang memperlihatkan identitas toko sesuai isian terbaru.
 
-### Aturan Logo Toko (Brand KasirPro)
-Identitas toko milik pengguna adalah elemen paling menonjol; brand KasirPro tidak boleh menimpanya.
+### Aturan Logo Toko (Brand KasirFlow)
+Identitas toko milik pengguna adalah elemen paling menonjol; brand KasirFlow tidak boleh menimpanya.
 
 - **Rasio wajib 1:1 (persegi).** Saat unggah, gambar di-crop tengah ke persegi. Pratinjau crop ditampilkan sebelum disimpan, dan pengguna bisa menggeser area crop.
 - **Ukuran minimal 200×200 px**, disarankan 512×512 px. Di bawah 200 px ditolak dengan pesan "Logo terlalu kecil, minimal 200×200 piksel."
@@ -36,9 +36,9 @@ Identitas toko milik pengguna adalah elemen paling menonjol; brand KasirPro tida
 - **Latar transparan dipertahankan** untuk PNG/WEBP. Bila pengguna mengunggah logo berlatarbelakang putih, aplikasi boleh menawarkan opsi "jadikan transparan" sebagai saran, bukan paksaan.
 - **Dilarang mendistorsi logo:** selalu skala proporsional (`object-fit: contain`), tidak pernah diregangkan.
 - **Versi monokrom otomatis untuk struk thermal:** saat dicetak ke printer 58/80mm, logo dikonversi ke hitam-putih (grayscale/threshold) dan dibatasi tinggi maksimal 8mm agar tidak menghabiskan kertas.
-- **Fallback wajib:** bila logo belum diunggah atau gagal dimuat, tampilkan blok inisial nama toko (maks 2 huruf) dengan latar biru `#1F41BB` dan teks putih — layout struk/katalog tidak boleh berubah bentuk.
+- **Fallback wajib:** bila logo belum diunggah atau gagal dimuat, tampilkan blok inisial nama toko (maks 2 huruf) dengan latar biru `#2563EB` dan teks putih — layout struk/katalog tidak boleh berubah bentuk.
 - **Aksesibilitas:** logo selalu punya `alt` berisi nama toko.
-- **Posisi:** logo toko di header struk, header katalog, dan header laporan. Branding KasirPro hanya muncul di footer (lihat spec Struk Digital & Katalog Online), tidak pernah di area logo toko.
+- **Posisi:** logo toko di header struk, header katalog, dan header laporan. Branding KasirFlow hanya muncul di footer (lihat spec Struk Digital & Katalog Online), tidak pernah di area logo toko.
 - Batas ukuran file, rasio, dan pesan galat harus muncul di UI sebagai teks bantuan, bukan hanya saat error.
 
 ## Sub-fitur: Preferensi Dasar
@@ -113,8 +113,8 @@ Tampilkan logo toko secara konsisten di tiga tempat: struk, katalog WA Order, he
 Kebutuhan:
 - Skala proporsional (`object-fit: contain`), tidak pernah diregangkan/distorsi.
 - Untuk struk thermal 58mm/80mm: konversi logo ke monokrom (grayscale/threshold) dan batasi tinggi maks 8mm.
-- Fallback bila logo kosong atau gagal dimuat: blok inisial nama toko (maks 2 huruf) latar biru #1F41BB, teks putih, ukuran sama dengan area logo agar layout tidak bergeser.
-- Logo toko menempati header; branding KasirPro tidak boleh berada di area logo toko.
+- Fallback bila logo kosong atau gagal dimuat: blok inisial nama toko (maks 2 huruf) latar biru #2563EB, teks putih, ukuran sama dengan area logo agar layout tidak bergeser.
+- Logo toko menempati header; branding KasirFlow tidak boleh berada di area logo toko.
 - Sertakan `alt` berisi nama toko.
 
 Acceptance: uji dengan logo berwarna, logo transparan, logo kosong, dan URL logo gagal — layout struk/katalog tetap rapi di ketiga kondisi.

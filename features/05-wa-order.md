@@ -16,21 +16,21 @@ Mengubah produk yang sudah tercatat di aplikasi menjadi katalog online yang bisa
 
 ## Sub-fitur: Katalog Online
 
-Daftar produk berubah jadi halaman katalog rapi yang bisa dibagikan ke pembeli, dengan identitas toko sebagai fokus dan branding KasirPro yang halus.
+Daftar produk berubah jadi halaman katalog rapi yang bisa dibagikan ke pembeli, dengan identitas toko sebagai fokus dan branding KasirFlow yang halus.
 
 ### Tujuan
 Menyulap daftar produk yang sudah ada di aplikasi menjadi halaman katalog online yang rapi, sehingga pembeli bisa melihat barang dan harga tanpa perlu aplikasi.
 
 ### Aturan Branding Katalog
 - **Identitas toko adalah fokus utama:** nama toko, logo, dan alamat tampil di header katalog.
-- **Branding KasirPro bersifat sekunder:** cukup satu baris footer halus "Dibuat dengan KasirPro" (boleh disertai slogan "Lebih dari Sekadar Kasir."), tidak boleh mengalahkan identitas toko.
-- Tombol aksi di katalog (mis. "Pesan via WhatsApp") memakai biru `#1F41BB` dengan teks putih; latar halaman tetap putih/abu-abu netral agar clean.
+- **Branding KasirFlow bersifat sekunder:** cukup satu baris footer halus "Dibuat dengan KasirFlow" (tanpa slogan), tidak boleh mengalahkan identitas toko.
+- Tombol aksi di katalog (mis. "Pesan via WhatsApp") memakai biru `#2563EB` dengan teks putih; latar halaman tetap putih/abu-abu netral agar clean.
 - Warna status (mis. "Stok habis") memakai warna status, bukan biru brand.
 
 ### Selesai bila
 - Halaman katalog menampilkan produk yang dijual lengkap dengan nama, foto (bila ada), satuan, dan harga dalam format Rupiah sesuai preferensi toko.
-- Header katalog menampilkan identitas toko (nama, logo, alamat) sebagai elemen paling menonjol, dan footer memuat satu baris "Dibuat dengan KasirPro".
-- Tampilan katalog rapi dan nyaman dibuka di ponsel; tombol aksi utama memakai biru `#1F41BB` dengan teks putih, latar tetap putih/abu netral.
+- Header katalog menampilkan identitas toko (nama, logo, alamat) sebagai elemen paling menonjol, dan footer memuat satu baris "Dibuat dengan KasirFlow".
+- Tampilan katalog rapi dan nyaman dibuka di ponsel; tombol aksi utama memakai biru `#2563EB` dengan teks putih, latar tetap putih/abu netral.
 - Pemilik bisa menyalin dan membagikan tautan katalog dengan satu tombol.
 - Produk yang disembunyikan atau stoknya habis tidak ikut tampil sebagai barang yang bisa dipesan.
 
@@ -72,10 +72,10 @@ Mengirim pesanan pembeli ke WhatsApp pemilik sebagai satu pesan rapi, supaya pem
 - Isi pesan mudah dibaca: tiap barang di baris sendiri dan ada baris total di akhir.
 - Pemilik bisa memilih nomor WhatsApp tujuan yang menerima pesanan.
 
-### Aturan Branding Pesan WhatsApp (Brand KasirPro)
+### Aturan Branding Pesan WhatsApp (Brand KasirFlow)
 Pesan dikirim lewat skema `wa.me`, jadi seluruh isi adalah teks biasa — tidak ada gambar, logo, atau CSS. Karena itu branding dilakukan lewat susunan teks yang konsisten.
 
-- **Nama toko wajib jadi baris pertama** dan ditulis tebal dengan `*Nama Toko*` (sintaks bold WhatsApp). Ini identitas utama, bukan KasirPro.
+- **Nama toko wajib jadi baris pertama** dan ditulis tebal dengan `*Nama Toko*` (sintaks bold WhatsApp). Ini identitas utama, bukan KasirFlow.
 - **Struktur pesan baku** (urutan tetap, tiap elemen dipisah satu baris kosong agar enak dibaca di layar ponsel):
   1. `*Nama Toko*`
   2. `Pesanan Baru` + tanggal & jam pesanan
@@ -84,10 +84,10 @@ Pesan dikirim lewat skema `wa.me`, jadi seluruh isi adalah teks biasa — tidak 
   5. `Total: Rp45.000` (tebal, di baris terakhir daftar)
   6. Catatan pembeli, hanya bila ada, diawali `Catatan:`
   7. Alamat/ambil sendiri, hanya bila fitur pengiriman aktif
-  8. Footer halus: `Dibuat dengan KasirPro` (satu baris, tanpa slogan) + tautan katalog bila fitur Katalog Online aktif
-- **Footer KasirPro bersifat halus:** satu baris, ukuran teks sama dengan isi pesan, tanpa emoji, tanpa slogan panjang, dan tidak pernah di atas nama toko.
-- **Tanpa watermark untuk pelanggan akhir:** pesan tidak boleh menyertakan branding KasirPro yang mengganggu pembeli; cukup satu baris footer seperti di atas.
-- **Netral terhadap bahasa:** label memakai istilah Indonesia baku (`Pesanan Baru`, `Total`, `Catatan`, `Dibuat dengan KasirPro`) agar konsisten dengan bahasa UI.
+  8. Footer halus: `Dibuat dengan KasirFlow` (satu baris, tanpa slogan) + tautan katalog bila fitur Katalog Online aktif
+- **Footer KasirFlow bersifat halus:** satu baris, ukuran teks sama dengan isi pesan, tanpa emoji, tanpa slogan panjang, dan tidak pernah di atas nama toko.
+- **Tanpa watermark untuk pelanggan akhir:** pesan tidak boleh menyertakan branding KasirFlow yang mengganggu pembeli; cukup satu baris footer seperti di atas.
+- **Netral terhadap bahasa:** label memakai istilah Indonesia baku (`Pesanan Baru`, `Total`, `Catatan`, `Dibuat dengan KasirFlow`) agar konsisten dengan bahasa UI.
 - **Emoji:** maksimal satu per pesan dan hanya pada baris judul, atau tidak sama sekali. Jangan memakai emoji sebagai pengganti label.
 - **Format angka & mata uang** mengikuti preferensi toko: `Rp` tanpa desimal untuk Rupiah, pemisah ribuan titik (mis. `Rp1.250.000`).
 - **Pemotongan aman:** bila pesan melebihi batas panjang URL `wa.me`, pesan dipecah menjadi beberapa bagian berurutan yang masing-masing tetap memuat `*Nama Toko*` di baris pertama dan ditandai `(1/2)`, `(2/2)` di judul. Jangan pernah memotong di tengah nama barang atau angka harga.
@@ -96,17 +96,17 @@ Pesan dikirim lewat skema `wa.me`, jadi seluruh isi adalah teks biasa — tidak 
 
 ## Task
 
-### 1. Terapkan branding KasirPro pada header/footer halaman katalog
+### 1. Terapkan branding KasirFlow pada header/footer halaman katalog
 
-Header katalog menonjolkan identitas toko (nama, logo, alamat); footer menampilkan satu baris halus "Dibuat dengan KasirPro". Tombol aksi memakai biru #1F41BB dengan teks putih, latar tetap putih/abu netral.
+Header katalog menonjolkan identitas toko (nama, logo, alamat); footer menampilkan satu baris halus "Dibuat dengan KasirFlow". Tombol aksi memakai biru #2563EB dengan teks putih, latar tetap putih/abu netral.
 
 **Prompt:**
 
 ```
-Update halaman katalog publik: header menampilkan nama toko, logo, dan alamat dari data identitas toko; footer menampilkan teks halus "Dibuat dengan KasirPro" (opsional disertai slogan). Tombol aksi utama pakai token primary #1F41BB dengan teks putih; latar halaman pakai token netral. Pastikan responsif di ponsel dan branding KasirPro tidak mengalahkan identitas toko.
+Update halaman katalog publik: header menampilkan nama toko, logo, dan alamat dari data identitas toko; footer menampilkan teks halus "Dibuat dengan KasirFlow" (tanpa slogan). Tombol aksi utama pakai token primary #2563EB dengan teks putih; latar halaman pakai token netral. Pastikan responsif di ponsel dan branding KasirFlow tidak mengalahkan identitas toko.
 ```
 
-### 2. Template pesan WhatsApp pesanan + footer KasirPro
+### 2. Template pesan WhatsApp pesanan + footer KasirFlow
 
 Bangun satu fungsi pembentuk template pesan yang dipakai bersama (pesanan ke pemilik dan tautan katalog), bukan diduplikasi per komponen.
 
@@ -118,7 +118,7 @@ Struktur baku, urutan tetap, dipisah baris kosong:
 5. "Total: Rp45.000" tebal di akhir daftar
 6. Catatan pembeli (hanya bila ada)
 7. Alamat/ambil sendiri (hanya bila pengiriman aktif)
-8. Footer halus: "Dibuat dengan KasirPro" + tautan katalog bila Katalog Online aktif
+8. Footer halus: "Dibuat dengan KasirFlow" + tautan katalog bila Katalog Online aktif
 
 Aturan:
 - Footer satu baris, tanpa emoji, tanpa slogan panjang, tidak pernah di atas nama toko.

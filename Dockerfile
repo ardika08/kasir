@@ -1,5 +1,5 @@
 # =============================================================================
-# KasirPro — image produksi untuk Coolify (build pack "Dockerfile")
+# KasirFlow — image produksi untuk Coolify (build pack "Dockerfile")
 # =============================================================================
 # Satu container berisi:
 #   - frontend React/Vite PWA (hasil build di /var/www/kasirpro/dist)

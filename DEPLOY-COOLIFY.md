@@ -1,4 +1,4 @@
-# Deploy KasirPro di Coolify
+# Deploy KasirFlow di Coolify
 
 Panduan ini untuk server yang **sudah memakai Coolify 4** (Traefik `coolify-proxy`
 memegang port 80/443 dan ada aplikasi lain di server yang sama). Ikuti urut dari
@@ -22,7 +22,7 @@ Cloudflare (DNS proxied, SSL Full (strict), Turnstile, R2 foto)
 Server Coolify ── Traefik (coolify-proxy, sertifikat Let's Encrypt)
                         │ HTTP biasa, jaringan Docker internal
                         ▼
-   Container KasirPro (port 8080, user non-root)
+   Container KasirFlow (port 8080, user non-root)
      ├── Nginx: /  → frontend PWA (dist/) · /api, /up → Laravel
      ├── PHP-FPM 8.3 (Laravel 12)
      └── scheduler Laravel (schedule:work)
@@ -74,7 +74,7 @@ Email: Resend (SMTP)       Foto produk: Cloudflare R2 (https://foto.kasirflow.we
 
 ## 1. Buat Project
 
-- [ ] Coolify → **Projects** → **+ Add** → Name: `KasirPro` → **Continue**.
+- [ ] Coolify → **Projects** → **+ Add** → Name: `KasirFlow` → **Continue**.
 - [ ] Buka project itu → environment **production** (dibuat otomatis).
 
 Semua resource di bawah dibuat di environment ini dan di server yang sama, sehingga
@@ -190,12 +190,12 @@ Aplikasi → tab **Environment Variables**. Cara tercepat: klik **Developer view
 > **Tanda `$` dan `${...}`.** Coolify/Docker Compose bisa mengartikan `$` sebagai
 > variabel. Hindari `$` di kata sandi, atau centang **Is Literal?** pada variabel itu.
 > `MAIL_FROM_NAME="${APP_NAME}"` dari contoh `.env` **tidak** berlaku di container
-> (tidak ada file `.env`), jadi tulis langsung `KasirPro`.
+> (tidak ada file `.env`), jadi tulis langsung `KasirFlow`.
 
 ### A. Variabel runtime
 
 ```dotenv
-APP_NAME=KasirPro
+APP_NAME=KasirFlow
 APP_ENV=production
 APP_KEY=<base64:...dari langkah 4>
 APP_DEBUG=false
@@ -236,7 +236,7 @@ MAIL_PORT=465
 MAIL_USERNAME=resend
 MAIL_PASSWORD=<api-key-resend-re_...>
 MAIL_FROM_ADDRESS=no-reply@kasirflow.web.id
-MAIL_FROM_NAME=KasirPro
+MAIL_FROM_NAME=KasirFlow
 MAIL_TIMEOUT=10
 
 FRONTEND_URL=https://kasirflow.web.id
@@ -325,7 +325,7 @@ Semua `VITE_*` terbaca publik di browser: **jangan pernah** taruh rahasia di sin
   [entrypoint] Menjalankan migrasi...
      INFO  Running migrations.
   [entrypoint] Scheduler aktif (schedule:work).
-  [entrypoint] KasirPro berjalan di port 8080 (...)
+  [entrypoint] KasirFlow berjalan di port 8080 (...)
   ```
   Bila ada baris `[entrypoint] GAGAL: ...`, baca pesannya (lihat [langkah 14](#14-pemecahan-masalah)).
 
@@ -460,7 +460,7 @@ Lalu di perangkat yang benar-benar dipakai (tablet kasir + ponsel):
 
 ## 12. RAM & tuning MariaDB
 
-Server: 2 vCPU, 3,6 GiB RAM, ±1,7 GiB bebas sebelum KasirPro.
+Server: 2 vCPU, 3,6 GiB RAM, ±1,7 GiB bebas sebelum KasirFlow.
 
 | Komponen | Saat sepi | Saat ramai |
 | --- | --- | --- |
@@ -469,7 +469,7 @@ Server: 2 vCPU, 3,6 GiB RAM, ±1,7 GiB bebas sebelum KasirPro.
 | Scheduler (`schedule:work`) | ±35 MB | ±60 MB sesaat |
 | **Container aplikasi** | **±70 MB** | **±400 MB** (batas 768 MB) |
 | MariaDB (buffer pool 192 MB) | ±250 MB | ±350 MB |
-| **Total KasirPro** | **±0,35 GB** | **±0,75 GB** |
+| **Total KasirFlow** | **±0,35 GB** | **±0,75 GB** |
 
 Masih menyisakan ruang dari ±1,7 GB untuk lonjakan dan build. Bila server mulai
 kehabisan RAM, turunkan `pm.max_children` (file `docker/php/fpm-pool.conf`) ke 4.

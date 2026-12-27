@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# KasirPro — perbarui daftar IP Cloudflare
+# KasirFlow — perbarui daftar IP Cloudflare
 # =============================================================================
 # Cloudflare sesekali menambah rentang IP. Skrip ini mengambil daftar resmi
 # (https://www.cloudflare.com/ips-v4 dan /ips-v6) lalu:

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# KasirPro — smoke test image Docker (dipakai .github/workflows/docker-image.yml)
+# KasirFlow — smoke test image Docker (dipakai .github/workflows/docker-image.yml)
 # =============================================================================
 # Pemakaian: docker/ci-smoke-test.sh <nama-container> <base-url> [photo-origin]
 #   mis.     docker/ci-smoke-test.sh app http://127.0.0.1:8080 https://foto.example.com

@@ -6,21 +6,21 @@
 
 | Atribut | Nilai |
 |---|---|
-| **Nama aplikasi** | **KasirPro** |
-| **Slogan** | **"Lebih dari Sekadar Kasir."** |
-| **Warna utama** | Biru `#1F41BB` |
+| **Nama aplikasi** | **KasirFlow** |
+| **Warna utama** | Biru `#2563EB` (mode gelap `#60A5FA`) |
 | **Warna pendukung** | Putih `#FFFFFF` dan abu-abu netral |
 
 **Aturan Pemakaian Warna**
 
-- **Biru `#1F41BB`** — satu-satunya warna aksen/brand. Dipakai untuk aksi utama (tombol "Bayar", "Simpan"), ikon aktif, tautan, grafik utama, dan logo. Tidak dipakai sebagai latar area luas agar tampilan tetap clean.
+- **Biru `#2563EB`** — satu-satunya warna aksen/brand. Dipakai untuk aksi utama (tombol "Bayar", "Simpan"), ikon aktif, tautan, grafik utama, dan logo. Tidak dipakai sebagai latar area luas agar tampilan tetap clean.
 - **Putih `#FFFFFF`** — latar utama mode terang dan latar kartu/panel.
 - **Abu-abu netral** — latar sekunder, garis pemisah, teks sekunder, dan status non-aktif. Teks utama memakai abu-gelap mendekati hitam; teks sekunder abu-menengah.
 - **Warna status** (hijau untuk lunas/berhasil, merah untuk gagal/stok habis, kuning untuk peringatan) dipakai **hanya** untuk makna status, bukan hiasan, agar tidak bersaing dengan biru brand.
-- **Mode gelap** wajib menyediakan versi biru yang lebih terang agar kontras teks tetap lolos aksesibilitas; biru `#1F41BB` di atas latar gelap tidak dipakai untuk teks kecil.
-- **Kontras:** teks di atas biru `#1F41BB` wajib putih; hindari teks abu di atas biru.
-- **Watermark struk:** struk versi gratis menampilkan nama **KasirPro** + slogan; struk berbayar tampil tanpa watermark.
-- Nama **KasirPro** dan slogan dipakai konsisten di layar sambutan, Setup Toko, header laporan, halaman katalog WA Order, dan struk.
+- **Mode gelap** memakai biru brand `#60A5FA`; teks di atas biru terang wajib gelap (`#0F172A`), bukan putih, agar kontras lolos AA.
+- **Kontras:** teks di atas biru `#2563EB` (mode terang) wajib putih; hindari teks abu di atas biru. Rasio utama: putih di atas `#2563EB` 5,17:1; `#0F172A` di atas `#60A5FA` 7,02:1.
+- **Watermark struk:** struk versi gratis menampilkan nama **KasirFlow** (tanpa slogan); struk berbayar tampil tanpa watermark.
+- Nama **KasirFlow** dipakai konsisten di layar sambutan, Setup Toko, header laporan, halaman katalog WA Order, dan struk.
+- **Logo:** memakai kit logo KasirFlow (varian horizontal, tumpuk, simbol) sesuai `docs/brand/PANDUAN-LOGO.md`; wordmark tetap huruf kecil "kasirflow".
 
 *(Catatan: nilai tona abu-abu dan varian biru mode gelap di atas adalah arahan peran warna, bukan palet final bertoken — saat implementasi, kunci ke design token agar konsisten.)*
 
@@ -98,7 +98,7 @@ Setelah membuka aplikasi, pemilik langsung bisa melihat **laporan penjualan hari
   - Daftar Transaksi
   - Cari & Filter (tanggal, nomor transaksi, nama pembeli)
   - Detail Transaksi
-  - Struk Digital — Kirim atau cetak ulang struk digital tanpa kertas, memakai identitas toko terbaru dan branding KasirPro (watermark nama + slogan hanya di versi gratis).
+  - Struk Digital — Kirim atau cetak ulang struk digital tanpa kertas, memakai identitas toko terbaru dan branding KasirFlow (watermark nama saja, hanya di versi gratis).
 - **Produk & Stok**
   - Daftar Produk (tambah/ubah/hapus, foto & harga jual)
   - Master Satuan (pcs, kg, liter, dll.)

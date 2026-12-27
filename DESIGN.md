@@ -1,5 +1,5 @@
 ---
-name: KasirPro
+name: KasirFlow
 description: Kasir UMKM yang ditulis seperti buku kas — baris bertinta biru, ditutup garis dua.
 colors:
   folio: "#f3f6f1"
@@ -8,10 +8,11 @@ colors:
   ledger-line: "#c5d9c9"
   ink-black: "#15191f"
   ink-faded: "#56625a"
-  ink-blue: "#1f41bb"
-  ink-blue-deep: "#17318f"
-  ink-blue-wash: "#e5eaf8"
+  ink-blue: "#2563eb"
+  ink-blue-deep: "#1d4ed8"
+  ink-blue-wash: "#eff6ff"
   on-ink-blue: "#ffffff"
+  logo-text: "#0f172a"
   paid-green: "#067647"
   paid-green-wash: "#e3f3ea"
   caution-amber: "#b54708"
@@ -152,7 +153,7 @@ components:
     width: "448px"
 ---
 
-# Design System: KasirPro
+# Design System: KasirFlow
 
 ## Overview
 **Creative North Star: "Buku Kas yang Hidup"**
@@ -175,10 +176,11 @@ Mode gelap adalah "warung malam hari": kertas gelap kehijauan dengan tinta teran
 Palet tinta di atas kertas: satu kertas, dua tinta, tiga warna status yang hanya bicara bila ada makna.
 
 ### Primary
-- **Tinta Biru** (#1f41bb): harga produk, tab kategori aktif, item navigasi aktif, angka "di pesanan", tombol Bayar, garis fokus, seleksi teks, dan caret. Mode gelap: #93a8ff.
-- **Tinta Biru Tua** (#17318f): hover tombol Bayar dan tombol berisi tinta biru. Mode gelap: #aebcff.
-- **Basuhan Biru** (#e5eaf8): latar sel produk yang sudah masuk pesanan, opsi pencarian aktif, item navigasi aktif, pita Open Bill. Mode gelap: #1a2550.
-- **Teks di Atas Tinta Biru** (#ffffff): label di atas tombol tinta biru. Mode gelap: #0a1030 (gelap di atas biru terang).
+- **Tinta Biru** (#2563eb, sama dengan simbol logo): harga produk, tab kategori aktif, item navigasi aktif, angka "di pesanan", tombol Bayar, garis fokus, seleksi teks, dan caret. Mode gelap: #60a5fa.
+- **Tinta Biru Tua** (#1d4ed8): hover tombol Bayar dan tombol berisi tinta biru. Mode gelap: #93c5fd.
+- **Basuhan Biru** (#eff6ff): latar sel produk yang sudah masuk pesanan, opsi pencarian aktif, item navigasi aktif, pita Open Bill. Mode gelap: #172554.
+- **Teks di Atas Tinta Biru** (#ffffff): label di atas tombol tinta biru; kontras 5,17:1. Mode gelap: #0f172a (gelap di atas biru terang #60a5fa, kontras 7,02:1).
+- **Teks Logo** (#0f172a): tulisan pada logo horizontal/tumpuk. Mode gelap: #f8fafc.
 
 ### Neutral
 - **Folio** (#f3f6f1): latar halaman. Mode gelap: #0b100d.
@@ -198,7 +200,22 @@ Palet tinta di atas kertas: satu kertas, dua tinta, tiga warna status yang hanya
 
 **The Dark-Text Status Rule.** Warna status memakai versi gelap (#067647, #b54708, #b42318) agar teks kecil 13px tetap lolos kontras di atas folio; warna status tidak pernah dipakai sebagai hiasan.
 
-**The Night Warung Rule.** Di mode gelap, tinta biru menjadi terang dan teks di atasnya menjadi biru tua gelap (#0a1030), bukan putih.
+**The Night Warung Rule.** Di mode gelap, tinta biru menjadi terang (#60a5fa) dan teks di atasnya menjadi gelap (#0f172a), bukan putih.
+
+### Logo
+Logo KasirFlow memakai kit di `docs/brand/` (panduan lengkap: `docs/brand/PANDUAN-LOGO.md`). Komponen aplikasi: `src/components/brand/BrandLogo.tsx` (inline SVG, ikut tema lewat token `--brand` dan `--logo-text`).
+
+| Pakai | Simbol | Tulisan | Latar |
+|---|---|---|---|
+| Light mode | #2563EB | #0F172A | #FFFFFF |
+| Dark mode | #60A5FA | #F8FAFC | #0F172A |
+| Satu warna | #000000 atau #FFFFFF | sama | kontras |
+
+- Varian: **horizontal** (sidebar lebar, header masuk/daftar), **stacked** (tumpuk), **mark** (simbol saja; sidebar menciut, watermark struk, footer katalog).
+- Tinggi minimum: horizontal 24px, simbol 20px. Lebih kecil dari itu pakai favicon kotak biru.
+- Ruang kosong di sekeliling logo minimal setebal 2× garis huruf K.
+- Jangan menarik, memutar, memberi bayangan, atau mengganti warna di luar tabel.
+- Wordmark logo tetap huruf kecil "kasirflow" (bagian dari gambar); nama brand yang tampil di teks UI adalah **KasirFlow**.
 
 ## Typography
 **Font Tunggal:** Atkinson Hyperlegible Next (variabel, di-bundle lewat `@fontsource-variable/atkinson-hyperlegible-next` agar jalan offline), cadangan ui-sans-serif, system-ui, Segoe UI, Roboto, Arial. Huruf yang dirancang untuk pembaca berpenglihatan rendah: bentuk 1/l/I dan 0/O jelas berbeda, cocok untuk nominal Rupiah yang dibaca cepat.
@@ -315,12 +332,12 @@ Hanya di Daftar dan Lupa sandi, tepat di atas tombol kirim, tanpa bingkai tambah
 
 ### Do:
 - **Do** memisahkan baris, sel, dan panel dengan garis buku kas 1px (#c5d9c9).
-- **Do** menulis setiap nominal dengan angka tabular, dan harga produk dengan tinta biru (#1f41bb).
+- **Do** menulis setiap nominal dengan angka tabular, dan harga produk dengan tinta biru (#2563eb).
 - **Do** menutup angka final (total pesanan, kembalian, total dibayar) dengan garis dua, dan menggambarnya sekali hanya saat transaksi lunas.
 - **Do** membuat setiap target sentuh minimal 44px dan setiap aksi bayar 56px.
 - **Do** memakai sudut 6px untuk kontrol, 8px untuk dialog, dan 10px untuk sudut atas lembar bawah.
 - **Do** memakai versi gelap warna status untuk teks dan memberi setiap status label teks, bukan hanya warna.
-- **Do** membalik tinta di mode gelap: biru terang (#93a8ff) dengan teks biru tua gelap (#0a1030).
+- **Do** membalik tinta di mode gelap: biru terang (#60a5fa) dengan teks gelap (#0f172a).
 
 ### Don't:
 - **Don't** memakai bayangan dekoratif atau glow pada kartu, tombol, atau sel; bayangan hanya untuk overlay yang melayang tanpa scrim.
