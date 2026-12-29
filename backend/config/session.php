@@ -1,7 +1,5 @@
 <?php
 
-use Illuminate\Support\Str;
-
 return [
 
     /*
@@ -127,10 +125,12 @@ return [
     |
     */
 
-    'cookie' => env(
-        'SESSION_COOKIE',
-        Str::slug((string) env('APP_NAME', 'laravel')).'-session'
-    ),
+    // Default dikunci ke nama lama yang stabil: saat APP_NAME=KasirPro,
+    // Str::slug('KasirPro').'-session' menghasilkan 'kasirpro-session'.
+    // Mengganti APP_NAME (mis. ke KasirFlow) tidak boleh mereset sesi yang
+    // sudah aktif. Bila produksi lama memakai APP_NAME lain (mis. Laravel ->
+    // 'laravel-session'), isi SESSION_COOKIE dengan nilai lama secara eksplisit.
+    'cookie' => env('SESSION_COOKIE', 'kasirpro-session'),
 
     /*
     |--------------------------------------------------------------------------

@@ -1,7 +1,5 @@
 <?php
 
-use Illuminate\Support\Str;
-
 return [
 
     /*
@@ -112,6 +110,11 @@ return [
     |
     */
 
-    'prefix' => env('CACHE_PREFIX', Str::slug((string) env('APP_NAME', 'laravel')).'-cache-'),
+    // Default dikunci ke prefix lama yang stabil: saat APP_NAME=KasirPro,
+    // Str::slug('KasirPro').'-cache-' menghasilkan 'kasirpro-cache-'.
+    // Mengganti APP_NAME (mis. ke KasirFlow) tidak boleh mengosongkan cache
+    // atau mereset rate-limit. Bila produksi lama memakai APP_NAME lain
+    // (mis. Laravel -> 'laravel-cache-'), isi CACHE_PREFIX dengan nilai lama.
+    'prefix' => env('CACHE_PREFIX', 'kasirpro-cache-'),
 
 ];

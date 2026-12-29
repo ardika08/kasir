@@ -170,7 +170,7 @@ export function buildReportCsv(payload: ReportExportPayload): string {
 
 export function createReportFilename(range: DateRange): string {
   const suffix = range.start === range.end ? range.start : `${range.start}_${range.end}`;
-  return `kasirpro-laporan-${suffix}.csv`;
+  return `kasirflow-laporan-${suffix}.csv`;
 }
 
 export function downloadCsvFile(filename: string, content: string): void {

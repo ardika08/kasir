@@ -270,7 +270,7 @@ Tabel ini menjelaskan **dari mana** setiap nilai didapat:
 
 | Variabel | Isi | Sumber |
 | --- | --- | --- |
-| `APP_NAME` | `KasirFlow` | Tampil di email. |
+| `APP_NAME` | `KasirFlow` | Tampil di email. Mengganti nama ini tidak mengubah nama cookie sesi/prefix cache karena default config dikunci ke nilai lama (`kasirpro-session` / `kasirpro-cache-`). |
 | `APP_ENV` | `production` | Wajib. `deploy.sh` menolak nilai lain. Seeder demo diblokir di production. |
 | `APP_KEY` | (otomatis) | `php artisan key:generate`. **Jangan diganti** setelah aplikasi dipakai. |
 | `APP_DEBUG` | `false` | Wajib `false`. `deploy.sh` menolak `true`. |
@@ -283,6 +283,8 @@ Tabel ini menjelaskan **dari mana** setiap nilai didapat:
 | `DB_DATABASE` / `DB_USERNAME` / `DB_PASSWORD` | `kasirpro` / `kasirpro` / … | Output kotak hijau `setup-server.sh`. |
 | `DB_TIMEZONE` | `+00:00` | Biarkan (sesi database UTC, sama dengan aplikasi). |
 | `SESSION_SECURE_COOKIE` | `true` | Cookie hanya lewat HTTPS. |
+| `SESSION_COOKIE` | `kasirpro-session` | Nama cookie sesi dikunci ke nilai lama agar rebrand tidak mereset sesi. Bila server lama memakai `APP_NAME=Laravel`, isi `laravel-session`. |
+| `CACHE_PREFIX` | `kasirpro-cache-` | Prefix cache/rate-limit dikunci ke nilai lama. Bila server lama memakai `APP_NAME=Laravel`, isi `laravel-cache-`. |
 | `QUEUE_CONNECTION` / `CACHE_STORE` / `SESSION_DRIVER` | `database` | Biarkan (worker antrean sudah disiapkan). |
 | `FRONTEND_URL` | `https://kasirflow.web.id` | Sama dengan `APP_URL` (frontend & API satu domain). Dipakai untuk tautan email & CORS. |
 | `API_PUBLIC_URL` | *(kosong)* | Kosongkan: `/api` dilayani dari domain yang sama. |

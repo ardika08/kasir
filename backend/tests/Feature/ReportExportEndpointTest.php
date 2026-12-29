@@ -53,7 +53,7 @@ class ReportExportEndpointTest extends TestCase
         $response->assertOk();
         $this->assertStringContainsString('text/csv', $response->headers->get('content-type'));
         $this->assertStringContainsString(
-            'kasirpro-laporan-2026-10-17_2026-10-18.csv',
+            'kasirflow-laporan-2026-10-17_2026-10-18.csv',
             $response->headers->get('content-disposition'),
         );
 
@@ -85,14 +85,14 @@ class ReportExportEndpointTest extends TestCase
         $this->assertStringContainsString('Omzet,0', $content);
         $this->assertStringContainsString('Tren Harian', $content);
         $this->assertStringContainsString('Tren Bulanan', $content);
-        $this->assertStringContainsString('kasirpro-laporan-2026-09-01_2026-09-30.csv', $response->headers->get('content-disposition'));
+        $this->assertStringContainsString('kasirflow-laporan-2026-09-01_2026-09-30.csv', $response->headers->get('content-disposition'));
     }
 
     public function test_single_day_export_uses_a_short_filename(): void
     {
         $this->get($this->url('2026-10-18', '2026-10-18'))
             ->assertOk()
-            ->assertHeader('content-disposition', 'attachment; filename="kasirpro-laporan-2026-10-18.csv"');
+            ->assertHeader('content-disposition', 'attachment; filename="kasirflow-laporan-2026-10-18.csv"');
     }
 
     public function test_it_exports_with_a_bearer_token_and_matches_the_report_endpoints(): void
